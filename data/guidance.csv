@@ -1,0 +1,8 @@
+grades,flags,guidance
+AB,F0,Proceed; monitor quarterly
+AB,F1|F2+,Efficient but wasteful by design: fix what the fit-for-purpose check found first
+AB,Not assessed,"Efficient per request. Answer the three fit-for-purpose questions to complete the assessment"
+CD,F0,Justified heavy use: apply mitigation measures and set an intensity-reduction target
+CD,F1|F2+,Priority for intervention
+CD,Not assessed,"Heavy per request. Answer the three fit-for-purpose questions to find out whether the use is justified"
+E,F0|F1|F2+|Not assessed,"Re-architect: reasoning budgets, model routing, or task redesign before scale-up"

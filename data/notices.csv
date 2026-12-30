@@ -1,0 +1,5 @@
+id,when,text
+always_reasons,The model's reasoning mode is "always" and the task class is not Reasoning/agentic,"This model always reasons, and hidden reasoning tokens use energy too. Count them in the output tokens or choose the Reasoning class. Otherwise the result is too low."
+outside_profile,The output tokens lie outside the typical range of the task class (FRAMEWORK.md §5.1),"The output length is not typical of this task class, so the grade is judged against bands meant for other work. Check the class or the token count."
+anchored,The model row is a class anchor (FRAMEWORK.md §4.5),"Nobody has published a figure for this model. The energy value is a placeholder for its class, so it cannot tell two closed models of that class apart."
+over_context,Input plus output tokens exceed the context window of the model row,"One request of this size does not fit into the context window of this model. Check whether a monthly total was entered where a count per request belongs."
