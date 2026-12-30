@@ -1,0 +1,31 @@
+/* print.css: the Report page is a document, the others stay readable. */
+@media print {
+  @page { margin: 16mm 14mm; }
+  body { font-size: 10pt; background: #fff; }
+  header.site, footer.site, .noprint, .notices, .actions, .toasts, .minibar, .skip, .savebar, .toc, .rowactions, .segments, #estimate-form, .chips, .adder, .link:not(.name), .filters, .facts, .onward, .btn, .x { display: none !important; }
+  .onpaper { display: block; }
+  #imprint { margin-top: 12pt; padding-top: 6pt; border-top: 1px solid #ccc; font-size: 8pt; overflow-wrap: anywhere; }
+  .models thead > tr > * { position: static; }
+  .wrap { width: 100%; }
+  .view { padding: 0; }
+  .bench, .actbench { display: block; }
+  .result { position: static; }
+  .card, .group, .document { border-color: #ccc; box-shadow: none !important; }
+  .link { color: inherit; text-decoration: none; }
+  .document { display: block; padding: 0; border: 0; }
+  .document > * + * { margin-top: 9pt; }
+  .document :is(th, td) { white-space: normal; }
+  tr, li, .card.tile, .savings, #estimate-more .card, .document .scroll { break-inside: avoid; }
+  h2, h3, .band, .document p:has(+ .scroll) { break-after: avoid; }
+  thead { display: table-header-group; }
+  .scroll { overflow: visible; }
+  table, .models, .matrix, td small, th small { min-width: 0; font-size: 8.5pt; }
+  th, td { padding: 4px 6px; }
+  /* Paper shows what was entered as text. A field may be too narrow for it. */
+  .matrix { table-layout: fixed; }
+  .matrix.matrix :is(th, td) { min-width: 0; width: auto; }
+  .matrix td[data-say]::before { content: attr(data-say); }
+  .matrix td[data-say] > *, .matrix thead a { display: none; }
+  .grade, .bands span, .bar i, .odds span, .dot, .whisker, .rail i, .mdot, .meter i { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  a { color: inherit; }
+}

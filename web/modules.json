@@ -1,0 +1,37 @@
+{
+  "logic": [
+    "data",
+    "engine",
+    "format",
+    "dates",
+    "usecase",
+    "levers",
+    "report",
+    "usage",
+    "uselist"
+  ],
+  "view": [
+    "dom",
+    "store",
+    "fields",
+    "charts",
+    "picker",
+    "estimate",
+    "compare",
+    "portfolio",
+    "importer",
+    "act",
+    "reportview",
+    "models",
+    "reference",
+    "app"
+  ],
+  "css": [
+    "tokens",
+    "base",
+    "layout",
+    "components",
+    "views",
+    "print"
+  ]
+}

@@ -1,0 +1,86 @@
+/* layout.css: header, views, columns, footer. */
+.wrap { width: min(var(--wrap), 100% - 48px); margin-inline: auto; }
+.site { background: var(--paper); }
+header.site { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid var(--line); }
+.topbar { display: flex; align-items: center; gap: var(--s5); min-height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; flex: none; }
+.mark { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: var(--accent); color: var(--on-fill); font: 700 1.1rem/1 var(--serif); }
+.brandname { display: grid; line-height: 1.15; }
+.brandname b { font: 700 1.05rem/1.15 var(--serif); letter-spacing: .02em; }
+.brandname span { font-size: .78rem; color: var(--ink-3); }
+.views { flex: 1; }
+.views ul { display: flex; flex-wrap: wrap; gap: 2px; list-style: none; }
+.views .gap { margin-left: var(--s4); }
+.views a { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: var(--pill); color: var(--ink-2); text-decoration: none; font-size: .94rem; white-space: nowrap; }
+.views a:hover { background: var(--sunken); color: var(--ink); }
+.views a[aria-current] { background: var(--wash-2); color: var(--accent-ink); font-weight: 650; }
+.tally { min-width: 20px; padding: 0 6px; border-radius: var(--pill); background: var(--accent); color: var(--on-fill); font-size: .75rem; font-weight: 650; line-height: 20px; text-align: center; }
+.tools { display: flex; gap: 4px; }
+
+.view { padding-block: var(--s6) var(--s8); }
+.view > h2 { margin: var(--s7) 0 var(--s3); font-size: 1.5rem; }
+.view > .prose { margin-bottom: var(--s4); }
+.view > .note { margin-top: var(--s3); max-width: 76ch; }
+.notices > .callout { margin: 0 0 var(--s4); }
+.links { display: flex; flex-wrap: wrap; gap: 4px var(--s5); }
+.intro, .viewhead { display: flex; justify-content: space-between; align-items: end; gap: var(--s5) var(--s7); margin-bottom: var(--s5); }
+.intro > div, .viewhead > div:first-child { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); max-width: 46rem; }
+.viewhead > div:first-child { flex: 1 1 0; min-width: min(100%, 22rem); }
+.facts { display: grid; gap: 3px; font-size: .875rem; color: var(--ink-2); border-left: 2px solid var(--line-2); padding-left: var(--s4); flex: none; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: flex-end; }
+
+.cols { display: grid; gap: var(--s4); align-items: start; }
+.cols.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cols.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cols.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cols > .card { height: 100%; }
+.cols > .span { grid-column: 1 / -1; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); align-items: start; }
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 28.5rem); gap: var(--s5); align-items: start; }
+.result { position: sticky; top: calc(var(--bar) + 16px); }   /* app.js measures --bar */
+.result > .card { box-shadow: var(--shadow); }
+/* Hidden captions inside a scroller are placed from the scroller, not the page. */
+.scroll { overflow-x: auto; position: relative; }
+
+footer.site { border-top: 1px solid var(--line); padding-block: var(--s6); color: var(--ink-2); font-size: .9rem; }
+footer .wrap { display: grid; gap: var(--s3); }
+footer ul { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); list-style: none; }
+.fine { font-size: .8125rem; color: var(--ink-3); }
+
+.toc { display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { padding: 6px 12px; border: 1px solid var(--line-2); border-radius: var(--pill); font-size: .875rem; text-decoration: none; color: var(--ink-2); }
+.toc a:hover { border-color: var(--accent); color: var(--accent-ink); }
+
+/* A short window has no room for a header or a card that stays in place. */
+@media (max-height: 30em) { header.site, .result { position: static; } html { scroll-padding-top: 12px; } }
+
+@media (max-width: 67.5em) {
+  .topbar { flex-wrap: wrap; gap: 0 var(--s4); padding-block: 8px; }
+  .views { order: 3; flex: 1 0 100%; }
+  .views .gap { margin-left: 0; }
+  .tools { margin-left: auto; }
+  :root { --bar: 104px; }
+  .bench { grid-template-columns: minmax(0, 1fr) minmax(0, 25rem); }
+  .cols.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 56.25em) {
+  header.site, .result { position: static; }
+  :root { --bar: 0px; }
+  .bench, .cols.two, .cols.three { grid-template-columns: minmax(0, 1fr); }
+  .intro, .viewhead { flex-direction: column; align-items: stretch; }
+  .facts { border-left: 0; padding-left: 0; display: flex; flex-wrap: wrap; gap: 2px var(--s4); }
+  .actions { justify-content: flex-start; }
+}
+@media (max-width: 37.5em) {
+  .wrap { width: calc(100% - 32px); }
+  .view { padding-block: var(--s5) var(--s7); }
+  .views li { flex: 1 0 21%; }     /* four in a line, fewer where the text is large */
+  .views a { justify-content: center; padding: 0 4px; }
+  .cols.four, .grid2 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 22.4375em) { .views li { flex-basis: 15%; } }
+/* What the keyboard reaches must not stop behind the bar at the bottom. */
+@media (max-width: 56.25em), (max-height: 30em) {
+  .has-minibar { scroll-padding-bottom: 84px; }
+  .has-minibar body { padding-bottom: 76px; }
+}

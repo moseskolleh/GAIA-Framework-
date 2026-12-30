@@ -1,316 +1,198 @@
 #!/usr/bin/env python3
-"""
-build_site.py — deterministic generator of index.html (the GAIA web estimator).
+"""Build index.html, the GAIA web page, from web/ and data/.
 
-Like the Excel workbook, the published page is a BUILD ARTIFACT. It is assembled
-from:
+    python3 build_site.py               write index.html
+    python3 build_site.py --check       fail when index.html is out of date
+    python3 build_site.py --out PAGE    write to another path
 
-    web/template.html   markup with {{...}} placeholders
-    web/gaia.css        stylesheet
-    web/gaia.js         application + engine
-    data/*.csv          the sourced factor tables — the single source of truth
+The page is a build artifact: one file, no external requests, no fonts, no
+analytics. Its data comes from data/*.csv through gaia/tables.py, the same
+loader the workbook uses, so the two tools cannot drift apart (FRAMEWORK.md §9).
 
-Running this script is the only way the page's data changes, so the page, the
-workbook, and the specification cannot drift apart (FRAMEWORK.md §9).
-
-    python3 build_site.py
-
-Produces a self-contained single file with no external requests: no fonts, no
-CDN, no analytics. That property is deliberate and must be preserved.
+    web/template.html    markup with {{...}} placeholders
+    web/modules.json     the order in which web/js and web/css are joined
+    web/js/*.js          "logic" files are pure and run in Node, "view" files draw
+    web/css/*.css        styles
 """
 
-import csv
+import argparse
+import base64
+import hashlib
 import json
 import os
 import re
 import sys
 
-VERSION = "2.2.0"
-VERSION_DATE = "2026-09-16"
+from gaia import tables, validate
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(HERE, "data")
-WEB = os.path.join(HERE, "web")
-OUT = os.path.join(HERE, "index.html")
-
-# Defaults the estimator opens with. A widely used mid-tier model on the global
-# average grid with the unknown-facility profile: the honest default for an
-# organization that has not yet looked anything up.
-DEFAULT_MODEL = "GPT-5.6 Terra"
-DEFAULT_TASK = "S"
-DEFAULT_FACILITY = "Unknown (API default)"
-DEFAULT_REGION = "Global average"
+WEB = os.path.join(tables.ROOT, "web")
+OUT = os.path.join(tables.ROOT, "index.html")
 
 
-def load_csv(name):
-    path = os.path.join(DATA, name)
-    with open(path, newline="", encoding="utf-8") as f:
-        return [dict(r) for r in csv.DictReader(f)]
+def read(*path):
+    with open(os.path.join(WEB, *path), encoding="utf-8") as f:
+        return f.read()
 
 
-def fnum(s, default=None):
-    """Parse a numeric CSV field; empty stays empty rather than becoming zero."""
-    s = ("" if s is None else str(s)).strip()
-    if s == "":
-        return default
-    return float(s)
+def modules():
+    return json.loads(read("modules.json"))
 
 
-def snum(s):
-    """Numeric-or-empty-string, for fields that are legitimately undisclosed."""
-    s = ("" if s is None else str(s)).strip()
-    if s == "":
-        return ""
-    try:
-        f = float(s)
-        return int(f) if f == int(f) else f
-    except ValueError:
-        return s
-
-
-def build_data():
-    models = []
-    for m in load_csv("models.csv"):
-        if not m.get("model"):
-            continue
-        models.append({
-            "model": m["model"],
-            "provider": m["provider"],
-            "cls": m["capability_class"],
-            "reasoning": m["reasoning_mode"],
-            "openness": m["openness"],
-            "license": m["license"],
-            "arch": m["architecture"],
-            "params_total": snum(m["params_total_b"]),
-            "params_active": snum(m["params_active_b"]),
-            "ctx": m["context_window"],
-            "released": m["released"],
-            "status": m["status"],
-            "e_out": fnum(m["wh_per_1k_output_tokens_it"], 0.0),
-            "lo": fnum(m["wh_low"], 0.0),
-            "hi": fnum(m["wh_high"], 0.0),
-            "tier": m["tier"],
-            "vintage": m["vintage"],
-            "basis": m["basis"],
-            "source": m["source"],
-            # Derived flags so the interface can distinguish a placeholder from
-            # a derivation without re-parsing prose at runtime.
-            "anchored": m["basis"].startswith("Class anchor"),
-            "derived": "T4-physics(" in m["basis"],
-        })
-
-    regions = [{
-        "region": r["region"],
-        "ci": fnum(r["ci_location_gco2_kwh"], 0.0),
-        "ci_lo": fnum(r["ci_low"], 0.0),
-        "ci_hi": fnum(r["ci_high"], 0.0),
-        "ewif": fnum(r["ewif_l_kwh"], 0.0),
-        "ewif_lo": fnum(r["ewif_low"], 0.0),
-        "ewif_hi": fnum(r["ewif_high"], 0.0),
-        "vintage": r["vintage"],
-        "source": r["source"],
-        "notes": r["notes"],
-    } for r in load_csv("regions.csv")]
-
-    facilities = [{
-        "profile": f["profile"],
-        "pue": fnum(f["pue"], 1.0),
-        "pue_lo": fnum(f["pue_low"], 1.0),
-        "pue_hi": fnum(f["pue_high"], 1.0),
-        "wue": fnum(f["wue_l_kwh"], 0.0),
-        "wue_lo": fnum(f["wue_low"], 0.0),
-        "wue_hi": fnum(f["wue_high"], 0.0),
-        "source": f["source"],
-        "notes": f["notes"],
-    } for f in load_csv("facilities.csv")]
-
-    grading = [{
-        "name": g["task_class"],
-        "code": g["class_code"],
-        "tin": int(float(g["tokens_in_default"])),
-        "tout": int(float(g["tokens_out_default"])),
-        "a": fnum(g["grade_a_max_wh"], 0.0),
-        "b": fnum(g["grade_b_max_wh"], 0.0),
-        "c": fnum(g["grade_c_max_wh"], 0.0),
-        "d": fnum(g["grade_d_max_wh"], 0.0),
-        "desc": g["description"],
-    } for g in load_csv("grading.csv")]
-
-    mitigation = [{
-        "rank": int(float(m["rank"])),
-        "lever": m["lever"],
-        "who": m["who_controls"],
-        "effect": m["measured_effect"],
-        "evidence": m["evidence"],
-    } for m in load_csv("mitigation.csv")]
-
-    equivalents = [{
-        "quantity": e["quantity"],
-        "per_unit": e["per_unit"],
-        "equivalent": e["equivalent"],
-        "factor": fnum(e["factor"], 0.0),
-        "source": e["source"],
-    } for e in load_csv("equivalents.csv")]
-
-    frameworks = [{
-        "framework": f["framework"],
-        "org": f["org"],
-        "type": f["type"],
-        "what": f["what_it_does"],
-        "relation": f["relation_to_gaia"],
-    } for f in load_csv("frameworks.csv")]
-
-    standards = [{"name": s["standard"], "note": s["role_in_gaia"]}
-                 for s in load_csv("standards.csv")]
-
-    alignment = [{
-        "framework": a["framework"],
-        "element": a["element"],
-        "requirement": a["requirement"],
-        "gaia_output": a["gaia_output"],
-    } for a in load_csv("alignment.csv")]
-
-    return {
-        "version": VERSION,
-        "version_date": VERSION_DATE,
-        "defaults": {
-            "model": DEFAULT_MODEL,
-            "task": DEFAULT_TASK,
-            "facility": DEFAULT_FACILITY,
-            "region": DEFAULT_REGION,
-        },
-        "models": models,
-        "regions": regions,
-        "facilities": facilities,
-        "grading": grading,
-        "mitigation": mitigation,
-        "equivalents": equivalents,
-        "frameworks": frameworks,
-        "standards": standards,
-        "alignment": alignment,
+def page_data(loaded=None):
+    """Everything the page knows, as one object (D in the scripts)."""
+    data = {
+        "version": tables.VERSION, "version_date": tables.VERSION_DATE,
+        "defaults": tables.DEFAULTS, "custom_model": tables.CUSTOM_MODEL,
+        "tiers": list(tables.TIERS), "classes": list(tables.CLASSES),
     }
+    data.update(loaded or tables.everything())
+    # When a notice applies is a rule in web/js/engine.js. The column is for people.
+    data["notices"] = {key: {"text": row["text"]} for key, row in data["notices"].items()}
+    return data
 
 
-def check(data):
-    """Fail the build rather than publish an inconsistent page (P1)."""
-    problems = []
-    names = [m["model"] for m in data["models"]]
-    if len(names) != len(set(names)):
-        dupes = sorted({n for n in names if names.count(n) > 1})
-        problems.append("duplicate model rows: " + ", ".join(dupes))
-    if data["defaults"]["model"] not in names:
-        problems.append("default model %r is not in models.csv" % data["defaults"]["model"])
-    if data["defaults"]["region"] not in [r["region"] for r in data["regions"]]:
-        problems.append("default region %r is not in regions.csv" % data["defaults"]["region"])
-    if data["defaults"]["facility"] not in [f["profile"] for f in data["facilities"]]:
-        problems.append("default facility %r is not in facilities.csv" % data["defaults"]["facility"])
-    if data["defaults"]["task"] not in [g["code"] for g in data["grading"]]:
-        problems.append("default task class %r is not in grading.csv" % data["defaults"]["task"])
+def pack(data):
+    """The page data without its repetition: tables as { cols, texts, rows }.
 
-    for m in data["models"]:
-        where = "models.csv row %r" % m["model"]
-        if not (m["lo"] <= m["e_out"] <= m["hi"]):
-            problems.append("%s: bounds do not bracket the central value "
-                            "(%s <= %s <= %s)" % (where, m["lo"], m["e_out"], m["hi"]))
-        if m["e_out"] <= 0:
-            problems.append("%s: non-positive central energy" % where)
-        if m["tier"] not in ("T1", "T2", "T3", "T4"):
-            problems.append("%s: unknown tier %r" % (where, m["tier"]))
-        if m["openness"] not in ("open", "closed"):
-            problems.append("%s: openness must be 'open' or 'closed', got %r" % (where, m["openness"]))
-        if m["status"] not in ("current", "legacy"):
-            problems.append("%s: status must be 'current' or 'legacy', got %r" % (where, m["status"]))
-        if not m["source"].strip():
-            problems.append("%s: empty source — P1 forbids unsourced values" % where)
-        if m["cls"] not in ("Frontier", "Mid", "Small", "Tiny"):
-            problems.append("%s: unknown capability class %r" % (where, m["cls"]))
-        # A tier's band is the minimum width; rows may be wider, never narrower.
-        min_band = {"T1": 1.15, "T2": 1.5, "T3": 2.0, "T4": 3.0}[m["tier"]]
-        tol = 1e-6
-        if m["e_out"] / m["lo"] < min_band - tol and m["hi"] / m["e_out"] < min_band - tol:
-            problems.append("%s: band narrower than its tier allows (needs ×/÷ %s)"
-                            % (where, min_band))
-
-    for r in data["regions"]:
-        if not (r["ci_lo"] <= r["ci"] <= r["ci_hi"]):
-            problems.append("regions.csv %r: CI bounds do not bracket the central value" % r["region"])
-        if not (r["ewif_lo"] <= r["ewif"] <= r["ewif_hi"]):
-            problems.append("regions.csv %r: EWIF bounds do not bracket the central value" % r["region"])
-        if not r["source"].strip():
-            problems.append("regions.csv %r: empty source" % r["region"])
-
-    for f in data["facilities"]:
-        if not (f["pue_lo"] <= f["pue"] <= f["pue_hi"]):
-            problems.append("facilities.csv %r: PUE bounds do not bracket the central value" % f["profile"])
-        if not (f["wue_lo"] <= f["wue"] <= f["wue_hi"]):
-            problems.append("facilities.csv %r: WUE bounds do not bracket the central value" % f["profile"])
-        if f["pue"] < 1.0:
-            problems.append("facilities.csv %r: PUE below 1.0 is physically impossible" % f["profile"])
-
-    for g in data["grading"]:
-        if not (g["a"] < g["b"] < g["c"] < g["d"]):
-            problems.append("grading.csv %r: grade bands must increase A<B<C<D" % g["name"])
-
-    return problems
+    A text column whose values repeat becomes a list of its distinct texts and
+    a position per row. unpack() in web/js/data.js reverses this.
+    """
+    out = {"plain": {}, "tables": {}}
+    for name, rows in data.items():
+        if not (isinstance(rows, list) and rows and isinstance(rows[0], dict)
+                and all(r.keys() == rows[0].keys() for r in rows)):
+            out["plain"][name] = rows
+            continue
+        cols, texts = list(rows[0]), {}
+        for c in cols:
+            values = [r[c] for r in rows]
+            if all(isinstance(v, str) for v in values):
+                distinct = list(dict.fromkeys(values))
+                if sum(map(len, distinct)) + 6 * len(rows) < sum(map(len, values)):
+                    texts[c] = distinct
+        at = {c: {v: i for i, v in enumerate(texts[c])} for c in texts}
+        out["tables"][name] = {"cols": cols, "texts": texts, "rows": [
+            [at[c][r[c]] if c in at else r[c] for c in cols] for r in rows]}
+    return out
 
 
-def stats(data):
-    current = [m for m in data["models"] if m["status"] != "legacy"]
-    vals = [m["e_out"] for m in current if m["e_out"] > 0]
-    spread = max(vals) / min(vals) if len(vals) > 1 else 1
+# The readable source is web/. The page carries the same program and the same
+# styles without comments and without the blanks that mean nothing. A text in
+# quotes and a regular expression stay as they are.
+TEXT = r"""(?P<text>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')"""
+TOKEN = re.compile(TEXT + r"|(?P<comment>/\*.*?\*/|//[^\n]*)|(?P<blank>\s+)|(?P<word>[\w$]+)|(?P<sign>\+\+|--|.)", re.S)
+PATTERN = re.compile(r"/(?:[^/\\\[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+/[a-z]*")
+# After these a slash opens a regular expression. After a value it divides.
+OPENS_AFTER = set("(,=:[!&|?{;+-*/%~^<>") | {"", "return", "typeof", "case", "in", "else", "do"}
+# No statement ends after the first signs or before the second ones, so a line
+# break there means nothing. The others stay: one statement stands on one line.
+GOES_ON, STILL_ON = set("(,[{=:?&|+*<>"), set(".,)]}?:&|")
+STYLE = re.compile(TEXT + r"|(?P<end>\s*;?\s*\}\s*)|(?P<sign>\s*[{;,]\s*)|(?P<colon>:\s+)|(?P<blank>\s+)")
+
+
+def squeeze_script(text):
+    out, heads, head, before, last, gap, at = [], [], False, "", "", "", 0
+    while at < len(text):
+        match = TOKEN.match(text, at)
+        kind, token = match.lastgroup, match.group(0)
+        if token == "/":
+            if last in ("}", "of"):
+                raise SystemExit("build_site.py: this slash can be read in two ways, so write it differently: " + text[max(0, at - 30):at + 30])
+            if head if last == ")" else last in OPENS_AFTER and before != ".":
+                token = PATTERN.match(text, at).group(0)
+        at += len(token)
+        if kind in ("blank", "comment"):
+            gap = "\n" if "\n" in gap + token else " "
+            continue
+        # A line break can end a statement, so most of them stay. A blank stays
+        # where two words, or two signs like "+ +", would grow together.
+        if gap == "\n" and last and last not in GOES_ON and token not in STILL_ON:
+            out.append("\n")
+        elif gap and (re.match(r"\w\w|\+\+|--|//|\d\.", last[-1:] + token[0]) or "$" in (last[-1:], token[0])):
+            out.append(" ")
+        out.append(token)
+        # The brackets of "if (…)" are followed by a statement, not by a sign.
+        if token == "(":
+            heads.append(last in ("if", "while", "for"))
+        elif token == ")":
+            head = bool(heads) and heads.pop()
+        before, last, gap = last, token, ""
+    return "".join(out)
+
+
+def squeeze_style(text):
+    def sub(match):
+        return {"text": match.group(0), "end": "}\n", "sign": match.group(0).strip(), "colon": ":", "blank": " "}[match.lastgroup]
+    return STYLE.sub(sub, re.sub(TEXT + r"|/\*.*?\*/", lambda m: m.group("text") or " ", text, flags=re.S)).strip()
+
+
+def stats(models):
+    """The counts the page prints. Superseded rows and the placeholder row for
+    a user's own figure are not models one can choose, so they do not count."""
+    current = [m for m in models if m["status"] == "current" and not tables.is_custom(m)]
     return {
         "MODEL_COUNT": str(len(current)),
-        "OPEN_COUNT": str(len([m for m in current if m["openness"] == "open"])),
-        "REGION_COUNT": str(len(data["regions"])),
+        "OPEN_COUNT": str(sum(m["openness"] == "open" for m in current)),
         "PROVIDER_COUNT": str(len({m["provider"] for m in current})),
-        "SPREAD": "%d×" % round(spread),
     }
+
+
+def script_hash(text):
+    """The source a Content-Security-Policy accepts for one inline script."""
+    digest = hashlib.sha256(text.encode("utf-8")).digest()
+    return "'sha256-%s'" % base64.b64encode(digest).decode("ascii")
+
+
+def build():
+    data = page_data(validate.load("build_site.py"))
+
+    parts = modules()
+    # "</script>" or "<!--" inside a string would end or change the inline block.
+    blob = json.dumps(pack(data), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    app = "\n".join(read("js", name + ".js") for name in parts["logic"] + parts["view"])
+    small = squeeze_script(app)
+    if "`" in app or re.search(r"</script|<!--", app + small, re.I):
+        raise SystemExit("build_site.py: web/js must not contain a template literal, </script or <!--")
+    fill = {
+        "CSS": squeeze_style("\n".join(read("css", name + ".css") for name in parts["css"])),
+        "THEME_JS": squeeze_script(read("js", "theme.js")),
+        "DATA": "window.GAIA_DATA = " + blob + ";",
+        "JS": '(function () {\n"use strict";\nconst D = unpack(window.GAIA_DATA);\n' + small + "\n})();",
+        "VERSION": tables.VERSION, "VERSION_DATE": tables.VERSION_DATE,
+        "REGION_COUNT": str(len(data["regions"])),
+    }
+    fill.update(stats(data["models"]))
+    # The browser itself enforces "no external requests": the policy allows
+    # these three inline scripts by hash and forbids every connection.
+    fill["SCRIPT_HASHES"] = " ".join(script_hash("\n" + fill[k] + "\n") for k in ("THEME_JS", "DATA", "JS"))
+
+    def sub(match):
+        if match.group(1) not in fill:
+            raise SystemExit("build_site.py: unknown placeholder {{%s}} in template.html" % match.group(1))
+        return fill[match.group(1)]
+
+    return re.sub(r"\{\{([A-Z_]+)\}\}", sub, read("template.html"))
 
 
 def main():
-    data = build_data()
-    problems = check(data)
-    if problems:
-        sys.stderr.write("build_site.py: data validation failed\n")
-        for p in problems:
-            sys.stderr.write("  - %s\n" % p)
-        return 1
-
-    with open(os.path.join(WEB, "template.html"), encoding="utf-8") as f:
-        html = f.read()
-    with open(os.path.join(WEB, "gaia.css"), encoding="utf-8") as f:
-        css = f.read()
-    with open(os.path.join(WEB, "gaia.js"), encoding="utf-8") as f:
-        js = f.read()
-
-    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=False)
-    # </script> inside a string would close the inline block early.
-    blob = blob.replace("</", "<\\/")
-    payload = ("/* Generated by build_site.py from data/*.csv — do not edit. */\n"
-               "window.GAIA_DATA = " + blob + ";")
-
-    repl = {"CSS": css, "JS": js, "DATA": payload,
-            "VERSION": VERSION, "VERSION_DATE": VERSION_DATE}
-    repl.update(stats(data))
-
-    def sub(match):
-        key = match.group(1)
-        if key not in repl:
-            raise SystemExit("build_site.py: unknown placeholder {{%s}} in template" % key)
-        return repl[key]
-
-    html = re.sub(r"\{\{([A-Z_]+)\}\}", sub, html)
-
-    with open(OUT, "w", encoding="utf-8", newline="\n") as f:
+    args = argparse.ArgumentParser(description="Build index.html from web/ and data/.")
+    args.add_argument("--out", default=OUT, help="where to write the page")
+    args.add_argument("--check", action="store_true", help="compare instead of writing")
+    args = args.parse_args()
+    html = build()
+    if args.check:
+        try:
+            with open(args.out, encoding="utf-8", newline="") as f:
+                same = f.read() == html
+        except FileNotFoundError:
+            same = False
+        print("%s is %s" % (os.path.basename(args.out), "up to date" if same else "OUT OF DATE: run python3 build_site.py"))
+        return 0 if same else 1
+    with open(args.out, "w", encoding="utf-8", newline="\n") as f:
         f.write(html)
-
-    kb = len(html.encode("utf-8")) / 1024
-    print("Wrote %s (%.0f KB, self-contained)" % (OUT, kb))
-    print("  %s models (%s open-weight) · %s regions · %s facilities · %s levers"
-          % (len(data["models"]), len([m for m in data["models"] if m["openness"] == "open"]),
-             len(data["regions"]), len(data["facilities"]), len(data["mitigation"])))
+    print("Wrote %s (%.0f KB, no external requests)" % (args.out, len(html.encode("utf-8")) / 1000))
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
