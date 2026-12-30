@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Add the row yourself
+    url: https://github.com/moseskolleh/GAIA-Framework-/blob/main/CONTRIBUTING.md
+    about: The way from the source to the pull request, and the checks that have to pass.

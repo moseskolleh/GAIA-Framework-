@@ -1,0 +1,91 @@
+name: Measurement receipt
+description: You metered a model on your own hardware and want to share the result.
+title: "Measurement: "
+labels: ["data", "measurement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Your own meter gives a T1 figure for your deployment. For everybody else it is an independent benchmark, so it
+        enters the table as T3 (ROADMAP.md step 5.2). Other people can only use it when they can repeat it, which is
+        why this form asks for the whole configuration.
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: The exact checkpoint, with its revision.
+      placeholder: "example-ai/Example-3-70B-Instruct, revision 4f1c2d0"
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware and driver
+      placeholder: "2 × H100 SXM 80 GB, AMD EPYC 9654, 768 GB, driver 580.65.06"
+    validations:
+      required: true
+  - type: textarea
+    id: serving
+    attributes:
+      label: Serving
+      description: Engine and version, precision or quantisation, number of parallel requests, batch settings.
+      placeholder: "vLLM 0.14.1, FP8, 32 parallel requests, prefix cache off"
+    validations:
+      required: true
+  - type: textarea
+    id: work
+    attributes:
+      label: Workload
+      description: Prompt set (link or hash), requests, input, cached and output tokens in total, length of the run.
+      placeholder: "2,000 requests, 1.0 million input tokens, 0 cached, 0.6 million output tokens, 41 minutes"
+    validations:
+      required: true
+  - type: input
+    id: energy
+    attributes:
+      label: Energy
+      description: The total for the run in Wh, and per 1,000 output tokens.
+      placeholder: "186 Wh, 0.31 Wh per 1,000 output tokens"
+    validations:
+      required: true
+  - type: dropdown
+    id: boundary
+    attributes:
+      label: What does the energy cover?
+      description: The database holds figures for the whole server, idle time included, without cooling.
+      options:
+        - "The GPUs only"
+        - "GPUs, processor and memory"
+        - "The whole server, at the plug or the power distribution unit"
+    validations:
+      required: true
+  - type: input
+    id: meter
+    attributes:
+      label: How was it read?
+      placeholder: "NVML energy counter and RAPL, idle power of 142 W over the run included"
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Link to the log or the raw data, so that somebody else can check the arithmetic.
+      placeholder: "https://"
+    validations:
+      required: true
+  - type: input
+    id: vintage
+    attributes:
+      label: Vintage
+      description: Date of the measurement.
+      placeholder: "2026-11-03"
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send it
+      options:
+        - label: I made this measurement, and GAIA may publish it with its source.
+          required: true
