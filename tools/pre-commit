@@ -1,0 +1,39 @@
+#!/bin/sh
+# Rebuild index.html and the workbook when a commit changes what they are
+# built from, and add them to the commit. Install it with: make hook
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+# The workbook quotes the limitations, the sources and the history as well.
+set -- data web gaia VERSION build_site.py build_workbook.py FRAMEWORK.md CHANGELOG.md
+
+if git diff --cached --quiet -- "$@"; then
+  exit 0
+fi
+
+# The build reads the working tree. A change that lies there and is not part of
+# the commit would end up in the artifacts, and nobody could rebuild them.
+if ! git diff --quiet -- "$@" || [ -n "$(git ls-files --others --exclude-standard -- "$@")" ]; then
+  echo "pre-commit: the artifacts are built from these files, and some changes in them are not staged:"
+  git diff --name-only -- "$@"
+  git ls-files --others --exclude-standard -- "$@"
+  echo "pre-commit: stage them with git add, or put them aside with git stash -u --keep-index."
+  exit 1
+fi
+
+# `git commit FILE` works on an index of its own, which forgets what a hook adds.
+case "${GIT_INDEX_FILE:-}" in
+  *next-index-*)
+    echo "pre-commit: this commit needs the rebuilt artifacts. Use git add, and commit without file names."
+    exit 1 ;;
+esac
+
+if command -v python3 > /dev/null; then python=python3; else python=python; fi
+for builder in build_site.py build_workbook.py; do
+  if ! "$python" "$builder"; then
+    echo "pre-commit: $builder failed, so nothing was committed."
+    echo "pre-commit: missing packages come with: pip install -r requirements-dev.txt"
+    exit 1
+  fi
+done
+git add -- index.html GAIA_Assessment_Tool.xlsx
