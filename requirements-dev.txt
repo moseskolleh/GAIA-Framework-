@@ -1,0 +1,14 @@
+# For building the workbook and for the tests. A user of the page or of the
+# workbook needs nothing of this.
+#
+#     pip install -r requirements-dev.txt
+
+openpyxl==3.1.5       # writes GAIA_Assessment_Tool.xlsx
+formulas==1.3.4       # works out the values that the workbook stores beside its formulas
+jsonschema==4.26.0    # checks JSON reports against schemas/
+
+# What formulas calculates with. Pinned as well, because a new version could
+# change stored values. One set for every Python from 3.11 on.
+numpy==2.4.6
+schedula==1.6.15
+scipy==1.17.1

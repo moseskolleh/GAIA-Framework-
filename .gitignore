@@ -5,6 +5,7 @@ __pycache__/
 *.so
 .Python
 env/
+.venv/
 venv/
 ENV/
 *.egg-info/
@@ -29,7 +30,9 @@ Thumbs.db
 ~$*.xlsx
 ~$*.xls
 
-# Node (if ever needed)
+# Browser tests. The lock file is committed, because `npm ci` needs it.
 node_modules/
-package-lock.json
+test-results/
+playwright-report/
+
 *.backup

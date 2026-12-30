@@ -1,461 +1,395 @@
 #!/usr/bin/env python3
+"""The implementations of the GAIA equations have to agree.
+
+    python3 tests/test_engine.py            the Python reference and the JavaScript engine
+    python3 tests/test_engine.py --excel    the same, and then the formulas of the workbook
+
+GAIA has one set of equations (FRAMEWORK.md §4 and §5) and ships it three times:
+gaia/engine.py, web/js/engine.js and the formulas of GAIA_Assessment_Tool.xlsx.
+A user who gets another answer from the spreadsheet than from the page has been
+given two different frameworks.
+
+Agreement alone would let all of them share one mistake, so three cases are
+worked out by hand below, and tests/vectors/ holds the answers of the release.
 """
-tests/test_engine.py — the three implementations must agree.
 
-GAIA states one set of equations (FRAMEWORK.md §4) and ships them three times:
-as a Python reference here, as JavaScript in web/gaia.js (which becomes
-index.html), and as Excel formulas in GAIA_Assessment_Tool.xlsx. A user who
-gets a different answer from the spreadsheet than from the web page has been
-given two different frameworks. This test makes that failure loud.
-
-    python3 tests/test_engine.py            # reference vs JavaScript (+ data checks)
-    python3 tests/test_engine.py --excel    # also evaluate the workbook formulas
-
-The --excel pass needs the 'formulas' package; it is skipped, loudly, without it.
-"""
-
-import csv
-import json
+import argparse
+import itertools
+import math
 import os
-import re
-import subprocess
-import sys
-import tempfile
+import random
+import statistics
+import traceback
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-DATA = os.path.join(ROOT, "data")
+from common import IMPOSSIBLE, IMPOSSIBLE_UNITS, PAGE, WORKBOOK, Checks, csv_rows, node
+from gaia import engine, tables
+import make_vectors
 
-TOL = 1e-9          # reference vs JavaScript: identical arithmetic
-TOL_XL = 5e-6       # vs Excel: display rounding in the stored cached values
+TOL = 1e-9          # relative. Both engines do the same steps in double precision
+ODDS = 1e-12        # absolute, for shares and probabilities: their scale is 1
+LEAST = 300000      # a full run makes about 409,000 checks
+LEAST_WORKBOOK = 1000
 
-failures = []
-checks = 0
-
-
-def check(name, ok, detail=""):
-    global checks
-    checks += 1
-    if not ok:
-        failures.append("%s%s" % (name, (" — " + detail) if detail else ""))
+QUANTITIES = ("energy", "carbon", "carbon_total", "water")
+UNITS = ("request", "million_output_tokens", "user_month", "outcome")
+FLAGS = ("F0", "F1", "F2+", "Not assessed")
 
 
-def close(a, b, tol):
-    if a is None or b is None:
-        return a is b
-    return abs(a - b) <= tol * max(1.0, abs(a), abs(b))
+# ------------------------------------------------------------ worked by hand
+BY_HAND = [
+    # 0.3 × (300 + 500/10) / 1000 = 0.105 Wh in the server, × 1.2 = 0.126 Wh.
+    ("the default of both tools", {
+        "model": {"e_out": 0.3, "lo": 0.1, "hi": 0.9},
+        "grading": {"a": 0.3, "b": 1.0, "c": 3.0, "d": 10.0},
+        "facility": {"pue": 1.2, "wue": 1.0}, "region": {"ci": 473, "ewif": 2.0},
+        "tokens_in": 500, "tokens_out": 300, "requests": 10000,
+        "adder": 0.25, "cache": 0.0, "market_ci": None,
+    }, {
+        "energy_it_wh": 0.105, "energy_wh": 0.126,
+        "energy_month_kwh": 1.26, "energy_it_month_kwh": 1.05,
+        "carbon_kg": 0.59598, "carbon_market_kg": None,             # 1.26 × 473 / 1000
+        "embodied_kg": 0.148995, "carbon_total_kg": 0.744975,       # a quarter on top
+        "water_on_site_l": 1.05, "water_off_site_l": 2.52, "water_l": 3.57,
+        "factor_low": 1 / 3, "factor_high": 3.0, "grade": "A",
+        "carbon_g_per_request": 0.059598, "carbon_market_g_per_request": None,
+        "sci_g_per_request": 0.0744975, "water_ml_per_request": 0.357,
+    }),
+    # 60% of the input is cached: 1.2 × (4000 + 800/10) / 1000 = 4.896 Wh, × 1.54.
+    ("a cached reasoning workload with a contract for clean power", {
+        "model": {"e_out": 1.2, "lo": 0.4, "hi": 3.6},
+        "grading": {"a": 3.0, "b": 10.0, "c": 30.0, "d": 100.0},
+        "facility": {"pue": 1.54, "wue": 1.8}, "region": {"ci": 40, "ewif": 2.4},
+        "tokens_in": 2000, "tokens_out": 4000, "requests": 50000,
+        "adder": 0.4, "cache": 0.6, "market_ci": 12,
+    }, {
+        "energy_it_wh": 4.896, "energy_wh": 7.53984,
+        "energy_month_kwh": 376.992, "energy_it_month_kwh": 244.8,
+        "carbon_kg": 15.07968, "carbon_market_kg": 4.523904,
+        "embodied_kg": 6.031872, "carbon_total_kg": 21.111552,
+        "water_on_site_l": 440.64, "water_off_site_l": 904.7808, "water_l": 1345.4208,
+        "factor_low": 1 / 3, "factor_high": 3.0, "grade": "B",
+        "carbon_g_per_request": 0.3015936, "carbon_market_g_per_request": 0.09047808,
+        "sci_g_per_request": 0.42223104, "water_ml_per_request": 26.908416,
+    }),
+    # 5 × (8000 + 2000/10) / 1000 = 41 Wh, × 1.8 = 73.8 Wh, above the last band.
+    ("a heavy workload in an old building on a coal grid", {
+        "model": {"e_out": 5.0, "lo": 2.5, "hi": 10.0},
+        "grading": {"a": 1.0, "b": 3.0, "c": 10.0, "d": 30.0},
+        "facility": {"pue": 1.8, "wue": 1.8}, "region": {"ci": 708, "ewif": 2.6},
+        "tokens_in": 2000, "tokens_out": 8000, "requests": 100,
+        "adder": 0.25, "cache": 0.0, "market_ci": None,
+    }, {
+        "energy_it_wh": 41.0, "energy_wh": 73.8,
+        "energy_month_kwh": 7.38, "energy_it_month_kwh": 4.1,
+        "carbon_kg": 5.22504, "carbon_market_kg": None,
+        "embodied_kg": 1.30626, "carbon_total_kg": 6.5313,
+        "water_on_site_l": 7.38, "water_off_site_l": 19.188, "water_l": 26.568,
+        "factor_low": 0.5, "factor_high": 2.0, "grade": "E",
+        "carbon_g_per_request": 52.2504, "carbon_market_g_per_request": None,
+        "sci_g_per_request": 65.313, "water_ml_per_request": 265.68,
+    }),
+]
 
 
-# ---------------------------------------------------------------- the spec
-def reference(model, grading, facility, region, t_in, t_out, q,
-              adder=0.25, cache=0.0, market_ci=None):
-    """FRAMEWORK.md §4, written out longhand."""
-    billable_in = t_in * (1.0 - cache)
-    e_it = model["e_out"] * (t_out + billable_in / 10.0) / 1000.0
-    e_req = e_it * facility["pue"]
-    e_month = e_req * q / 1000.0
-    e_it_month = e_it * q / 1000.0
-    carbon = e_month * region["ci"] / 1000.0
-    carbon_market = None if market_ci is None else e_month * market_ci / 1000.0
-    embodied = carbon * adder
-    water = e_it_month * facility["wue"] + e_month * region["ewif"]
-    k_lo = model["lo"] / model["e_out"]
-    k_hi = model["hi"] / model["e_out"]
-    if e_req <= grading["a"]:
-        grade = "A"
-    elif e_req <= grading["b"]:
-        grade = "B"
-    elif e_req <= grading["c"]:
-        grade = "C"
-    elif e_req <= grading["d"]:
-        grade = "D"
+def same_result(checks, name, want, got, tol=TOL):
+    """Two results of assess(), key by key, with no key more and no key less."""
+    if not isinstance(got, dict) or set(want) != set(got):
+        checks(name + ": the same keys", False, "expected %s, got %s" % (sorted(want), got))
+        return
+    for key in want:
+        checks.close("%s: %s" % (name, key), want[key], got[key], tol)
+
+
+def by_hand(checks):
+    k = {"k_in": {"value": 10}}
+    answers = node(k, [["assess", given] for _, given, _ in BY_HAND])
+    for (name, given, want), js in zip(BY_HAND, answers):
+        same_result(checks, "by hand, Python, " + name, want, engine.assess(constants=k, **given))
+        same_result(checks, "by hand, JavaScript, " + name, want, js)
+
+
+def preview_by_hand(checks):
+    """The uncertainty preview for a request without input tokens.
+
+    Then only the model row and the PUE are uncertain in the energy, and the
+    formula of ROADMAP.md step 3.1 fits on four lines."""
+    model = {"model": "x", "e_out": 1.2, "lo": 0.4, "hi": 3.6}
+    facility = {"profile": "y", "pue": 1.2, "pue_lo": 1.09, "pue_hi": 1.54,
+                "wue": 1.0, "wue_lo": 0.2, "wue_hi": 1.8}
+    region = {"region": "z", "ci": 40, "ci_lo": 20, "ci_hi": 60, "ewif": 2.4, "ewif_lo": 1.2, "ewif_hi": 3.6}
+    bands = {"a": 0.3, "b": 1.0, "c": 3.0, "d": 10.0}
+    ln, middle = math.log, 0.432                                # 1.2 × 300 / 1000 × 1.2
+    below = math.hypot(ln(3), ln(1.2 / 1.09))
+    above = math.hypot(ln(3), ln(1.54 / 1.2))
+    share = ln(3) ** 2 / (ln(3) ** 2 + ln(1.54 / 1.2) ** 2)     # the wider side of each counts
+    bell = statistics.NormalDist().cdf
+    k = {"k_in": {"value": 10, "low": 5, "high": 20}, "z90": {"value": 1.645},
+         "embodied_adder": {"value": 0.25, "low": 0.1, "high": 0.5}}
+    under_a = bell(1.645 * ln(0.3 / middle) / below)            # 0.3 lies below the middle
+    under_b = bell(1.645 * ln(1.0 / middle) / above)
+    case = {"model": model, "facility": facility, "region": region, "tokens_in": 0, "tokens_out": 300}
+
+    ours = engine.uncertainty("energy", model, facility, region, 0, 300, constants=k)
+    carbon = engine.uncertainty("carbon", model, facility, region, 0, 300, constants=k)
+    js = node(k, [["uncertainty", "energy", case], ["uncertainty", "carbon", case],
+                  ["gradeOdds", ours, bands]])
+    for who, energy, co2, odds in (("Python", ours, carbon, engine.grade_odds(ours, bands, k)),
+                                   ("JavaScript", js[0], js[1], js[2])):
+        name = "preview by hand, %s: " % who
+        checks.close(name + "low", middle * math.exp(-below), energy["low"], TOL)
+        checks.close(name + "central", middle, energy["central"], TOL)
+        checks.close(name + "high", middle * math.exp(above), energy["high"], TOL)
+        checks.close(name + "share of the model row", share, energy["budget"]["model"], TOL)
+        checks.close(name + "carbon, high", 0.432 * 0.04 * math.exp(math.hypot(above, ln(1.5))), co2["high"], TOL)
+        checks.close(name + "carbon, low", 0.432 * 0.04 * math.exp(-math.hypot(below, ln(2))), co2["low"], TOL)
+        checks.close(name + "chance of A", under_a, odds["A"], TOL)
+        checks.close(name + "chance of B", under_b - under_a, odds["B"], TOL)
+
+
+# ------------------------------------------------------------- golden vectors
+def golden(checks):
+    doc, k = make_vectors.load()
+    tol, cases = doc["tolerance_relative"], doc["cases"]
+    checks("vectors: a few hundred cases", len(cases) >= 200, str(len(cases)))
+    checks("vectors: the tolerance is strict", tol <= 1e-9, repr(tol))
+    kinds = {c["id"].rsplit("/", 1)[0] for c in cases} | {c["id"] for c in cases}
+    for need in ("model/T1", "model/T2", "model/T3", "model/T4", "task", "facility", "region",
+                 "cache/1", "edge/no tokens", "edge/no requests", "band/at a", "band/above d"):
+        checks("vectors: they cover " + need, need in kinds)
+    answers = node(k, [["assess", c["in"]] for c in cases])
+    for c, js in zip(cases, answers):
+        same_result(checks, "vector %s, Python" % c["id"], c["out"], engine.assess(constants=k, **c["in"]), tol)
+        same_result(checks, "vector %s, JavaScript" % c["id"], c["out"], js, tol)
+
+
+# ------------------------------------------- every row of the tables in use
+ROW = {
+    "model": ("model", "e_out", "lo", "hi", "reasoning", "ctx_tokens", "anchored"),
+    "grading": ("code", "a", "b", "c", "d", "out_min", "out_max"),
+    "facility": ("profile", "pue", "pue_lo", "pue_hi", "wue", "wue_lo", "wue_hi"),
+    "region": ("region", "ci", "ci_lo", "ci_hi", "ewif", "ewif_lo", "ewif_hi", "spread"),
+}
+
+
+def design():
+    """Each model row meets every region, and every pair of class and facility.
+
+    The full product has about 50,000 combinations of the same few products.
+    Here the regions and the pairs run side by side, and the start moves by one
+    from model to model, so that over all models each region also meets each
+    pair. Volumes are those of real use, from a thousand to ten million requests."""
+    rng = random.Random(2026)
+    regions, facilities, grades = tables.regions(), tables.facilities(), tables.grading()
+    pairs = list(itertools.product(grades, facilities))
+    for shift, model in enumerate(tables.models() + tables.class_estimates()):
+        for i in range(max(len(regions), len(pairs))):
+            grading, facility = pairs[i % len(pairs)]
+            region = regions[(i + shift) % len(regions)]
+            rows = {"model": model, "grading": grading, "facility": facility, "region": region}
+            case = {kind: {key: row[key] for key in ROW[kind] if key in row} for kind, row in rows.items()}
+            case.update(
+                tokens_in=round(grading["tin"] * rng.choice((0, 0.2, 1, 5, 40))),
+                tokens_out=max(1, round(grading["tout"] * rng.choice((0.1, 0.5, 1, 2, 8)))),
+                requests=round(10 ** rng.uniform(3, 7)),
+                cache=rng.choice((0.0, 0.0, 1.0, round(rng.random(), 3))),
+                adder=rng.choice((None, round(rng.uniform(0.1, 0.5), 3))),
+                market_ci=rng.choice((None, 0.0, 24.0, 350.0)),
+                users=rng.randrange(1, 5000), requests_per_outcome=rng.choice((0.5, 1, 12)))
+            yield case
+
+
+def python_answers(case, before):
+    """What the reference says about one case, in the order of js_calls()."""
+    c = dict(case)
+    users, per_outcome = c.pop("users"), c.pop("requests_per_outcome")
+    rows = {key: c[key] for key in ("model", "facility", "region", "tokens_in", "tokens_out", "adder", "cache")}
+    yield engine.assess(**c)
+    yield engine.notices(c["model"], c["grading"], c["tokens_in"], c["tokens_out"])
+    yield {key: list(value) for key, value in
+           engine.factors(c["model"], c["facility"], c["region"], c["adder"]).items()}
+    for q in QUANTITIES:
+        yield engine.uncertainty(q, **rows)
+    interval = engine.uncertainty("energy", **rows)
+    yield engine.grade_odds(interval, c["grading"])
+    yield engine.probability_below(c["grading"]["b"], interval)
+    for q in QUANTITIES:
+        yield engine.compare(q, before, case)
+    for unit in UNITS:
+        yield engine.units_per(unit, c["tokens_out"], c["requests"], users, per_outcome)
+
+
+def js_calls(case, before, interval):
+    return ([["assess", case], ["notices", case], ["factors", case]]
+            + [["uncertainty", q, case] for q in QUANTITIES]
+            + [["gradeOdds", interval, case["grading"]],
+               ["probabilityBelow", case["grading"]["b"], interval]]
+            + [["compare", q, before, case] for q in QUANTITIES]
+            + [["unitsPer", unit, case] for unit in UNITS])
+
+
+NAMES = (["assess", "notices", "factors"] + ["uncertainty of " + q for q in QUANTITIES]
+         + ["grade odds", "probability below"] + ["compare " + q for q in QUANTITIES]
+         + ["units per " + u for u in UNITS])
+CHANCE = ("budget", "lower", "below", "above")      # dimensionless, compared on a scale of 1
+
+
+def agree(checks, name, want, got, chance=False):
+    """Any two answers, with a failure that names the value and not the case only."""
+    if isinstance(want, dict):
+        ok = isinstance(got, dict) and set(want) == set(got)
+        checks(name + ": the same keys", ok, "expected %s, got %s" % (sorted(want), got))
+        for key in want if ok else ():
+            agree(checks, "%s.%s" % (name, key), want[key], got[key], chance or key in CHANCE)
+    elif isinstance(want, (list, tuple)):
+        ok = isinstance(got, list) and len(want) == len(got)
+        checks(name + ": the same length", ok, "expected %r, got %r" % (want, got))
+        for i, value in enumerate(want if ok else ()):
+            agree(checks, "%s[%d]" % (name, i), value, got[i], chance)
+    elif chance and isinstance(want, float) and isinstance(got, (int, float)):
+        checks(name, abs(want - got) <= ODDS + TOL * abs(want), "expected %r, got %r" % (want, got))
     else:
-        grade = "E"
-    return {
-        "eIT": e_it, "eReq": e_req, "eMonth": e_month, "eITMonth": e_it_month,
-        "carbon": carbon, "carbonMarket": carbon_market, "embodied": embodied,
-        "water": water, "kLo": k_lo, "kHi": k_hi, "grade": grade,
-    }
+        checks.close(name, want, got, TOL)
 
 
-# ------------------------------------------------------------------- data
-def load(name):
-    with open(os.path.join(DATA, name), newline="", encoding="utf-8") as f:
-        return [r for r in csv.DictReader(f) if any(v.strip() for v in r.values())]
+def every_row(checks):
+    cases = list(design())
+    calls, answers = [], []
+    for i, case in enumerate(cases):
+        before = cases[i - 1]
+        ours = list(python_answers(case, before))
+        answers.append(ours)
+        calls += js_calls(case, before, ours[3])
+    theirs = node(engine.CONSTANTS, calls)
+    checks("every call has an answer", len(theirs) == len(calls) == len(cases) * len(NAMES))
+    for i, (case, ours) in enumerate(zip(cases, answers)):
+        name = "case %d (%s, %s, %s, %s)" % (i, case["model"]["model"], case["grading"]["code"],
+                                            case["region"]["region"], case["facility"]["profile"])
+        for j, what in enumerate(NAMES):
+            agree(checks, "%s: %s" % (name, what), ours[j], theirs[i * len(NAMES) + j],
+                  chance=what in ("grade odds", "probability below"))
+    covered(checks, cases)
 
 
-def f(x):
-    return float(x)
+def covered(checks, cases):
+    """The design has to reach every row of the tables, counted from the files."""
+    seen = {kind: {c[kind][ROW[kind][0]] for c in cases} for kind in ROW}
+    for table, column, kind in (("models", "model", "model"), ("grading", "class_code", "grading"),
+                                ("facilities", "profile", "facility"), ("regions", "region", "region")):
+        missing = {r[column].strip() for r in csv_rows(table)} - seen[kind]
+        checks("the design uses every row of %s.csv" % table, not missing, ", ".join(sorted(missing)))
+    current = {r["model"].strip() for r in csv_rows("models") if r["status"] == "current"}
+    for kind in ("grading", "facility", "region"):
+        met = {}
+        for c in cases:
+            met.setdefault(c["model"]["model"], set()).add(c[kind][ROW[kind][0]])
+        short = [m for m in current if met.get(m) != seen[kind]]
+        checks("every current model meets every row of " + kind, not short, ", ".join(short[:3]))
 
 
-MODELS = [{"model": m["model"], "e_out": f(m["wh_per_1k_output_tokens_it"]),
-           "lo": f(m["wh_low"]), "hi": f(m["wh_high"]), "tier": m["tier"],
-           "openness": m["openness"], "status": m["status"],
-           "cls": m["capability_class"], "provider": m["provider"],
-           "arch": m["architecture"],
-           "params_active": m["params_active_b"], "params_total": m["params_total_b"]}
-          for m in load("models.csv")]
-REGIONS = [{"region": r["region"], "ci": f(r["ci_location_gco2_kwh"]),
-            "ci_lo": f(r["ci_low"]), "ci_hi": f(r["ci_high"]),
-            "ewif": f(r["ewif_l_kwh"]), "ewif_lo": f(r["ewif_low"]),
-            "ewif_hi": f(r["ewif_high"])} for r in load("regions.csv")]
-FACILITIES = [{"profile": x["profile"], "pue": f(x["pue"]), "pue_lo": f(x["pue_low"]),
-               "pue_hi": f(x["pue_high"]), "wue": f(x["wue_l_kwh"]),
-               "wue_lo": f(x["wue_low"]), "wue_hi": f(x["wue_high"])}
-              for x in load("facilities.csv")]
-GRADING = [{"name": g["task_class"], "code": g["class_code"],
-            "tin": int(f(g["tokens_in_default"])), "tout": int(f(g["tokens_out_default"])),
-            "a": f(g["grade_a_max_wh"]), "b": f(g["grade_b_max_wh"]),
-            "c": f(g["grade_c_max_wh"]), "d": f(g["grade_d_max_wh"])}
-           for g in load("grading.csv")]
+# ------------------------------------------------------- impossible inputs
+def as_json(value):
+    """A number that JSON cannot hold, in the form that run_engine.js reads."""
+    return {"number": str(value).replace("inf", "Infinity").replace("nan", "NaN")} \
+        if isinstance(value, float) and not math.isfinite(value) else value
 
 
-# --------------------------------------------------------------- cases
-def cases():
-    """A spread of configurations, plus every model on the standard profile."""
-    out = []
-    std = next(g for g in GRADING if g["code"] == "S")
-    glob = next(r for r in REGIONS if r["region"] == "Global average")
-    unk = next(x for x in FACILITIES if x["profile"] == "Unknown (API default)")
-    for m in MODELS:
-        out.append((m, std, unk, glob, 500, 300, 10000, 0.25, 0.0, None))
-    # Corners: every task class, every facility, every region, cache, market CI
-    m0 = MODELS[0]
-    for g in GRADING:
-        out.append((m0, g, unk, glob, g["tin"], g["tout"], 1, 0.10, 0.0, None))
-    for fac in FACILITIES:
-        out.append((m0, std, fac, glob, 1000, 2000, 500000, 0.5, 0.0, 41.0))
-    for reg in REGIONS:
-        out.append((m0, std, unk, reg, 0, 1, 1, 0.25, 0.0, None))
-    for cache in (0.0, 0.25, 0.5, 0.999, 1.0):
-        out.append((m0, std, unk, glob, 100000, 10, 12345, 0.33, cache, 0.0))
-    # Degenerate inputs must not throw or produce NaN
-    out.append((m0, std, unk, glob, 0, 0, 0, 0.25, 0.0, None))
-    return out
+def both_refuse(checks):
+    """What one engine refuses, the other one may not answer.
+
+    test_properties.py checks the reference. Here the page has to agree with it,
+    with a message that names the same field."""
+    good = dict(BY_HAND[1][1])
+    cases = [("assess", field, {**good, field: value}, value) for field, values in IMPOSSIBLE for value in values]
+    calls = [["assess", {**given, field: as_json(value)}] for _, field, given, value in cases]
+    units = [["unitsPer", unit, {k: as_json(v) for k, v in given.items()}] for unit, given, _ in IMPOSSIBLE_UNITS]
+    answers = node(engine.CONSTANTS, calls + units + [["assess", good]])
+    checks("JavaScript answers the case behind the impossible ones", answers[-1].get("grade") == "B", str(answers[-1]))
+    wanted = [("assess() with %s = %r" % (field, value), field) for _, field, _, value in cases]
+    wanted += [("unitsPer(%r, %r)" % (unit, given), field) for unit, given, field in IMPOSSIBLE_UNITS]
+    for (name, field), js in zip(wanted, answers):
+        threw = js.get("threw") if isinstance(js, dict) else None
+        checks("JavaScript refuses " + name, threw is not None, "it answers %.120s" % (js,))
+        checks("JavaScript names the field for " + name, threw is None or field in threw, str(threw))
 
 
-# ------------------------------------------------------- JavaScript engine
-def js_results(case_list):
-    with open(os.path.join(ROOT, "web", "gaia.js"), encoding="utf-8") as fh:
-        src = fh.read()
-    m = re.search(r"/\* @engine-start.*?\*/(.*?)/\* @engine-end \*/", src, re.S)
-    if not m:
-        raise SystemExit("could not find the @engine markers in web/gaia.js")
-    engine_src = m.group(1)
+# ------------------------------------------------- the rules of section 5
+def rules(checks):
+    """Flags, guidance and band edges: small enough to try every combination."""
+    flags = list(itertools.product((True, False, None), repeat=3))
+    wanted = []
+    for answers in flags:
+        no, open_ = answers.count(False), answers.count(None)
+        wanted.append("F2+" if no >= 2 else "Not assessed" if open_ else "F1" if no else "F0")
+    for answers, want, js in zip(flags, wanted, node(engine.CONSTANTS, [["frugality", list(a)] for a in flags])):
+        checks("flag for %s, Python" % (answers,), engine.frugality(answers) == want, engine.frugality(answers))
+        checks("flag for %s, JavaScript" % (answers,), js == want, str(js))
 
-    payload = [{
-        "model": c[0], "grading": c[1], "facility": c[2], "region": c[3],
-        "tokensIn": c[4], "tokensOut": c[5], "queries": c[6],
-        "adder": c[7], "cacheShare": c[8], "marketCI": c[9],
-    } for c in case_list]
+    rows = tables.guidance()
+    pairs = list(itertools.product("ABCDE", FLAGS))
+    for (letter, flag), js in zip(pairs, node(engine.CONSTANTS, [["guidance", x, f, rows] for x, f in pairs])):
+        want = [r["guidance"].strip() for r in csv_rows("guidance")
+                if letter in r["grades"] and flag in [f.strip() for f in r["flags"].split("|")]]
+        checks("guidance for %s and %s: one row" % (letter, flag), len(want) == 1, str(want))
+        checks("guidance for %s and %s, Python" % (letter, flag), [engine.guidance(letter, flag, rows)] == want)
+        checks("guidance for %s and %s, JavaScript" % (letter, flag), [js] == want, str(js))
 
-    harness = """
-const K_IN = 10;
-function clamp(x, lo, hi) { return Math.min(hi, Math.max(lo, x)); }
-%s
-const cases = %s;
-const out = cases.map(c => {
-  const r = engine(c);
-  return {eIT:r.eIT, eReq:r.eReq, eMonth:r.eMonth, eITMonth:r.eITMonth,
-          carbon:r.carbon, carbonMarket:r.carbonMarket, embodied:r.embodied,
-          water:r.water, kLo:r.kLo, kHi:r.kHi, grade:r.grade};
-});
-process.stdout.write(JSON.stringify(out));
-""" % (engine_src, json.dumps(payload))
+    # A band edge belongs to the better letter, and a hair above it does not.
+    for g in tables.grading():
+        steps = [(g[k] * f, letter) for k, better, worse in zip("abcd", "ABCD", "BCDE")
+                 for f, letter in ((1, better), (1 + 1e-9, worse), (1 - 1e-9, better))] + [(0, "A")]
+        for (x, want), js in zip(steps, node(engine.CONSTANTS, [["grade", x, g] for x, _ in steps])):
+            checks("%s: %r Wh is %s, Python" % (g["name"], x, want), engine.grade(x, g) == want)
+            checks("%s: %r Wh is %s, JavaScript" % (g["name"], x, want), js == want, str(js))
 
-    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as fh:
-        fh.write(harness)
-        path = fh.name
+    points = [x / 8 for x in range(-80, 81)]
+    bell = statistics.NormalDist().cdf
+    for x, js in zip(points, node(engine.CONSTANTS, [["normalCdf", x] for x in points])):
+        checks("normal distribution at %g, Python" % x, abs(engine.normal_cdf(x) - bell(x)) <= ODDS)
+        checks("normal distribution at %g, JavaScript" % x, abs(js - bell(x)) <= ODDS, repr(js))
+
+
+# --------------------------------------------------------------- the workbook
+def workbook(checks):
+    """tests/test_workbook.py on the committed file.
+
+    Whatever is missing here is a failure. A check that was skipped looks to
+    everybody else like a check that passed."""
+    for path in (WORKBOOK, PAGE):
+        checks("%s exists" % os.path.basename(path), os.path.exists(path),
+               "build it with: make build")
     try:
-        res = subprocess.run(["node", path], capture_output=True, text=True, timeout=120)
-        if res.returncode != 0:
-            raise SystemExit("node failed:\n" + res.stderr[:4000])
-        return json.loads(res.stdout)
-    finally:
-        os.unlink(path)
-
-
-# ------------------------------------------------------------ Excel engine
-def excel_results(case_list):
-    """Evaluate the generated workbook's own formulas and read back the
-    Assessment results. This is the real Excel engine — INDEX/MATCH lookups
-    against the data sheets, the Engine sheet chain, and the grade ladder —
-    not a Python re-implementation of it."""
+        import formulas                                             # noqa: F401
+    except Exception as err:
+        checks("the package 'formulas' can be loaded", False,
+               "%s. Install it with: pip install -r requirements-dev.txt" % err)
+        return
+    before, why = checks.count, ""
     try:
-        import warnings
-        warnings.filterwarnings("ignore")
-        import formulas
-    except ImportError:
-        return None, "the 'formulas' package is not installed (pip install formulas)"
-    book = os.path.join(ROOT, "GAIA_Assessment_Tool.xlsx")
-    if not os.path.exists(book):
-        return None, "GAIA_Assessment_Tool.xlsx has not been built"
-
-    base = "'[%s]ASSESSMENT'!" % os.path.basename(book)
-    xl = formulas.ExcelModel().loads(book).finish()
-    outs = [base + c for c in ("C21", "D21", "E21", "D22", "D23", "D24",
-                               "D25", "D26", "C28", "F28")]
-    results = []
-    for model, grading, facility, region, t_in, t_out, q, adder, cache, mci in case_list:
-        inputs = {
-            base + "C4": model["model"],
-            base + "C5": grading["name"],
-            base + "C6": t_in,
-            base + "C7": t_out,
-            base + "C8": q,
-            base + "C9": facility["profile"],
-            base + "C10": region["region"],
-            base + "C11": adder,
-            base + "C12": "" if mci is None else mci,
-            base + "C13": cache,
-        }
-        sol = xl.calculate(inputs=inputs, outputs=outs)
-
-        def val(cell):
-            v = sol[base + cell].value[0, 0]
-            return v
-
-        results.append({
-            "eReqLow": val("C21"), "eReq": val("D21"), "eReqHigh": val("E21"),
-            "eMonth": val("D22"), "carbon": val("D23"), "carbonMarket": val("D24"),
-            "embodied": val("D25"), "water": val("D26"),
-            "grade": val("C28"), "flag": val("F28"),
-        })
-    return results, None
+        import test_workbook
+        test_workbook.run(checks)
+    except (Exception, SystemExit) as err:
+        why = "%s\n%s" % (err, traceback.format_exc(limit=-3))
+    made = checks.count - before
+    checks("tests/test_workbook.py runs to its end", not why, why)
+    checks("the workbook test makes at least %d checks" % LEAST_WORKBOOK, made >= LEAST_WORKBOOK,
+           "only %d were made" % made)
 
 
-def excel_scenarios():
-    """The Scenario Compare sheet carries its own formula chain (the Engine sheet
-    holds one scenario). Check it against the reference on its shipped defaults
-    and on an edited column."""
-    try:
-        import warnings
-        warnings.filterwarnings("ignore")
-        import formulas
-    except ImportError:
-        return None, "the 'formulas' package is not installed"
-    book = os.path.join(ROOT, "GAIA_Assessment_Tool.xlsx")
-    if not os.path.exists(book):
-        return None, "GAIA_Assessment_Tool.xlsx has not been built"
-    base = "'[%s]SCENARIO COMPARE'!" % os.path.basename(book)
-    xl = formulas.ExcelModel().loads(book).finish()
-
-    by_name = {m["model"]: m for m in MODELS}
-    reg_by = {r["region"]: r for r in REGIONS}
-    fac_by = {f["profile"]: f for f in FACILITIES}
-    grade_by = {g["name"]: g for g in GRADING}
-
-    cheap_open = min((m for m in MODELS if m["openness"] == "open"),
-                     key=lambda m: m["e_out"])
-    clean = min(REGIONS, key=lambda r: r["ci"])
-    best_fac = min(FACILITIES, key=lambda f: f["pue"])
-
-    # Column C ships as the first model row; column F as the frugal option.
-    plans = [
-        ("C", MODELS[0], grade_by["Standard"], fac_by["Unknown (API default)"],
-         reg_by["Global average"], 500, 300, 10000, 0.25, 0.0),
-        ("F", cheap_open, grade_by["Standard"], best_fac, clean,
-         500, 300, 10000, 0.25, 0.0),
-    ]
-    inputs = {}
-    edited = ("D", by_name[MODELS[-1]["model"]], grade_by["Reasoning/agentic"],
-              fac_by["Colocation / enterprise (typical)"],
-              reg_by[REGIONS[-1]["region"]], 3000, 5000, 7777, 0.4, 0.6)
-    plans.append(edited)
-    col, m, g, fac, reg, t_in, t_out, q, adder, cache = edited
-    inputs.update({
-        base + col + "5": m["model"], base + col + "6": g["name"],
-        base + col + "7": t_in, base + col + "8": t_out, base + col + "9": q,
-        base + col + "10": fac["profile"], base + col + "11": reg["region"],
-        base + col + "12": cache, base + col + "13": adder,
-    })
-    outs = [base + c + r for c in ("C", "D", "F")
-            for r in ("24", "25", "26", "27", "28", "30")]
-    sol = xl.calculate(inputs=inputs, outputs=outs)
-
-    results = []
-    for col, m, g, fac, reg, t_in, t_out, q, adder, cache in plans:
-        ref = reference(m, g, fac, reg, t_in, t_out, q, adder, cache, None)
-        got = {k: sol[base + col + r].value[0, 0] for k, r in
-               (("eReq", "24"), ("eMonth", "25"), ("carbon", "26"),
-                ("embodied", "27"), ("water", "28"), ("grade", "30"))}
-        results.append((col, ref, got))
-    return results, None
-
-
-# ------------------------------------------------------------- data checks
-def data_checks():
-    names = [m["model"] for m in MODELS]
-    check("models: unique names", len(names) == len(set(names)),
-          "duplicates: %s" % sorted({n for n in names if names.count(n) > 1}))
-    bands = {"T1": 1.15, "T2": 1.5, "T3": 2.0, "T4": 3.0}
-    for m in MODELS:
-        tag = "models[%s]" % m["model"]
-        check(tag + ": bounds bracket central", m["lo"] <= m["e_out"] <= m["hi"],
-              "%s / %s / %s" % (m["lo"], m["e_out"], m["hi"]))
-        check(tag + ": positive energy", m["e_out"] > 0)
-        check(tag + ": known tier", m["tier"] in bands)
-        check(tag + ": openness flag", m["openness"] in ("open", "closed"))
-        check(tag + ": status flag", m["status"] in ("current", "legacy"))
-        check(tag + ": capability class",
-              m["cls"] in ("Frontier", "Mid", "Small", "Tiny"), m["cls"])
-        if m["tier"] in bands and m["lo"] > 0:
-            b = bands[m["tier"]]
-            wide = (m["e_out"] / m["lo"] >= b - 1e-6) or (m["hi"] / m["e_out"] >= b - 1e-6)
-            check(tag + ": band at least as wide as its tier", wide,
-                  "tier %s needs x/÷ %s" % (m["tier"], b))
-        if m["arch"] == "MoE" and m["params_active"] and m["params_total"]:
-            check(tag + ": MoE active < total",
-                  float(m["params_active"]) < float(m["params_total"]))
-    # Tier-4 rows that declare a physics derivation must actually match it.
-    # e_out = 2*N_active/(eta*u*3600)*S, eta=1.4e12 FLOPs/J, u=0.3, S=1.7
-    per_b = 1000 * 2 * 1e9 / (1.4e12 * 0.3 * 3600) * 1.7
-    derived = 0
-    for raw in load("models.csv"):
-        m = re.search(r"T4-physics\(A=([0-9.]+)\)", raw["basis"])
-        if not m:
-            continue
-        derived += 1
-        active = float(m.group(1))
-        want = active * per_b
-        got = float(raw["wh_per_1k_output_tokens_it"])
-        tag = "models[%s]" % raw["model"]
-        # stored at two significant figures, so allow half a unit in the last place
-        check(tag + ": T4 physics matches its declared active parameters",
-              abs(got - want) <= max(0.005 * want, 5e-5) + 0.05 * want,
-              "declared A=%s implies %.4g, row stores %.4g" % (active, want, got))
-        check(tag + ": declared A matches the params_active column",
-              raw["params_active_b"] == "" or
-              abs(float(raw["params_active_b"]) - active) < 1e-6,
-              "basis says %s, column says %s" % (active, raw["params_active_b"]))
-        check(tag + ": tier is T4", raw["tier"] == "T4")
-    check("models: physics-derived rows exist", derived > 0)
-
-    for r in REGIONS:
-        check("regions[%s]: CI bounds" % r["region"], r["ci_lo"] <= r["ci"] <= r["ci_hi"])
-        check("regions[%s]: EWIF bounds" % r["region"], r["ewif_lo"] <= r["ewif"] <= r["ewif_hi"])
-        check("regions[%s]: CI positive" % r["region"], r["ci"] > 0)
-    for x in FACILITIES:
-        check("facilities[%s]: PUE >= 1" % x["profile"], x["pue"] >= 1.0)
-        check("facilities[%s]: PUE bounds" % x["profile"], x["pue_lo"] <= x["pue"] <= x["pue_hi"])
-        check("facilities[%s]: WUE bounds" % x["profile"], x["wue_lo"] <= x["wue"] <= x["wue_hi"])
-    for g in GRADING:
-        check("grading[%s]: bands increase" % g["name"], g["a"] < g["b"] < g["c"] < g["d"])
-        check("grading[%s]: token defaults positive" % g["name"], g["tin"] >= 0 and g["tout"] > 0)
-
-    # Every CSS custom property the script names must exist in the stylesheet.
-    # A missing one does not throw — it renders as no colour at all, which is
-    # how a chart silently turns grey.
-    with open(os.path.join(ROOT, "web", "gaia.js"), encoding="utf-8") as fh:
-        js_src = fh.read()
-    with open(os.path.join(ROOT, "web", "gaia.css"), encoding="utf-8") as fh:
-        css_src = fh.read()
-    declared = set(re.findall(r"(--[a-z0-9-]+)\s*:", css_src))
-    # names built by concatenation, e.g. "var(--t-" + tier + ")"
-    used = set(re.findall(r"var\((--[a-z0-9-]+)\)", js_src))
-    for prefix, values in ((r'"var\(--t-" \+', ["--t-1", "--t-2", "--t-3", "--t-4"]),
-                           (r'"var\(--g-" \+', ["--g-a", "--g-b", "--g-c", "--g-d", "--g-e"]),
-                           (r'"background:var\(--g-" \+', ["--g-a", "--g-b", "--g-c", "--g-d", "--g-e"])):
-        if re.search(prefix, js_src):
-            used.update(values)
-    for name in sorted(used):
-        check("gaia.js: CSS variable %s is defined in gaia.css" % name, name in declared,
-              "the script paints with it, the stylesheet never declares it")
-
-    # The generated page must carry exactly the CSV data.
-    page = os.path.join(ROOT, "index.html")
-    if os.path.exists(page):
-        with open(page, encoding="utf-8") as fh:
-            html = fh.read()
-        mm = re.search(r"window\.GAIA_DATA = (\{.*?\});", html, re.S)
-        check("index.html: embeds GAIA_DATA", mm is not None)
-        if mm:
-            blob = json.loads(mm.group(1).replace("<\\/", "</"))
-            check("index.html: model count matches models.csv",
-                  len(blob["models"]) == len(MODELS),
-                  "page %d vs csv %d" % (len(blob["models"]), len(MODELS)))
-            by_name = {m["model"]: m for m in blob["models"]}
-            for m in MODELS:
-                p = by_name.get(m["model"])
-                check("index.html: %s present" % m["model"], p is not None)
-                if p:
-                    check("index.html: %s energy matches" % m["model"],
-                          close(p["e_out"], m["e_out"], 1e-12))
-            check("index.html: region count matches", len(blob["regions"]) == len(REGIONS))
-            check("index.html: no external resources",
-                  not re.search(r'(src|href)="https?://(?!github\.com|moseskolleh)', html),
-                  "the page must not fetch anything at runtime")
-
-
-# --------------------------------------------------------------------- run
 def main():
-    case_list = cases()
-    ref = [reference(*c) for c in case_list]
-
-    js = js_results(case_list)
-    check("javascript: case count", len(js) == len(ref))
-    for i, (a, b) in enumerate(zip(ref, js)):
-        for k in ("eIT", "eReq", "eMonth", "eITMonth", "carbon", "embodied",
-                  "water", "kLo", "kHi"):
-            check("javascript case %d: %s" % (i, k), close(a[k], b[k], TOL),
-                  "reference %r vs js %r" % (a[k], b[k]))
-        check("javascript case %d: grade" % i, a["grade"] == b["grade"],
-              "reference %s vs js %s" % (a["grade"], b["grade"]))
-        check("javascript case %d: market carbon" % i,
-              close(a["carbonMarket"], b["carbonMarket"], TOL)
-              if a["carbonMarket"] is not None else b["carbonMarket"] is None)
-        for k in ("eReq", "carbon", "water"):
-            check("javascript case %d: %s is finite" % (i, k),
-                  b[k] == b[k] and abs(b[k]) != float("inf"))
-
-    data_checks()
-
-    if "--excel" in sys.argv:
-        # Every model row on the standard profile, plus every corner case.
-        subset = case_list
-        xl, why = excel_results(subset)
-        if xl is None:
-            print("! Excel cross-check skipped: %s" % why)
-        else:
-            sub_ref = [reference(*c) for c in subset]
-            for i, (a, b) in enumerate(zip(sub_ref, xl)):
-                for k in ("eReq", "eMonth", "carbon", "embodied", "water"):
-                    check("excel case %d: %s" % (i, k), close(a[k], b[k], TOL_XL),
-                          "reference %r vs excel %r" % (a[k], b[k]))
-                check("excel case %d: grade" % i, a["grade"] == b["grade"],
-                      "reference %s vs excel %r" % (a["grade"], b["grade"]))
-                check("excel case %d: low bound" % i,
-                      close(a["eReq"] * a["kLo"], b["eReqLow"], TOL_XL))
-                check("excel case %d: high bound" % i,
-                      close(a["eReq"] * a["kHi"], b["eReqHigh"], TOL_XL))
-                if a["carbonMarket"] is None:
-                    check("excel case %d: market carbon withheld" % i,
-                          str(b["carbonMarket"]).strip().lower() == "not provided",
-                          "expected 'not provided', got %r" % (b["carbonMarket"],))
-                else:
-                    check("excel case %d: market carbon" % i,
-                          close(a["carbonMarket"], b["carbonMarket"], TOL_XL),
-                          "reference %r vs excel %r" % (a["carbonMarket"], b["carbonMarket"]))
-
-    if "--excel" in sys.argv:
-        scen, why = excel_scenarios()
-        if scen is None:
-            print("! Scenario Compare cross-check skipped: %s" % why)
-        else:
-            for col, ref, got in scen:
-                for k in ("eReq", "eMonth", "carbon", "embodied", "water"):
-                    check("scenario column %s: %s" % (col, k),
-                          close(ref[k], got[k], TOL_XL),
-                          "reference %r vs sheet %r" % (ref[k], got[k]))
-                check("scenario column %s: grade" % col, ref["grade"] == got["grade"],
-                      "reference %s vs sheet %r" % (ref["grade"], got["grade"]))
-
-    print("%d checks, %d failures" % (checks, len(failures)))
-    for fl in failures[:60]:
-        print("  FAIL %s" % fl)
-    if len(failures) > 60:
-        print("  ... and %d more" % (len(failures) - 60))
-    return 1 if failures else 0
+    args = argparse.ArgumentParser(description="Compare the implementations of the GAIA equations.")
+    args.add_argument("--excel", action="store_true", help="also evaluate the formulas of the workbook")
+    args = args.parse_args()
+    checks = Checks()
+    by_hand(checks)
+    preview_by_hand(checks)
+    golden(checks)
+    every_row(checks)
+    both_refuse(checks)
+    rules(checks)
+    checks.at_least(LEAST)
+    if args.excel:
+        workbook(checks)
+    return checks.report("engines")
 
 
 if __name__ == "__main__":

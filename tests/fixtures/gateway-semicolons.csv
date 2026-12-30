@@ -1,0 +1,4 @@
+day;model;requests;input_tokens;output_tokens;cached_input_tokens;cost_eur
+2026-10-01;gpt-5.6-luna;1.250;1.875.000;250.000;625.000;12,40
+2026-10-02;gpt-5.6-luna;750;1.125.000;150.000;375.000;7,45
+2026-10-02;mistral-small-4;1.000;400.000;80.500;0;0,95

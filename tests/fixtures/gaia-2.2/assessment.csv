@@ -1,0 +1,44 @@
+section,field,value,unit
+input,model,Claude Opus 5,
+input,provider,Anthropic,
+input,openness,closed,
+input,task_class,Heavy,
+input,task_code,H,
+input,tokens_in,1500,
+input,tokens_out,800,
+input,cached_input_share,0.4,
+input,requests_per_month,25000,
+input,facility,Hyperscale cloud (typical),
+input,pue,1.15,
+input,wue_l_per_kwh,1,
+input,region,France,
+input,ci_g_per_kwh,40,
+input,ewif_l_per_kwh,2.4,
+input,market_ci_g_per_kwh,41.5,
+input,embodied_adder,0.3,
+result,energy_per_request_low,0.399165,Wh
+result,energy_per_request_central,1.2282,Wh
+result,energy_per_request_high,3.6845999999999997,Wh
+result,energy_per_month_low,9.979125,kWh
+result,energy_per_month_central,30.705,kWh
+result,energy_per_month_high,92.115,kWh
+result,carbon_location_per_month_low,0.39916499999999994,kg CO2e
+result,carbon_location_per_month_central,1.2281999999999997,kg CO2e
+result,carbon_location_per_month_high,3.684599999999999,kg CO2e
+result,carbon_market_per_month_low,0.4141336875,kg CO2e
+result,carbon_market_per_month_central,1.2742575,kg CO2e
+result,carbon_market_per_month_high,3.8227725,kg CO2e
+result,embodied_per_month,0.3684599999999999,kg CO2e
+result,water_per_month_low,32.6274,L
+result,water_per_month_central,100.392,L
+result,water_per_month_high,301.176,L
+result,grade,B,A–E
+result,frugality_flag,F1,F0/F1/F2+
+provenance,model_tier,T4,
+provenance,model_vintage,2026-07-24,
+provenance,model_basis,"Class anchor for frontier closed-weight serving (§4.5): no parameter disclosure and no published per-request measurement, so the row carries the full T4 band. The ceiling for an API row is T2 and only the provider can lift it (§4.8). Anthropic publishes no per-query or per-token energy, carbon or water figure for any Claude model, so this row cannot rise above T4 without a disclosure.",
+provenance,model_source,"Anthropic model documentation (platform.claude.com), Sept 2026",
+provenance,grid_vintage,2024,
+provenance,grid_source,Ember (2024 data),
+provenance,facility_source,Operator sustainability reports: Google fleet WUE ~1.0 L/kWh (2024); Microsoft design PUE 1.12 / WUE 0.49; AWS PUE ~1.15,
+provenance,bounds_note,"Energy-dominated bounds from the model row's tier. Factor uncertainty (CI, PUE, WUE, EWIF) adds beyond this band.",

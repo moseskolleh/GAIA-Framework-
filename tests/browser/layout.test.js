@@ -1,0 +1,125 @@
+/* What has to fit: windows of every size, large fonts, wide text spacing and
+   paper. */
+"use strict";
+const { ADDRESS, PHONE, VIEWS, assert, check, linkOf, logic, make, says, stored } = require("./lib.js");
+
+const LIST = [
+  make({ name: "Support bot", requests: 420000, market_ci: 412.5, plan: { clean_region: "Norway", cache: 0.6, meter: true }, owner: "Platform team", review: "2027-03-31" }),
+  make({ name: "Agent", model: "GPT-6 Astra", task: "R", tokens_in: 20000, tokens_out: 40000, requests: 9e8, region: "India", frugality: [false, false, true] }),
+  make({ name: "Archive search with a name that is longer than most", model: "Gemma 4 E2B", task: "L", tokens_in: 300, tokens_out: 80, requests: 5, region: "United Arab Emirates", facility: "Hyperscale cloud (typical)", frugality: [true, true, true] }),
+];
+const STORE = Object.assign(stored(LIST), { "gaia.compare.v1": LIST.map((use, i) => ({ id: "x" + i, use })), "gaia.report.v1": { title: "Support", organisation: "Acme", prepared_by: "Platform team" } });
+/* Numbers of every length: a small one, a very large one and one with a third row. */
+const ENTRIES = [make({ requests: 1, tokens_in: 0, tokens_out: 1 }), make({ requests: 1e12, tokens_in: 9e5, tokens_out: 9e5 }), make({ model: "GPT-6 Astra", task: "R", tokens_in: 2000, tokens_out: 4000, requests: 87654321, region: "India", market_ci: 412.5 })];
+
+/* What is wider than the window or than the box that holds it. A box that a
+   person can scroll may hold more than it shows, but not the one with the
+   result. */
+const spill = () => {
+  const room = document.documentElement.clientWidth, view = document.querySelector(".view:not([hidden])"), out = new Set(), say = (what, n, a, b) => out.add(what + " " + (n.innerText || "").slice(0, 40).replace(/\s+/g, " ") + ": " + Math.round(a) + " in " + Math.round(b));
+  if (document.documentElement.scrollWidth > room) out.add("the page: " + document.documentElement.scrollWidth + " in " + room);
+  view.querySelectorAll(".card, .group, .choice, .btn, .document, .callout, .field").forEach(n => { if (n.getClientRects().length && !n.closest(".scroll") && n.scrollWidth > n.clientWidth + 1) say("box", n, n.scrollWidth, n.clientWidth); });
+  document.querySelectorAll("header.site a, header.site button").forEach(n => { const r = n.getBoundingClientRect(); if (r.right > room + 1) say("header", n, r.right, room); });
+  view.querySelectorAll(".figures .scroll").forEach(n => { if (n.scrollWidth > n.clientWidth + 1) say("table", n, n.scrollWidth, n.clientWidth); });
+  view.querySelectorAll(".figures td").forEach(n => { const text = document.createRange(), box = n.getBoundingClientRect(); text.selectNodeContents(n); const r = text.getBoundingClientRect(); if (r.width && (r.right > box.right + 1 || r.left < box.left - 1)) say("number", n, r.width, box.width); });
+  return Array.from(out);
+};
+/* Words of a view that are broken in the middle. A web address may be. */
+const split = selector => Array.from(document.querySelectorAll(selector)).flatMap(box => {
+  const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), out = [];
+  for (let n; (n = walk.nextNode());) for (const m of n.data.matchAll(/[\p{L}\p{N}.,%()]+/gu)) {
+    const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+    const tops = new Set(Array.from(r.getClientRects(), q => Math.round(q.top)));
+    if (tops.size > 1 && m[0].length < 23) out.push(m[0]);
+  }
+  return out;
+});
+
+const SPACING = "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }";
+for (const [name, o, widths] of [["", {}, [320, 360, 390, 430, 700, 760, 901, 1000, 1280, 1366, 1920]], [" with the text spacing of WCAG 1.4.12", {}, [320, 390, 700, 901, 1000, 1366, 1920]], [" with a text size of 32 px in the browser", { font: 32 }, [390, 700, 901, 1000, 1366, 1920]]]) {
+  check("nothing is wider than the window" + name, Object.assign({ store: STORE }, o), async tab => {
+    const { page, visit, settled } = tab;
+    if (/spacing/.test(name)) await page.addStyleTag({ content: SPACING });
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const hash of VIEWS.map(v => "#" + v).concat(ENTRIES.map(linkOf))) {
+        await visit(hash); await page.locator("#view-" + hash.slice(1).split("&")[0]).waitFor(); await settled();
+        assert.deepEqual(await page.evaluate(spill), [], hash.slice(0, 90) + " at " + width + " px");
+      }
+    }
+  });
+}
+
+check("the grade, the numbers and the next steps are in sight beside the form, also in a low window", {}, async ({ page, at, settled, press }) => {
+  const inSight = (selector, high) => page.locator(selector).first().evaluate((n, max) => { const r = n.getBoundingClientRect(); return r.top >= 0 && r.bottom <= max + 1; }, high);
+  const parts = [["the grade", "#estimate-result .grade"], ["the first number", "#estimate-result .figures tbody td"], ["Add to portfolio", '#estimate-result [data-key="Add to portfolio"]'], ["Compare", '#estimate-result [data-key="Compare"]'], ["Export", '#estimate-result details[data-key="export"]']];
+  for (const [width, height] of [[1280, 720], [1366, 768], [1366, 620], [1440, 789], [1000, 500], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    for (const y of [0, 250, 1200]) {
+      await page.evaluate(top => scrollTo(0, top), y); await settled();
+      // The introduction takes its room at the top of the page.
+      for (const [what, selector] of y ? parts : parts.slice(0, height > 600 ? 2 : 1)) assert.ok(await inSight(selector, height), what + " is in sight in " + width + " x " + height + ", scrolled by " + y);
+    }
+  }
+  await page.setViewportSize({ width: 1366, height: 620 }); await page.evaluate(() => scrollTo(0, 0)); await press("Add to portfolio"); await at("Save as new").waitFor();
+});
+
+check("the header keeps its height, and what stays below it knows it", { store: STORE }, async ({ page, settled }) => {
+  for (const width of [1360, 1000, 700, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const seen = [];
+    for (let i = 0; i < 6; i++) { await settled(); seen.push(await page.evaluate(() => { const head = document.querySelector("header.site"), stays = getComputedStyle(head).position === "sticky"; return [head.offsetHeight, (stays ? head.offsetHeight : 0) - parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bar"))].join(); })); }
+    assert.equal(new Set(seen).size, 1, width + " px: " + seen.join(" | ")); assert.equal(seen[0].split(",")[1], "0", "--bar is the height of the header at " + width + " px");
+  }
+});
+
+/* The width of A4 and of Letter between the margins of print.css, in CSS px. */
+for (const [paper, width] of [["A4", 688], ["Letter", 710]]) {
+  check("every view fits on " + paper + ", and no short word is broken", { store: STORE }, async ({ page, visit, settled }) => {
+    await page.setViewportSize({ width, height: 1000 }); await page.emulateMedia({ media: "print" });
+    for (const view of VIEWS) {
+      await visit("#" + view); await page.locator("#view-" + view).waitFor(); await settled();
+      const wide = await page.evaluate(room => Array.from(document.querySelectorAll("body *")).filter(n => { const r = n.getBoundingClientRect(); return r.width && r.right > room + 1 && !n.closest("svg, .sr"); }).map(n => n.tagName + "." + n.className + " " + n.innerText.slice(0, 40)).slice(0, 4), width);
+      assert.deepEqual(wide, [], view + " is wider than the paper");
+      assert.deepEqual(await page.evaluate(split, "#view-" + view + " :is(th, td, h1, h2, h3, li, p)"), [], view + " breaks these words");
+    }
+  });
+}
+
+check("paper keeps the names, leaves out what can only be pressed, and says where it comes from", { store: STORE }, async ({ page, go, text, settled }) => {
+  await go("portfolio"); const names = await page.locator("#portfolio-body .link.name").allInnerTexts(); assert.ok(names.length >= 4);
+  await page.emulateMedia({ media: "print" }); await settled();
+  assert.deepEqual(await page.locator("#portfolio-body .link.name:visible").allInnerTexts(), names, "Needs a decision and Largest savings name the use cases");
+  for (const view of VIEWS) {
+    await page.emulateMedia({ media: "screen" }); await go(view); await page.evaluate(() => dispatchEvent(new Event("beforeprint"))); await page.emulateMedia({ media: "print" }); await settled();
+    assert.deepEqual(await page.locator("main .btn:visible, main .x:visible, header.site:visible, #minibar:visible, #toasts:visible").allInnerTexts(), [], view + " prints no control");
+    says(await text("#imprint"), new RegExp("^GAIA " + logic.D.version.replace(/\./g, "\\.") + " of " + logic.D.version_date + "\\. Printed on \\d{4}-\\d\\d-\\d\\d\\. " + ADDRESS + "#" + view + (view === "compare" ? "&s=.*&s=" : view === "estimate" ? "&m=" : "$")));
+    assert.equal(await page.locator("main details:not(.menu):not([open]):visible").count(), 0, view + " prints what a detail holds");
+    await page.evaluate(() => dispatchEvent(new Event("afterprint")));
+  }
+});
+
+check("on a phone a wide table becomes a list with a label for every value", { size: PHONE, touch: true, store: STORE }, async ({ page, go }) => {
+  for (const view of ["data", "report", "method", "estimate"]) {
+    await go(view);
+    const found = await page.evaluate(() => Array.from(document.querySelectorAll(".view:not([hidden]) table.stacked")).filter(t => t.checkVisibility()).map(t => ({
+      name: t.caption.innerText, scrolls: t.parentNode.scrollWidth > t.parentNode.clientWidth + 1,
+      mute: Array.from(t.querySelectorAll("tbody td")).filter(c => c.innerText.trim() && c.innerText.trim() !== "–" && !(getComputedStyle(c, "::before").content || "").replace(/["\s]|none|normal/g, "")).length,
+      roles: ["table", "row", "cell"].every(r => t.matches("[role=table]") && (r === "table" || t.querySelector("[role=" + r + "]"))),
+    })));
+    assert.ok(found.length > 0 || view === "estimate", view + " has tables"); found.forEach(t => assert.deepEqual([t.scrolls, t.mute, t.roles], [false, 0, true], view + ", " + t.name));
+  }
+});
+
+check("row labels and section heads stay beside a wide comparison", { size: PHONE, touch: true, store: STORE }, async ({ page, go, settled }) => {
+  await go("compare"); const box = page.locator("#compare-body .scroll:has(.matrix)"), left = () => page.evaluate(() => ["tr.band th span", "tbody tr:not(.band) th"].map(s => Math.round(document.querySelector(".matrix " + s).getBoundingClientRect().left)));
+  await box.evaluate(n => { n.scrollLeft = 0; }); await settled(); const before = await left();
+  await box.evaluate(n => { n.scrollLeft = 300; }); await settled(); assert.equal(await box.evaluate(n => n.scrollLeft), 300, "the table scrolls inside its box");
+  (await left()).forEach((x, i) => assert.ok(Math.abs(x - before[i]) <= 1, "it stays at " + before[i] + ", not " + x));
+});
+
+check("a menu at the foot of the result opens where there is room for it", { size: [1366, 620] }, async ({ page, settled }) => {
+  await page.evaluate(() => scrollTo(0, 400)); await page.locator('details[data-key="export"] > summary').click(); await settled();
+  const [top, bottom] = await page.locator('details[data-key="export"] > div').evaluate(n => { const r = n.getBoundingClientRect(); return [r.top, r.bottom]; });
+  assert.ok(top >= 0 && bottom <= 620, "the whole menu is in sight: " + top + " to " + bottom);
+});

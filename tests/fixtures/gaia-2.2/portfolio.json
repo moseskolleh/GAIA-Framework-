@@ -1,0 +1,110 @@
+{
+  "framework": "GAIA 2.2.0",
+  "use_cases": [
+    {
+      "use_case": "Customer support assistant",
+      "model": "Gemma 4 26B-A4B",
+      "task_class": "Standard",
+      "region": "Global average",
+      "facility": "Unknown (API default)",
+      "requests_per_month": 420000,
+      "tokens_in": 900,
+      "tokens_out": 220,
+      "energy_wh_per_request": {
+        "low": 0.0010416000000000002,
+        "central": 0.0031620000000000003,
+        "high": 0.009672
+      },
+      "energy_kwh_per_month": 1.32804,
+      "carbon_kg_per_month": 0.6281629200000001,
+      "embodied_kg_per_month": 0.15704073000000002,
+      "water_l_per_month": 3.7627800000000002,
+      "grade": "A",
+      "tier": "T4"
+    },
+    {
+      "use_case": "Ticket classification",
+      "model": "LFM2.5-2.6B",
+      "task_class": "Light",
+      "region": "Global average",
+      "facility": "Unknown (API default)",
+      "requests_per_month": 1800000,
+      "tokens_in": 350,
+      "tokens_out": 40,
+      "energy_wh_per_request": {
+        "low": 0.00017999999999999998,
+        "central": 0.00054,
+        "high": 0.0016199999999999997
+      },
+      "energy_kwh_per_month": 0.972,
+      "carbon_kg_per_month": 0.459756,
+      "embodied_kg_per_month": 0.114939,
+      "water_l_per_month": 2.754,
+      "grade": "A",
+      "tier": "T4"
+    },
+    {
+      "use_case": "Internal code assistant",
+      "model": "GPT-5.6 Terra",
+      "task_class": "Heavy",
+      "region": "Global average",
+      "facility": "Unknown (API default)",
+      "requests_per_month": 160000,
+      "tokens_in": 4000,
+      "tokens_out": 900,
+      "energy_wh_per_request": {
+        "low": 0.1404,
+        "central": 0.46799999999999997,
+        "high": 1.404
+      },
+      "energy_kwh_per_month": 74.88,
+      "carbon_kg_per_month": 35.41824,
+      "embodied_kg_per_month": 8.85456,
+      "water_l_per_month": 212.16,
+      "grade": "A",
+      "tier": "T4"
+    },
+    {
+      "use_case": "Contract review agent",
+      "model": "GPT-6 Astra",
+      "task_class": "Reasoning/agentic",
+      "region": "Global average",
+      "facility": "Unknown (API default)",
+      "requests_per_month": 4000,
+      "tokens_in": 12000,
+      "tokens_out": 6000,
+      "energy_wh_per_request": {
+        "low": 3.3696,
+        "central": 10.368,
+        "high": 31.104
+      },
+      "energy_kwh_per_month": 41.472,
+      "carbon_kg_per_month": 19.616256,
+      "embodied_kg_per_month": 4.904064,
+      "water_l_per_month": 117.504,
+      "grade": "C",
+      "tier": "T4"
+    },
+    {
+      "use_case": "Weekly research digest",
+      "model": "GPT-6 Astra",
+      "task_class": "Reasoning/agentic",
+      "region": "Global average",
+      "facility": "Unknown (API default)",
+      "requests_per_month": 200,
+      "tokens_in": 20000,
+      "tokens_out": 8000,
+      "energy_wh_per_request": {
+        "low": 4.68,
+        "central": 14.399999999999999,
+        "high": 43.199999999999996
+      },
+      "energy_kwh_per_month": 2.8799999999999994,
+      "carbon_kg_per_month": 1.3622399999999997,
+      "embodied_kg_per_month": 0.3405599999999999,
+      "water_l_per_month": 8.159999999999998,
+      "grade": "C",
+      "tier": "T4"
+    }
+  ]
+}
