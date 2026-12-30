@@ -118,11 +118,12 @@ def rules():
                 yield "models", cells(r["model"], **energy(*wrong)), [
                     ("models.csv %r" % r["model"], "basis converts to", wrong[0])]
 
-    france = "regions.csv 'France'"
-    yield "regions", cells("France", ci_low="41"), [(france, "carbon intensity", "do not bracket")]
-    yield "regions", cells("France", ci_high="39"), [(france, "carbon intensity", "do not bracket")]
-    yield "regions", cells("France", ewif_low="2.5"), [(france, "EWIF", "do not bracket")]
-    yield "regions", cells("France", ewif_high="2.3"), [(france, "EWIF", "do not bracket")]
+    france, now = "regions.csv 'France'", next(r for r in csv_rows("regions") if r["region"] == "France")
+    ci, ewif = float(now["ci_location_gco2_kwh"]), float(now["ewif_l_kwh"])
+    yield "regions", cells("France", ci_low="%g" % (ci + 1)), [(france, "carbon intensity", "do not bracket")]
+    yield "regions", cells("France", ci_high="%g" % (ci - 1)), [(france, "carbon intensity", "do not bracket")]
+    yield "regions", cells("France", ewif_low="%g" % (ewif + 0.1)), [(france, "EWIF", "do not bracket")]
+    yield "regions", cells("France", ewif_high="%g" % (ewif - 0.1)), [(france, "EWIF", "do not bracket")]
     yield "regions", cells("France", ci_low="0"), [(france, "must be positive")]
     yield "regions", cells("France", ewif_low="-0.1"), [(france, "must be positive")]
     yield "regions", cells("France", vintage="Ember 2024"), [(france, "start with a year", "'Ember 2024'")]
@@ -132,8 +133,9 @@ def rules():
 
     place = "facilities.csv 'On-premises (legacy)'"
     legacy = "On-premises (legacy)"
-    yield "facilities", cells(legacy, pue_low="1.9"), [(place, "PUE", "do not bracket")]
-    yield "facilities", cells(legacy, pue_high="1.7"), [(place, "PUE", "do not bracket")]
+    pue = float(next(r for r in csv_rows("facilities") if r["profile"] == legacy)["pue"])
+    yield "facilities", cells(legacy, pue_low="%g" % (pue + 0.1)), [(place, "PUE", "do not bracket")]
+    yield "facilities", cells(legacy, pue_high="%g" % (pue - 0.1)), [(place, "PUE", "do not bracket")]
     yield "facilities", cells(legacy, wue_low="9"), [(place, "WUE", "do not bracket")]
     yield "facilities", cells(legacy, wue_high="0.01"), [(place, "WUE", "do not bracket")]
     yield "facilities", cells(legacy, pue_low="0.99"), [(place, "PUE below 1.0")]

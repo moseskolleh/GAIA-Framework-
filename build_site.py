@@ -22,6 +22,7 @@ import json
 import os
 import re
 import sys
+from collections import Counter
 
 from gaia import tables, validate
 
@@ -51,11 +52,16 @@ def page_data(loaded=None):
     return data
 
 
+PIECE = re.compile(r"(?<=[.:]) (?=\S)")
+
+
 def pack(data):
     """The page data without its repetition: tables as { cols, texts, rows }.
 
     A text column whose values repeat becomes a list of its distinct texts and
-    a position per row. unpack() in web/js/data.js reverses this.
+    a position per row. A text itself becomes a list where some of its sentences
+    stand in other texts too: a number is the place of such a sentence in
+    "pieces". unpack() in web/js/data.js reverses both.
     """
     out = {"plain": {}, "tables": {}}
     for name, rows in data.items():
@@ -73,6 +79,20 @@ def pack(data):
         at = {c: {v: i for i, v in enumerate(texts[c])} for c in texts}
         out["tables"][name] = {"cols": cols, "texts": texts, "rows": [
             [at[c][r[c]] if c in at else r[c] for c in cols] for r in rows]}
+    lists = [t for table in out["tables"].values() for t in table["texts"].values()]
+    often = Counter(p for texts in lists for text in texts for p in PIECE.split(text))
+    pieces = out["pieces"] = [p for p, n in often.items() if n > 1 and len(p) > 12]
+    place = {p: i for i, p in enumerate(pieces)}
+    for texts in lists:
+        for i, text in enumerate(texts):
+            parts = []
+            for p in PIECE.split(text):
+                if p not in place and parts and isinstance(parts[-1], str):
+                    parts[-1] += " " + p
+                else:
+                    parts.append(place.get(p, p))
+            if parts != [text]:
+                texts[i] = parts
     return out
 
 

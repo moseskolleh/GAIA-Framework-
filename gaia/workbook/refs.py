@@ -170,15 +170,24 @@ def percent(cell, digits=0):
     return 'FIXED(100*%s,%d)&"%%"' % (cell, digits)
 
 
-def with_unit(cell, steps):
-    """A number as text in the unit that fits: steps = [(from, divisor, unit)]."""
-    out = None
+def starts(start):
+    """Where a unit begins. The rounded number decides, so that 999.6 kWh is
+    1.00 MWh and never 1,000 kWh. Three significant figures are shown."""
+    return literal(start * 0.9995)
+
+
+def with_unit(cell, steps, like=None, bare=False):
+    """A number as text in the unit that fits: steps = [(from, divisor, unit)].
+
+    `like` is the cell that decides the unit, so that the bounds of a value can
+    stand in the same one. `bare` leaves the unit out."""
+    out, like = None, like or cell
     for start, divisor, unit in reversed(steps):
         x = cell if divisor == 1 else "(%s%s%s)" % (
             (cell, "/", literal(divisor)) if divisor > 1 else (cell, "*", literal(round(1 / divisor))))
-        words = "FIXED({x},2-INT(LOG10(ABS({x}))))&{u}".format(x=x, u=text(" " + unit))
-        out = words if out is None else "IF(ABS(%s)>=%s,%s,%s)" % (cell, literal(start), words, out)
-    return "IF(%s=0,%s,%s)" % (cell, text("0 " + [u for s, d, u in steps if d == 1][0]), out)
+        words = "FIXED({x},2-INT(LOG10(ABS({x}))))".format(x=x) + ("" if bare else "&" + text(" " + unit))
+        out = words if out is None else "IF(ABS(%s)>=%s,%s,%s)" % (like, starts(start), words, out)
+    return "IF(%s=0,%s,%s)" % (cell, text("0" if bare else "0 " + [u for s, d, u in steps if d == 1][0]), out)
 
 
 ENERGY_WH = [(1000, 1000, "kWh"), (0.01, 1, "Wh"), (0, 0.001, "mWh")]

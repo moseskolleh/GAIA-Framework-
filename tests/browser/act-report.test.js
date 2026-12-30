@@ -46,7 +46,7 @@ check("a measure that does not apply says why, and none sells self-hosting as a 
   const off = await page.locator(".lever.off").evaluateAll(list => list.map(n => [n.querySelector("input").dataset.key, n.querySelector("input").disabled, n.querySelector(".effect").innerText.trim()]));
   assert.deepEqual(off, [["take-reasoning_budget", true, "This use case has no long reasoning output to cap."], ["take-meter", true, "Closed weights: only the provider can meter this model (§4.8)."]]);
   says(await text('.lever:has([data-key="take-sparse"])'), /open weights, so someone has to host it\. An idle or inefficient server can cost more energy than the switch saves\./);
-  says(await text('.lever:has([data-key="take-disclosure"])'), /The energy interval would narrow from ×\/÷ 3\.06 to ×\/÷ 1\.58\./);
+  says(await text('.lever:has([data-key="take-disclosure"])'), /The bounds would narrow from a factor of 3\.06 to a factor of 1\.58 around the central value\./);
   says(await text('.lever:has([data-key="take-clean_region"])'), /Your region is not known/);
   says(await copied(() => press("Copy the message")), /GPT-5\.6 Terra/);
   assert.ok(await at("ask").locator("pre").isHidden());

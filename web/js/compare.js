@@ -38,7 +38,7 @@ const takeOption = (id, i) => setUse(DECIDES.reduce((o, k) => { o[k] = optionUse
 /* The rows of the table: a label, how to build a cell for an option and how
    to say the same thing for the estimate. */
 const COMPARE_INPUTS = [
-  ["Model", "model", u => modelName(u)], ["Region", "region", u => u.region === DEFAULTS.region ? "Not known" : regionWords(u)], ["Data centre", "facility", u => facilityWords(u)],
+  ["Model", "model", u => modelName(u)], ["Region", "region", u => u.region === DEFAULTS.region ? "Not known" : regionWords(u)], ["Data centre", "facility", u => u.facility === DEFAULTS.facility ? facilityName(u) : facilityWords(u)],
   ["Input tokens", "tokens_in", u => count(u.tokens_in)], ["Output tokens", "tokens_out", u => count(u.tokens_out)],
   ["Cached input", "cache", u => u.cache === null ? "–" : sig(u.cache * 100) + "%"], ["Requests per month", "requests", u => count(u.requests)],
 ];
@@ -55,7 +55,7 @@ function optionField(o, i, key) {
   if (key === "region" || key === "facility") {
     // A row of the user's own stays with the option while another one is tried.
     const own = "own_" + key, mine = () => get()[own] || state.use[own];
-    const names = key === "region" ? [[DEFAULTS.region, "Not known (" + sig(REGION_ROW[DEFAULTS.region].ci) + ")"]].concat(REGION_CHOICES) : D.facilities.map(f => [f.profile, f.profile]);
+    const names = key === "region" ? [[DEFAULTS.region, "Not known (" + sig(REGION_ROW[DEFAULTS.region].ci) + " g/kWh)"]].concat(REGION_CHOICES) : D.facilities.map(f => [f.profile, f.profile]);
     const f = selectField(Object.assign(base, { options: names, set: v => setOption(o.id, Object.assign({ [key]: v }, v === OWN && { [own]: mine() })) })), sync = f.sync;
     const say = { region: u => regionWords(u), facility: u => facilityWords(u) }[key];
     f.sync = problems => {
@@ -179,7 +179,7 @@ function drawCompareChart(base, list) {
 function compareText(base, list) {
   const all = [["Your estimate", base]].concat(list.map(({ e }, i) => [letterOf(i), e]).filter(x => x[1].result)), sides = all.slice(1).map(x => versus(base, x[1])), per = PERIOD[state.period].per;
   const rows = COMPARE_INPUTS.map(([label, , say]) => [label].concat(all.map(([, e]) => say(e.use)))), line = (label, say) => rows.push([label].concat(all.map(([, e]) => say(e))));
-  const span = (kind, key, k) => e => { const x = e.result[key] * k; return spanWords(kind, e.low(x), x, e.high(x)); }, against = (label, say) => rows.push([label, "–"].concat(sides.map(say)));
+  const span = (kind, key, k) => { const say = inOneUnit(kind, all.map(([, e]) => e.result[key] * k)); return e => { const x = e.result[key] * k; return say(x, e.low(x), e.high(x)); }; }, against = (label, say) => rows.push([label, "–"].concat(sides.map(say)));
   line("Energy grade", e => e.result.grade + " (" + gradeSpan(e) + ")");
   line("Fit for purpose", e => fitOf(base, e));
   line("Evidence", e => e.config.model.tier + " " + evidenceWords(e.config.model));

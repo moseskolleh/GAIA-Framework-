@@ -118,7 +118,7 @@ check("the deployment brings a data centre that fits, unless one was chosen", {}
 
 check("own values for the grid and the data centre start from the chosen row and are used", {}, async ({ at, type, value, text, table, messages }) => {
   await at("region").selectOption("France"); await at("region").selectOption({ label: "Enter my own values" });
-  assert.deepEqual([await value("own_region.ci"), await value("own_region.ewif")], ["40", String(D.regions.find(r => r.region === "France").ewif)]);
+  const france = D.regions.find(r => r.region === "France"); assert.deepEqual([await value("own_region.ci"), await value("own_region.ewif")], [String(france.ci), String(france.ewif)]);
   await type("own_region.ci", "0"); await type("own_region.ewif", "0"); await at("facility").selectOption({ label: "Enter my own values" }); await type("own_facility.pue", "1"); await type("own_facility.wue", "0.5");
   const rows = await table("#estimate-result .figures");
   says(rows[2][1], /^0 g CO₂e/); sameAmount(rows[3][1].replace(/ [\d.,]+ to .*$/, ""), 0.105 * 0.5, "water without power stations");

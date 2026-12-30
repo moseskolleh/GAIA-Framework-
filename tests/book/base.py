@@ -89,10 +89,13 @@ def figures(x, digits=3):
     return "{:,.{}f}".format(half_up(x, places), max(0, places))
 
 
-def in_words(x, unit, steps):
-    """A headline number: steps = [(from, factor, unit)], the largest first."""
+def in_words(x, unit, steps, like=None):
+    """A headline number: steps = [(from, factor, unit)], the largest first. A
+    bound stands in the unit of the value it belongs to, `like`."""
+    leader = x if like is None else like
+    shown = float(figures(leader).replace(",", ""))
     for start, factor, name in steps:
-        if x >= start and x > 0:
+        if shown >= start and leader > 0:
             return "%s %s" % (figures(x * factor), name)
     return "0 " + unit
 

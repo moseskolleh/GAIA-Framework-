@@ -81,6 +81,7 @@ function enteredValues(u) {
    table, even where a table has the same name. A name that is no longer in a
    table comes back as the user's own figure when the file carries the value. */
 const isGiven = x => x !== undefined && x !== null && x !== "";
+const yesOrNo = a => /^(yes|y|true|1)$/i.test(a) ? true : /^(no|n|false|0)$/i.test(a) ? false : null;
 function fromRecord(rec) {
   if (!rec || typeof rec !== "object") return null;
   const i = rec.inputs || rec, f = rec.factors || rec.entered || {}, m = f.model || {}, site = f.facility || {}, grid = f.grid || {}, e = m.wh_per_1k_output_tokens || {}, plan = rec.commitments || {};
@@ -101,10 +102,9 @@ function fromRecord(rec) {
     review: one(plan.review_date, i.review_date), owner: one(plan.owner, i.owner),
   };
   if (raw.name === UNTITLED) raw.name = "";
-  const answer = a => /^(yes|y|true|1)$/i.test(a) ? true : /^(no|n|false|0)$/i.test(a) ? false : null;
   const answers = Array.isArray(rec.fit_for_purpose) ? rec.fit_for_purpose : [];
   const fit = D.frugality.map(q => answers.find(x => x.question === q.id) || { answer: i[q.id], evidence: i[q.id + "_evidence"] });
-  raw.frugality = fit.map(x => answer(String(x.answer)));
+  raw.frugality = fit.map(x => yesOrNo(x.answer));
   raw.evidence = fit.map(x => x.evidence || "");
   raw.plan = i.measures ? planFrom(i.measures) : {};
   (plan.levers || []).forEach(l => { raw.plan[l.id] = l.setting; });
@@ -177,7 +177,7 @@ function recordsCSV(evaluated, commas) {
 }
 function templateCSV(commas) {
   const u = blankUseCase();
-  u.name = "Customer support assistant";
+  u.name = "Example: support assistant";
   const o = flatRecord(evaluate(u));
   return toCSV([INPUT_COLUMNS, INPUT_COLUMNS.map(k => o[k])], commas);
 }

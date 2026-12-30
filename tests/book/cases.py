@@ -130,9 +130,9 @@ def check_assessment(checks, name, use, r):
         if quantity == "energy":
             for x, p in engine.grade_odds(i, g).items():
                 near(checks, "%s: odds of grade %s" % (name, x), p, get("odds_" + x, "B"))
-    low, high = (in_words(res["energy_wh"] * res[x], *WH) for x in ("factor_low", "factor_high"))
+    low, high = (in_words(res["energy_wh"] * res[x], *WH, like=res["energy_wh"]) for x in ("factor_low", "factor_high"))
     same(checks, name + ": headline", "One request uses about %s (%s to %s). One month: %s, %s (location-based) and %s of water. "
-         "Energy grade %s, evidence tier %s." % (in_words(res["energy_wh"], *WH), low, high, in_words(res["energy_month_kwh"], *KWH),
+         "Energy grade %s, evidence tier %s." % (in_words(res["energy_wh"], *WH), low.split()[0], high, in_words(res["energy_month_kwh"], *KWH),
                                                  in_words(res["carbon_kg"], *KG), in_words(res["water_l"], *LITRE), letters[1], m["tier"]),
          r["Assessment", "A5"])
 

@@ -58,6 +58,7 @@ test("Numbers are shown with three digits and one unit", t => {
     [page.range("wh", 0.042, 0.126, 0.378), "0.042 to 0.38 Wh"], [page.range("kwh", 0.042, 0.126, 0.378), "0.042 to 0.38 kWh"], [page.range("kg", 0.0199, 0.0596, 0.179), "20 to 180 g CO₂e"],
     [page.pct(-0.9986), "−99.8%"], [page.pct(-0.6), "−60%"], [page.pct(-0.9710057), "−97.1%"], [page.pct(0.05), "+5%"], [page.pct(-0.0004), "0%"], [page.pct(-1), "−100%"], [page.pct(null), "–"],
     [page.chance(0.999), "over 99%"], [page.chance(0.001), "under 1%"], [page.chance(0.5), "50%"], [page.band(1.5), "×/÷ 1.5"],
+    [page.show("wh", 999.4), "999 Wh"], [page.show("wh", 999.6), "1 kWh"], [page.show("kg", 999.7), "1 t CO₂e"], [page.show("l", 9996), "10 m³"], [page.show("kwh", 0.09996), "0.1 kWh"],
   ];
   cases.forEach(([got, want], i) => t.same(got, want, "case " + (i + 1)));
   // The three numbers of a range must be comparable, whatever the size.
@@ -65,7 +66,13 @@ test("Numbers are shown with three digits and one unit", t => {
   for (let i = 0; i < 400; i++) {
     const x = next.size(1e-6, 1e9), kind = next.pick(["wh", "kwh", "g", "kg", "l", "ml"]), text = page.range(kind, x / 3, x, x * 3);
     t.ok(/^[\d.,]+ to [\d.,]+ \S+( CO₂e)?$/.test(text), "a range has one unit", text);
+    t.same(page.show(kind, x), page.show(kind, Number(x.toPrecision(3))), "the rounded number decides the unit");
   }
+  // One list, one unit, so that the numbers can be compared without reading it.
+  const list = (kind, values) => { const say = page.inOneUnit(kind, values); return values.map(x => say(x)); };
+  t.same(list("kg", [0.0745, 0.00231, 0.9]), ["74.5 g CO₂e", "2.31 g CO₂e", "900 g CO₂e"], "a list with small and large values");
+  t.same(list("kg", [900, 0.0004, 0, null]), ["900 kg CO₂e", "0.4 g CO₂e", "0 kg CO₂e", "–"], "a value far below all others brings its own unit");
+  t.same(page.inOneUnit("wh", [1500, 90])(90, 30, 270), "0.09 kWh (0.03 to 0.27 kWh)", "the bounds stand in the same unit");
 });
 
 test("A typed number is read the way people write it", t => {
@@ -254,7 +261,11 @@ test("Files of 2.2 can be loaded", t => {
   t.same(cmp.map(u => u.name), ["Current setup", "Right-sized + clean grid", "Claude Opus 5 · France"], "names in the comparison CSV"); t.same(cmp.map(u => u.model), ["Claude Opus 5", "DeepSeek-V4-Flash", "Claude Opus 5"], "models in the comparison CSV");
 });
 test("The CSV template can be filled in by hand", t => {
-  [false, true].forEach(commas => { const u = page.readUsage(page.templateCSV(commas)).uses; t.same([u.length, u[0].name, page.problemsOf(u[0]).length, u[0].adder], [1, "Customer support assistant", 0, 0.25], "the template itself"); });
+  [false, true].forEach(commas => {
+    const text = page.templateCSV(commas), example = text.trim().split("\r\n")[1], own = example.replace("Example: support assistant", "Desk"), read = page.readUsage(text.trim() + "\r\n" + own), u = read.uses;
+    t.throws(() => page.readUsage(text), "This table holds only the example row. Write your use cases below it.", "the example of the template is no use case");
+    t.same([u.length, u[0].name, page.problemsOf(u[0]).length, u[0].adder, read.notes], [1, "Desk", 0, 0.25, ["The example row is left out."]], "a row below the example");
+  });
   const got = page.readUsage('name,model,task_class,tokens_in,tokens_out,requests_per_month,cached_input_share\nBot,GPT-5.6 Terra,Standard,"1,200",300,"10,000",50%\nBlank,,Standard,500,300,10000,0\n').uses;
   t.same([got[0].tokens_in, got[0].requests, got[0].cache], [1200, 10000, 0.5], "numbers the way people write them");
   t.ok(page.problemsOf(got[1]).some(p => p.field === "model"), "a row without a model must be corrected, not computed with " + got[1].model);
@@ -424,7 +435,7 @@ test("The Inventory of the workbook, saved as CSV, is read", t => {
   ["points", "commas"].forEach(kind => {
     const text = fixture("workbook-inventory-" + kind + ".csv"), f = page.readUsage(text);
     t.same([f.kind, f.notes, f.uses], ["list", [], want], "titles above the headings, an example, empty rows and a breakdown below, with decimal " + kind);
-    t.throws(() => page.readUsage(text.split("\n").filter(l => !/^(Support bot|Drafting|No requests yet)/.test(l)).join("\n")), "This table has no use case yet.", "the sheet as it is delivered");
+    t.throws(() => page.readUsage(text.split("\n").filter(l => !/^(Support bot|Drafting|No requests yet)/.test(l)).join("\n")), "This table holds only the example row. Write your use cases below it.", "the sheet as it is delivered");
   });
 });
 test("A list that a person keeps means what its headings say", t => {
@@ -447,7 +458,23 @@ test("A list that a person keeps means what its headings say", t => {
   const plan = one(base + "Requests per month,Measures", bot + "10,cache; output_length; batch"); t.same([plan.uses[0].plan, plan.notes], [{ batch: true }, ["2 measures left out: not a measure of GAIA, or without its setting, as in “cache=0.6”."]], "a measure without its setting is not 100% or one token");
   const factors = one("name,model,task_class,tokens_in,tokens_out,requests_per_month,wh_per_1k_output_tokens,tier,ci_g_per_kwh", "Bot,Our model,Standard,500,300,10,0.4,T1,35");
   t.same([factors.uses[0].own_model.e_out, factors.notes], [0.4, ["Not used: ci_g_per_kwh."]], "an own figure is used where the model is unknown, a grid factor without a region is not");
+  const odd = one(base + "Requests per month,Task class,Deployment,Necessity,Right sizing", bot + "10,Huge,Moon base,maybe,yes");
+  t.same([odd.uses[0].task, odd.uses[0].deployment, odd.uses[0].frugality], ["S", "api", [null, true, null]], "words that stand for nothing in GAIA");
+  t.same(odd.notes, ["1 task class not recognised. The output tokens decide instead.", "1 deployment not recognised. “" + D.deployments[0].name + "” stands in.", "1 answer other than yes or no. The question stays open."], "each of them is named");
+  [["Provider API", "api"], ["SaaS", "api"], ["Rented cloud", "cloud"], ["Own hardware", "own"], ["on-prem", "own"], ["Self-hosted", "own"], ["Unknown", "api"], ["not known", "api"]].forEach(([typed, want]) => t.same(use(base + "Requests per month,Deployment", bot + "10," + typed).deployment, want, "deployment " + typed));
   ["[]", "[null]", "{}", "[[]]"].forEach(s => t.throws(() => list(s), "No rows found in this file.", s));
+});
+/* An object of the language answers to these names although nobody put them there. */
+test("A name such as constructor is a name like any other", t => {
+  ["constructor", "__proto__", "toString", "valueOf", "hasOwnProperty"].forEach(w => {
+    const f = page.readUsage("Use case,Model,Tokens in,Tokens out,Requests per month,Region,Data centre,Task class,Deployment,Necessity\n" + w + "," + w + ",500,300,10," + [w, w, w, w, w].join() + "\n"), u = f.uses[0];
+    t.same([u.name, u.model, u.region, u.facility, u.task, u.deployment, u.frugality[0]], [w, w, w, w, "S", "api", null], w + " in every cell of a list");
+    t.same([page.evaluate(u).result, page.problemsOf(u).map(p => p.field).sort()], [null, ["facility", "model", "region"]], w + " is in none of our tables");
+    // A cell under __proto__ is lost before anybody could name it.
+    if (w !== "__proto__") t.same(page.readUsage("Use case,Model,Tokens in,Tokens out,Requests per month," + w + "\nBot,GPT-5.6 Terra,500,300,10,x\n").notes, ["Not used: " + w + "."], w + " as a heading");
+    const x = imported({ text: "model,input_tokens,output_tokens,requests," + w + "\n" + w + ",1000,500,2,x\n" });
+    t.same([x.s.lines.map(lineOf), page.matchModel(w)], [[[w, "", 1000, 0, 500, 2]], { model: "", sure: false }], w + " as a model in a table of totals");
+  });
 });
 
 /* ------------------------------------------------------------- summary */

@@ -177,6 +177,9 @@ function start() {
   document.addEventListener("click", ev => document.querySelectorAll("details.menu[open]").forEach(d => { if (!d.contains(ev.target) || ev.target.closest(".menu > div button")) d.open = false; }));
   document.addEventListener("keydown", ev => { if (ev.key !== "Escape") return; const d = document.querySelector("details.menu[open]"); if (d) { d.open = false; d.querySelector("summary").focus(); } });
   onPhone.addEventListener("change", drawView);
+  // Where the dots of the chart on Models can stand follows from the width.
+  let wide = innerWidth, later = 0;
+  window.addEventListener("resize", () => { clearTimeout(later); later = setTimeout(() => { if (innerWidth !== wide && state.view === "models") drawView(); wide = innerWidth; }, 150); });
   window.addEventListener("beforeprint", beforePrint);
   window.addEventListener("afterprint", afterPrint);
   window.addEventListener("beforeunload", ev => { if (unsaved()) ev.preventDefault(); });

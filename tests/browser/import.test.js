@@ -126,8 +126,10 @@ check("the template can be saved and loaded", {}, async tab => {
   await tab.go("portfolio");
   const file = await tab.download(() => tab.press("Download the CSV template"));
   assert.equal(file.name, "gaia-template.csv"); says(file.text, /^\uFEFFname,model,task_class,tokens_in,tokens_out,requests_per_month,/);
-  await tab.press("Import"); await tab.page.locator("#import-text").fill(file.text); await spoken(tab); assert.equal(await said(tab), "1 use case found.");
-  await tab.press("add"); assert.deepEqual((await tab.rows()).map(u => u.name), ["Customer support assistant"]);
+  await tab.press("Import"); const box = tab.page.locator("#import-text"), own = file.text.trim().split("\r\n")[1].replace("Example: support assistant", "Desk");
+  await box.fill(file.text); await tab.page.locator("dialog .callout").waitFor(); assert.equal(await tab.text("dialog .callout"), "This table holds only the example row. Write your use cases below it.");
+  await box.fill(file.text.trim() + "\r\n" + own); await tab.soon(async () => assert.equal(await said(tab), "1 use case found.")); says(await tab.text("dialog"), /The example row is left out\./);
+  await tab.press("add"); assert.deepEqual((await tab.rows()).map(u => u.name), ["Desk"]);
 });
 
 check("a file with a broken row says which one, and names never collide", { store: stored([make({ name: "Bot" })]) }, async tab => {
@@ -181,7 +183,7 @@ check("an own figure in the import keeps the overhead of the building it was met
 
 check("a table without dates asks for the days it covers", {}, async tab => {
   await load(tab, null, "model,input_tokens,output_tokens,requests\ngpt-5.6-terra,1200000,240000,1000\n");
-  assert.equal(await tab.value("days"), ""); assert.deepEqual(await tab.messages(), ["The file has no dates. Enter the number of days it covers."]);
+  assert.equal(await tab.value("days"), ""); assert.deepEqual(await tab.messages(), ["No dates found. Enter the number of days the file covers."]);
   assert.ok(await tab.at("add").isDisabled(), "a yearly sum must not become a month by itself");
   await tab.press("one-month"); assert.equal(await tab.value("days"), "30.4375"); assert.deepEqual((await preview(tab))[0].slice(2, 4), ["1,000", "1,200 / 240"], "the numbers of one month stay as they are");
   await tab.type("days", "365"); assert.deepEqual((await preview(tab))[0].slice(2, 4), ["83.4", "1,200 / 240"]);

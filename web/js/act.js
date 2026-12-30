@@ -1,7 +1,7 @@
 /* ==========================================================================
    act.js: the ten measures applied to the current use case, and the plan.
    ========================================================================== */
-const EVIDENCE_WORDS = { "measured": "Measured effect", "modelled": "Modelled effect", "not quantified": "Direction only", "no saving": "Better evidence, no saving", "manufacturer": "Manufacturer figure" };
+const EVIDENCE_WORDS = { "measured": "Measured in studies", "modelled": "Modelled effect", "not quantified": "Direction only", "no saving": "Better evidence, no saving", "manufacturer": "Manufacturer figure" };
 let actForm = null, levers = null;
 
 /* A setting that cannot be used stays in its field with a message. The plan
@@ -29,7 +29,7 @@ function leverControl(id) {
     const b = h("button.cellbtn", { type: "button", "data-key": key, onclick: () => pickModel({ title: "Which model instead?", current: value(), listed: true, onpick: p => set(p.model) }) });
     return { node: h("div.field", null, h("div.label", null, h("b", null, "New model")), b), sync() { b.textContent = value() || "Choose"; b.setAttribute("aria-label", "New model: " + (value() || "none") + ". Change"); } };
   }
-  if (kind === "region") return selectField({ key, label: "New region (g/kWh)", get: value, set, options: REGION_CHOICES });
+  if (kind === "region") return selectField({ key, label: "New region", get: value, set, options: REGION_CHOICES });
   if (kind === "tokens") return numberField({ key, label: "Output tokens per request", whole: true, get: value, set });
   if (kind === "share") return numberField({ key, label: "Cached share", percent: true, unit: "%", get: value, set });
   return null;
@@ -40,7 +40,7 @@ function effectOf(l) {
     const one = (name, d) => h("span", null, h("small", null, name), h("b", null, changeText(d, l.comparable)));
     return h("div.effects", null, one("Energy", l.change.energy), one("Carbon", l.change.carbon), one("Water", l.change.water));
   }
-  if (l.narrows) return h("p", null, "The energy interval would narrow from " + band(l.narrows.from) + " to " + band(l.narrows.to) + ".");
+  if (l.narrows) return h("p", null, "The bounds would narrow from a factor of " + sig(l.narrows.from) + " to a factor of " + sig(l.narrows.to) + " around the central value.");
   return h("p", null, l.row.effect + ".");
 }
 /* The page is built once per visit. What a person can type in stays where it
@@ -60,7 +60,7 @@ function buildAct(list) {
   });
   const which = selectField({ key: "which", label: "Use case", get: () => state.editing || "", options: [],
     set: v => { const gone = v ? editRow(v, "act") : mayLeave(); if (!v && gone) closeRow(); else if (!gone) drawAct(); } });
-  const owner = textField({ key: "owner", label: "Owner", placeholder: "Who makes it happen?", get: () => state.use.owner, set: v => setUse({ owner: v }) });
+  const owner = textField({ key: "owner", label: "Owner", placeholder: "Person or team", get: () => state.use.owner, set: v => setUse({ owner: v }) });
   const review = textField({ key: "review", type: "date", label: "Review date", get: () => state.use.review, set: v => setUse({ review: v }) });
   const f = { items, which, owner, review, late: h("p.hint"), facts: h("div"), warn: h("div"), effect: h("div.planned"), save: h("div.savebar"), ask: h("section.card.pad") };
   f.plan = h("section.card.pad", null, h("h2", null, "Your plan"), f.effect, h("div.grid2", null, owner.node, review.node), f.late, f.save);
@@ -71,7 +71,7 @@ function buildAct(list) {
 /* The rows of the portfolio, and the estimate that is in no row. */
 function useChoices() {
   const at = state.editing ? state.parked : state.use, name = at && callIt(at);
-  return [["", name ? (state.editing ? "Your estimate: " : "Current estimate: ") + name : "A new estimate"]].concat(state.rows.map(r => [r.id, nameOf(r.use) + (r.id === state.editing && unsaved() ? " (changed, not saved)" : "")]));
+  return [["", name ? (state.editing ? "Your estimate: " : "Current estimate: ") + name : "A new estimate"]].concat(state.rows.map(r => [r.id, nameOf(r.use) + (r.id === state.editing && unsaved() ? " (not saved)" : "")]));
 }
 function drawAct() {
   const e = evaluate(state.use), shown = e.result ? e : e.partial;
@@ -109,7 +109,7 @@ function drawPlan(f, e, list, totals) {
   const works = chosen.some(l => l.change) && after.result, change = works && changeOf(e, after);
   const known = what => chosen.filter(l => l.change && l.change[what]).every(l => l.comparable);
   const line = (name, kind, key, what) => {
-    const a = totals ? inPeriod(e.result[key]) : null, b = totals ? inPeriod(after.result[key]) : null, s = commonScale(kind, [a, b]), say = x => x === null ? "–" : inScale(fitScale(s, kind, x), x) + " " + fitScale(s, kind, x)[1];
+    const a = totals ? inPeriod(e.result[key]) : null, b = totals ? inPeriod(after.result[key]) : null, say = inOneUnit(kind, [a, b]);
     return [name, say(a), say(b), changeText(change[what], known(what))];
   };
   redraw(f.effect, chosen.length ? h("ul.plain", null, chosen.map(l => h("li", null, l.row.short + (l.text ? ": " + l.text : "")))) : h("p", null, "Tick the measures you will take. Their joint effect appears here."),

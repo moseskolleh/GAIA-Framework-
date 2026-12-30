@@ -52,7 +52,7 @@ def structure(checks):
         checks(s + ": filters and column widths stay usable", not (p.autoFilter or p.formatColumns or p.selectUnlockedCells))
         checks(s + ": sorting is not offered, because it cannot work", p.sort is not False)
         checks(s + ": rows and columns stay in view", bool(ws.freeze_panes))
-        checks(s + ": is printed as wide as the page", ws.sheet_properties.pageSetUpPr.fitToPage and ws.page_setup.fitToWidth in (1, 2) and bool(ws.print_area))
+        checks(s + ": is printed as wide as the page", ws.sheet_properties.pageSetUpPr.fitToPage and ws.page_setup.fitToWidth in (1, 2, 3) and bool(ws.print_area))
         checks(s + ": has a tab colour", ws.sheet_properties.tabColor is not None)
         # Excel "repairs" a file with overlapping areas and drops what it does not like.
         areas = [list(area.cells) for area in ws.merged_cells.ranges]

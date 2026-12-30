@@ -99,26 +99,27 @@ function modelStrip(models, pick) {
     return b;
   };
   const say = m => m.model + ", " + m.provider + ": " + sig(m.lo, 2) + " / " + sig(m.e_out) + " / " + sig(m.hi, 2) + " Wh, " + m.tier + (m.openness === "open" ? ", open weights" : ", closed weights");
-  // Dots that would cover each other are stacked. A slot is as wide as a dot.
-  // A placeholder is wider and higher, so it keeps more slots free.
-  const slots = onPhone.matches ? 24 : 72;
+  // The chart is drawn before it has a width, so this is what the window leaves for it.
+  const px = Math.min(innerWidth, 1288) - (onPhone.matches ? 152 : 198);
   const rows = D.classes.map(cls => {
     const mine = models.filter(m => m.cls === cls).sort((a, b) => a.e_out - b.e_out);
     if (!mine.length) return null;
-    const shared = {}, taken = {}, marks = [];
+    // Each mark takes the lowest place where it covers no other one.
+    const shared = {}, taken = [], marks = [];
     mine.filter(m => m.anchored).forEach(m => { (shared[m.e_out] = shared[m.e_out] || []).push(m); });
     let deep = 0;
-    mine.filter(m => !m.anchored).forEach(m => {
-      const x = at(m.e_out), slot = Math.round(x * slots), level = taken[slot] = taken[slot] === undefined ? 0 : taken[slot] + 1;
-      deep = Math.max(deep, level);
-      marks.push(mark(x, level, say(m), m.openness, () => pick(m.model)));
-    });
+    const place = (x, wide, high) => {
+      const near = taken.filter(t => Math.abs(t.x - x) * px < (t.wide + wide) / 2 + 1);
+      let level = 0;
+      while (near.some(t => level < t.level + t.high && t.level < level + high)) level++;
+      taken.push({ x, wide, high, level });
+      deep = Math.max(deep, level + high - 1);
+      return level;
+    };
+    mine.filter(m => !m.anchored).forEach(m => { const x = at(m.e_out); marks.push(mark(x, place(x, 11, 1), say(m), m.openness, () => pick(m.model))); });
     Object.keys(shared).forEach(v => {
-      const list = shared[v], go = () => pick(null, cls); go.n = String(list.length);
-      const slot = Math.round(at(Number(v)) * slots), level = Math.max(-1, ...[-2, -1, 0, 1, 2].map(i => taken[slot + i] === undefined ? -1 : taken[slot + i])) + 1;
-      deep = Math.max(deep, level + 0.7);
-      taken[slot] = level + 1;
-      marks.push(mark(at(Number(v)), level, plural(list.length, "closed " + cls + " model") + " without a published figure share the placeholder " + sig(Number(v)) + " Wh", "shared", go));
+      const list = shared[v], go = () => pick(null, cls), x = at(Number(v)); go.n = String(list.length);
+      marks.push(mark(x, place(x, 28, 22 / 13), plural(list.length, "closed " + cls + " model") + " without a published figure share the placeholder " + sig(Number(v)) + " Wh", "shared", go));
     });
     return h("div.srow", null, h("span.name", null, h("b", null, cls), h("small", null, plural(mine.length, "model"))),
       h("div.track", { style: { height: (28 + deep * 13) + "px" } }, ticks.map(t => h("i.gridline", { style: { left: percent(at(t)) } })), marks));

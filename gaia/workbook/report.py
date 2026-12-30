@@ -263,8 +263,8 @@ def _scaled(kind, central):
     divisor, unit = None, None
     for start, d, u in reversed(SCALE[kind]):
         d = refs.literal(d)
-        divisor = d if divisor is None else "IF(%s>=%s,%s,%s)" % (central, refs.literal(start), d, divisor)
-        unit = text(u) if unit is None else "IF(%s>=%s,%s,%s)" % (central, refs.literal(start), text(u), unit)
+        divisor = d if divisor is None else "IF(%s>=%s,%s,%s)" % (central, refs.starts(start), d, divisor)
+        unit = text(u) if unit is None else "IF(%s>=%s,%s,%s)" % (central, refs.starts(start), text(u), unit)
     plain = next(u for _, d, u in SCALE[kind] if d == 1)
     return "IF(%s=0,1,%s)" % (central, divisor), "IF(%s=0,%s,%s)" % (central, text(plain), unit)
 

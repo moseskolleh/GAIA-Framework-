@@ -22,7 +22,11 @@ function importSheet() {
   const empty = () => { out.textContent = status.textContent = ""; redraw(s.foot, button("Cancel", s.close, { key: "cancel" }), button("Download the CSV template", saveTemplate, { icon: "down" })); };
   const fail = text => { empty(); say(callout("warn", text)); };
   const view = { say, foot: s.foot, close: s.close };
-  const read = text => { try { preview(readUsage(text), out, view); } catch (err) { fail(err.message + (/\bCSV\b/.test(err.message) ? "" : " GAIA reads CSV and JSON.")); } };
+  const read = text => { try { preview(readUsage(text), out, view); } catch (err) {
+    // Errors of the language are not for people. Those of the page are.
+    const why = err.constructor === Error ? err.message : "This file is not built like any that GAIA knows.";
+    fail(why + (/\b(CSV|table)\b/.test(why) ? "" : " GAIA reads CSV and JSON."));
+  } };
   file.addEventListener("change", () => { if (file.files[0]) textOf(file.files[0]).then(read, err => fail(err.message || "The file could not be read.")); });
   let wait = 0;
   paste.addEventListener("input", () => { clearTimeout(wait); wait = setTimeout(() => { if (paste.value.trim()) read(paste.value); else empty(); }, 400); });
@@ -62,7 +66,7 @@ function previewUsage(job, box, view) {
   // Choices are kept by the name in the file, and ticks by model and group, so
   // both stay with their line when the lines change places. Split by a column,
   // the parts of a line start with its tick.
-  const v = { map: job.mapping, days: null, own: false, perRequest: DEFAULT_OUTPUT, choice: {}, skip: {} };
+  const v = { map: job.mapping, days: null, own: false, perRequest: DEFAULT_OUTPUT, choice: Object.create(null), skip: {} };
   const columns = [["", "Not in this file"]].concat(job.columns.map(c => [c, c]));
   const col = (key, label, hint) => selectField({ key: "map-" + key, label, hint, options: columns, get: () => key === "input" ? v.map.input[0] || "" : v.map[key] || "",
     set: x => { v.map[key] = key === "input" ? (x ? [x] : []) : x; if (key === "start" || key === "end") v.own = false; draw(); } });
@@ -80,7 +84,7 @@ function previewUsage(job, box, view) {
     const ready = v.days > 0 && v.perRequest > 0;
     cols.forEach(c => c.sync([]));
     inside.node.hidden = !v.map.cached; inside.sync([]);
-    days.sync(v.days > 0 ? [] : [{ field: "days", message: sum.period ? "Enter the number of days." : "The file has no dates. Enter the number of days it covers." }]);
+    days.sync(v.days > 0 ? [] : [{ field: "days", message: sum.period ? "Enter the number of days." : "No dates found. Enter the number of days the file covers." }]);
     month.hidden = !!sum.period || v.days > 0;
     period.textContent = !sum.period ? "" : "In the file: " + periodWords(sum.period) + "." + (sum.days < 1 ? " That is less than a day, so a month worked out from it is rough." : "");
     per.sync(v.perRequest > 0 ? [] : [{ field: "per", message: "Enter at least 1 token." }]);
@@ -89,6 +93,7 @@ function previewUsage(job, box, view) {
       const guess = matchModel(l.model), picked = v.choice[l.model], model = picked || (guess.model ? { model: guess.model, own_model: null } : null);
       return { l, on: !(v.skip[l.key] === undefined ? v.skip[l.model + "\u0000"] : v.skip[l.key]), sure: guess.sure || !!picked, model, use: model && ready ? Object.assign(useFromLine(l, model.model, v.days, v.perRequest), model) : null };
     });
+    const parts = v.map.input.concat(v.map.cached && !v.map.cached_inside ? v.map.cached : []);
     const uses = lines.filter(x => x.use && x.on).map(x => x.use), open = lines.filter(x => !x.model && x.on).length, what = x => (x.l.model || "the line without a name") + (x.l.group ? ", " + x.l.group : "");
     redraw(body, any ? table("What will be added", ["Add", "In the file", "Model in GAIA", { label: "Requests per month", num: 1 }, { label: "Tokens in / out", num: 1 }, "Task class"], lines.map(x => [
       h("input", { type: "checkbox", checked: x.on, "data-key": "skip-" + x.l.key, "aria-label": "Add " + what(x), onchange: ev => { v.skip[x.l.key] = !ev.target.checked; draw(); } }),
@@ -99,7 +104,7 @@ function previewUsage(job, box, view) {
       : callout("warn", "No row has output tokens. Check which column holds them."),
     all.length > lines.length && h("p.hint", null, "Only the " + MOST_LINES + " lines with the most output tokens are shown and added."),
     open > 0 && h("p.hint", null, plural(open, "line") + " will not be added. Choose a model for " + (open === 1 ? "it" : "them") + ", or clear the tick."),
-    v.map.input.length > 1 && h("p.hint", null, "The input is the sum of " + v.map.input.map(c => "“" + c + "”").join(" and ") + "."),
+    parts.length > 1 && h("p.hint", null, "The input is the sum of " + parts.map(c => "“" + c + "”").join(" and ") + "."),
     sum.skipped.other_operations > 0 && h("p.hint", null, plural(sum.skipped.other_operations, "row") + " left out: not a model call, or a repetition of the tokens of the calls below it."),
     sum.skipped.no_output > 0 && h("p.hint", null, plural(sum.skipped.no_output, "row") + " without output tokens left out."));
     view.say((named ? "Usage data from " + job.source + ". " : "") + (!any ? "No row has output tokens." : plural(all.length, "line") + " found. " + (v.days > 0 ? count(uses.length) + " can be added." : "Enter the days covered.")));

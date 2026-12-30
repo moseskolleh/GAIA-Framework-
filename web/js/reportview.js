@@ -30,7 +30,7 @@ function drawReport() {
   const { own, meta, blocks } = reportNow();
   if (!metaForm) {
     const one = (key, label, more) => textField(Object.assign({ key: "meta-" + key, label, get: () => readMeta()[key], set: v => { keep(KEYS.meta, Object.assign(readMeta(), { [key]: v })); clearTimeout(reportTimer); reportTimer = setTimeout(() => { if (state.view === "report") drawReport(); }, 300); } }, more));
-    const fields = [one("title", "Title"), one("organisation", "Organisation"), one("period", "Period covered", { placeholder: "For example: fourth quarter 2026" }), one("prepared_by", "Prepared by"),
+    const fields = [one("title", "Title"), one("organisation", "Organisation"), one("period", "Period covered", { placeholder: "For example: October 2026" }), one("prepared_by", "Prepared by"),
       one("deviations", "Deviations from the boundary", { long: 2, max: 600, hint: "What you left out or added, and why." })];
     const doc = h("article.document.card"), note = h("div.noprint");
     redraw(byId("report-body"), note, h("details.more.card.pad.noprint", { open: true }, h("summary", null, "Header of the report"), h("div.grid2", null, fields.map(f => f.node))), doc);

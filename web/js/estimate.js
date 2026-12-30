@@ -51,7 +51,7 @@ let form = null;
 function buildForm() {
   const u = () => state.use, one = (key, more) => numberField(Object.assign({ key, get: () => u()[key], set: v => setUse({ [key]: v }) }, more));
   const f = {};
-  f.name = textField({ key: "name", label: "Name of the use case", placeholder: "For example: customer support assistant", get: () => u().name, set: v => setUse({ name: v }) });
+  f.name = textField({ key: "name", label: "Name of the use case", placeholder: "For example: support assistant", get: () => u().name, set: v => setUse({ name: v }) });
   f.task = choiceField({ key: "task", label: "What does one request do?", term: "task_class", cards: true, get: () => u().task, set: chooseTask,
     options: D.grading.map(g => ({ value: g.code, title: g.name, text: TASK_EXAMPLE[g.code], note: profile(g) })) });
   f.tokens_in = one("tokens_in", { label: "Input tokens per request", term: "token", whole: true, hint: "Prompt, history and documents together." });
@@ -65,8 +65,7 @@ function buildForm() {
   // they are still there after a look at another row.
   f.region = selectField({ key: "region", label: "Region of the electricity grid", term: "ci", get: () => u().region,
     set: v => setUse(v === OWN ? { region: v, own_region: u().own_region || { label: "", ci: regionOf(u()).ci, ewif: regionOf(u()).ewif } } : { region: v }),
-    options: [[DEFAULTS.region, "Not known, world average (" + sig(REGION_ROW[DEFAULTS.region].ci) + " g/kWh)"],
-      { group: "Regions", options: REGION_CHOICES.map(([v, text]) => [v, text.replace(")", " g/kWh)")]) }, [OWN, "Enter my own values"]] });
+    options: [[DEFAULTS.region, "Not known (world: " + sig(REGION_ROW[DEFAULTS.region].ci) + " g/kWh)"], { group: "Regions", options: REGION_CHOICES }, [OWN, "Enter my own values"]] });
   f.facility = selectField({ key: "facility", label: "Data centre", term: "pue", get: () => u().facility,
     set: v => setUse(v === OWN ? { facility: v, own_facility: u().own_facility || { pue: facilityOf(u()).pue, wue: facilityOf(u()).wue } } : { facility: v }),
     options: D.facilities.map(x => [x.profile, x.profile + " (PUE " + x.pue + ")"]).concat([[OWN, "Enter my own values"]]) });
@@ -227,7 +226,7 @@ function breakdown(e) {
   const month = x => inPeriod(x * c.requests / 1000);
   return h("section.card.pad", null, h("h2", null, "Where it comes from"), h("p.hint", null, "Central values, " + per + "."),
     partsBar("Energy", "kwh", [{ label: "Writing the output", value: month(out) }, { label: "Reading the input", value: month(input) }, { label: "Data centre overhead", value: month(r.energy_wh - r.energy_it_wh) }]),
-    partsBar("Carbon, location-based", "kg", [{ label: "Electricity", value: inPeriod(r.carbon_kg) }, { label: "Making the hardware (embodied)", value: inPeriod(r.embodied_kg) }],
+    partsBar("Carbon, with hardware", "kg", [{ label: "Electricity", value: inPeriod(r.carbon_kg) }, { label: "Making the hardware (embodied)", value: inPeriod(r.embodied_kg) }],
       "The embodied part is a share of the electricity part, so it shrinks on a clean grid although the hardware is the same."),
     partsBar("Water", "l", [{ label: "Cooling, at the data centre", value: inPeriod(r.water_on_site_l) }, { label: "Power stations", value: inPeriod(r.water_off_site_l) }]));
 }

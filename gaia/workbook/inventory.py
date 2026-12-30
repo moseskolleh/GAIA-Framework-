@@ -163,7 +163,7 @@ def write(book):
     end = _breakdown(page)
     page.finish(header="Inventory: all use cases, one per row", area=["A%d:%s%d" % (TOTAL, END, LAST), "A%d:F%d" % (LAST + 2, end)],
                 landscape=True, titles="%d:%d" % (HEAD, HEAD), columns="A:A",
-                freeze="B%d" % FIRST, table="A%d:%s%d" % (HEAD, END, LAST), wide=2)
+                freeze="B%d" % FIRST, table="A%d:%s%d" % (HEAD, END, LAST), wide=3)
 
 
 def _header(page):

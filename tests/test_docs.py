@@ -326,7 +326,8 @@ def levers(checks, spec):
     for r in rows:
         cells = [same_words(c) for c in shown.get(int(r["rank"]), [])]
         for column in ("lever", "measured_effect", "evidence"):
-            checks("§6, lever %s: %s" % (r["rank"], column), same_words(r[column]) in cells,
+            # Inside FRAMEWORK.md a section needs no file name before it.
+            checks("§6, lever %s: %s" % (r["rank"], column), same_words(r[column].replace("FRAMEWORK.md §", "§")) in cells,
                    "the data says %r, the document %s" % (r[column], shown.get(int(r["rank"]))))
 
     names = [same_words(r["framework"]) for r in csv_rows("frameworks")]
@@ -388,6 +389,8 @@ def counts(checks):
     for name in sorted(os.listdir(DATA)):
         if name.endswith(".csv"):
             checks("README.md lists data/%s" % name, name in readme)
+    weight, said = os.path.getsize(os.path.join(ROOT, "index.html")) / 1000, re.search(r"\*\*Web page\*\* \| About (\d+) KB", read_text("ROADMAP.md"))
+    checks("ROADMAP.md states the weight of the page", bool(said) and abs(int(said.group(1)) - weight) <= 10, "%.0f KB" % weight)
 
 
 # --------------------------------------------------------- 4. evidence/

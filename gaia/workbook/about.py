@@ -88,7 +88,9 @@ def methodology(book):
     page.height(r, 32)
     first = r + 1
     status, tier, provider, kind = (MODEL.col(x) for x in ("status", "tier", "provider", "kind"))
-    known = lambda more: '=COUNTIFS({s},"current",{m})-COUNTIFS({s},"current",{m},{p},"Not known")'.format(s=status, m=more, p=provider)
+    # Class estimates and the example row for an own model are not models of a provider.
+    known = lambda more: "=" + "-".join('COUNTIFS({s},"current",{m}{p})'.format(s=status, m=more, p=p) for p in (
+        "", ',%s,"Not known"' % provider, ',%s,"(user)"' % provider))
     for t in tables.TIERS:
         r += 1
         page.row(r, [t, TIERS[t], "=" + refs.constant("band_" + t.lower()), known('%s,"%s"' % (tier, t)), None],
@@ -99,8 +101,7 @@ def methodology(book):
         "whoever runs it. A closed model reaches T3 through a public benchmark and T2 only through its provider."), "note")
 
     r = section(r + 2, "4. Figures without a measurement (tier T4)")
-    n = "{0}-{1}".format(known('%s,"derived"' % kind)[1:].replace("-COUNTIFS", "-1*COUNTIFS"), "0")
-    p = known('%s,"placeholder"' % kind)[1:]
+    n, p = (known('%s,"%s"' % (kind, x))[1:] for x in ("derived", "placeholder"))
     page.merged("A%d" % r, "E%d" % r, '=({0})&" current models are calculated from their active parameters with the formula below, and "&({1})&" closed models '
                 'carry the placeholder of their class."'.format(n, p), "label")
     page.height(r, 20)

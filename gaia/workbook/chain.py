@@ -297,10 +297,11 @@ def _preview():
 
 
 def _words():
-    def words(cell, steps):
-        return refs.with_unit("{%s}" % cell, steps)
+    def words(cell, steps, **how):
+        return refs.with_unit("{%s}" % cell, steps, **how)
+    low, high = (words("energy_wh." + end, refs.ENERGY_WH, like="{energy_wh}", bare=end == "low") for end in ("low", "high"))
     return [("Text for the headline", [
-        ("t_energy", "Energy per request", words("energy_wh.low", refs.ENERGY_WH), words("energy_wh", refs.ENERGY_WH), words("energy_wh.high", refs.ENERGY_WH), "", "Three significant figures in the unit that fits", None),
+        ("t_energy", "Energy per request", low, words("energy_wh", refs.ENERGY_WH), high, "", "Three significant figures, all in the unit that fits the central value", None),
         ("t_month", "Energy per month", None, words("energy_month_kwh", refs.ENERGY_KWH), None, "", "", None),
         ("t_carbon", "Location-based carbon per month", None, words("carbon_kg", refs.CARBON_KG), None, "", "", None),
         ("t_water", "Water per month", None, words("water_l", refs.WATER_L), None, "", "", None),

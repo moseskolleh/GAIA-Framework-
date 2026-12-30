@@ -151,7 +151,7 @@ def templates(lever):
                 "accelerators": text("Not calculated: the provider decides. Ask for it when you talk to the vendor.")}.get(lever)
         if lever in ("meter", "disclosure"):
             now, then = narrowing("T1" if lever == "meter" else "T2")
-            note = '"It saves no energy. The energy interval would narrow from ×/÷ "&%s&" to ×/÷ "&%s&"."' % (figures(now), figures(then))
+            note = '"It saves no energy. The bounds would narrow from a factor of "&%s&" to a factor of "&%s&" around the central value."' % (figures(now), figures(then))
         return {"why": "IF(%s,%s,%s)" % (ready, why, '""'),
                 "note": 'IF(%s,IF({why}<>"",{why},%s),%s)' % (ready, note, text("Correct the Assessment first.")),
                 "counts": 'IF(AND(%s,{chosen}="Yes",{why}=""),1,0)' % ready,

@@ -183,8 +183,8 @@ def models(book):
     for key in ("smaller", "sparse"):
         page.choose(room(key), MODEL.col("model"), "Choose a model from the list, or leave the cell blank.")
     page.limit(room("ctx_tokens"), 0, 1000000000, "Enter the number of tokens, or leave it blank.", "Context window")
-    # Two pages wide: the figures first, then what they rest on.
-    page.finish(area="A%d:%s%d" % (MODEL.head, c["source"], MODEL.filled), landscape=True, wide=2, columns="A:A",
+    # Three pages wide, so that the letters stay readable: the figures come first.
+    page.finish(area="A%d:%s%d" % (MODEL.head, c["source"], MODEL.filled), landscape=True, wide=3, columns="A:A",
                 titles="%d:%d" % (MODEL.head, MODEL.head), freeze="B%d" % first, table=MODEL.area(), header="Model Database")
 
 
@@ -241,8 +241,8 @@ def regions(book):
     for key in ("ewif_lo", "ewif", "ewif_hi"):
         page.limit("{0}{1}:{0}{2}".format(c[key], REGION.filled + 1, last), *LIMITS["own_ewif"],
                    "Off-site water")
-    page.finish(area="A1:M%d" % REGION.filled, landscape=True, titles="%d:%d" % (REGION.head, REGION.head),
-                freeze="B%d" % first, table=REGION.area())
+    page.finish(area="A%d:M%d" % (REGION.head, REGION.filled), landscape=True, wide=2, columns="A:A",
+                titles="%d:%d" % (REGION.head, REGION.head), freeze="B%d" % first, table=REGION.area(), header="Region Factors")
 
 
 def facilities(book):
@@ -321,8 +321,6 @@ def grading(book):
             for i, (key, span) in enumerate(table.columns.items()):
                 a, b = span.split(":")[0], span.split(":")[-1]
                 value = NOTICE_TITLE.get(row["id"], row["id"]) if key == "title" else row[key]
-                # The table speaks of a part of the web page. Here it is a sheet.
-                value = value.replace("under Next steps", "on the sheet Mitigation")
                 page.merged("%s%d" % (a, r), "%s%d" % (b, r), value, "data_name" if i == 0 else "data")
                 texts.append((value, sum(widths[ord(a) - 65:ord(b) - 64])))
             page.fit(r, texts, size=10)

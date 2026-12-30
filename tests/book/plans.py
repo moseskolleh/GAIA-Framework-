@@ -278,7 +278,7 @@ def check_levers(checks, name, use, typed, page, run):
         if l["why"]:
             checks(here + ": why not", bool(get(lever, "why")) and get(lever, "note") == get(lever, "why"), "page: %s, sheet: %s" % (l["why"], get(lever, "note")))
         elif not kind and l["narrows"]:
-            words = "from ×/÷ %s to ×/÷ %s" % (figures(l["narrows"]["from"]), figures(l["narrows"]["to"]))
+            words = "from a factor of %s to a factor of %s around the central value" % (figures(l["narrows"]["from"]), figures(l["narrows"]["to"]))
             checks(here + ": how far the interval narrows", words in get(lever, "note"), get(lever, "note"))
         for key in ("energy", "carbon", "water"):
             want = DASH

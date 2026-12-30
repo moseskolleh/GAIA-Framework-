@@ -64,6 +64,27 @@ check("the grade, the numbers and the next steps are in sight beside the form, a
   await page.setViewportSize({ width: 1366, height: 620 }); await page.evaluate(() => scrollTo(0, 0)); await press("Add to portfolio"); await at("Save as new").waitFor();
 });
 
+check("no word and no number of the result is broken on a small phone", { size: [320, 700], touch: true }, async ({ page, visit, settled }) => {
+  for (const width of [320, 328, 336, 344, 360, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    // Ten digits, as in the largest entry, may break. Nobody runs a trillion requests a month.
+    for (const hash of ["#estimate", linkOf(ENTRIES[0]), linkOf(ENTRIES[2])]) {
+      await visit(hash); await settled();
+      assert.deepEqual(await page.evaluate("(" + split + ")('#estimate-result .figures')"), [], hash.slice(0, 90) + " at " + width + " px");
+    }
+  }
+});
+
+check("an example in an empty field can be read to its end on a small phone", { size: [360, 780], touch: true }, async ({ page, go }) => {
+  for (const view of ["estimate", "act", "report", "models"]) {
+    await go(view);
+    assert.deepEqual(await page.locator("input[placeholder]:visible").evaluateAll(list => list.filter(n => {
+      const s = getComputedStyle(n), pen = document.createElement("canvas").getContext("2d"); pen.font = s.font;
+      return pen.measureText(n.placeholder).width > n.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    }).map(n => n.placeholder)), [], view);
+  }
+});
+
 check("the header keeps its height, and what stays below it knows it", { store: STORE }, async ({ page, settled }) => {
   for (const width of [1360, 1000, 700, 390]) {
     await page.setViewportSize({ width, height: 900 });

@@ -212,7 +212,7 @@ def notes(option):
         before = "" if option == 1 else ",NOT(%s)" % re.sub(r"\{(?!k:)", "{1:", test)
         say("AND(%s%s)" % (test, before), NOTICE.cell("text", key) + '&" "')
     if option == 1:
-        say('{kind}="placeholder"', "The energy figure is a class placeholder: nobody has published one for this model.")
+        say('{kind}="placeholder"', "The energy figure is a class placeholder. No published figure stands behind it.")
     return "&".join(parts)
 
 

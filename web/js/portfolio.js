@@ -49,13 +49,14 @@ function firstSteps(ok) {
   const urgent = ok.filter(e => urgency(e) <= 2).sort((a, b) => urgency(a) - urgency(b) || b.result.carbon_kg - a.result.carbon_kg);
   const seen = {}, best = opportunities(ok).filter(x => { const k = x.index; seen[k] = (seen[k] || 0) + 1; return seen[k] === 1; }).slice(0, 5);
   const gaps = gapsOf(ok), byCarbon = ok.slice().sort((a, b) => b.result.carbon_kg - a.result.carbon_kg), sum = sumOf(ok, "carbon_kg").central;
-  const bars = byCarbon.slice(0, 8).map(e => ({ label: nameOf(e.use), mark: gradeChip(e.result.grade), share: sum ? e.result.carbon_kg / sum : 0, value: show("kg", inPeriod(e.result.carbon_kg)) + (sum ? ", " + sig(100 * e.result.carbon_kg / sum) + "%" : "") }));
+  const top = byCarbon.slice(0, 8), say = inOneUnit("kg", top.map(e => inPeriod(e.result.carbon_kg))), saved = inOneUnit("kg", best.map(x => x.lever.comparable ? inPeriod(x.saves) : 0));
+  const bars = top.map(e => ({ label: nameOf(e.use), mark: gradeChip(e.result.grade), share: sum ? e.result.carbon_kg / sum : 0, value: say(inPeriod(e.result.carbon_kg)) + (sum ? ", " + sig(100 * e.result.carbon_kg / sum) + "%" : "") }));
   return h("div.cols.two", null,
     h("section.card.pad", null, h("h2", null, "What to do first"),
       urgent.length > 0 && h("div", null, h("h3", null, "Needs a decision"), h("ul.plain", null, urgent.slice(0, 5).map(e => h("li", null, rowLink(e, "urgent-"), ": " + e.guidance + ".")))),
       h("h3", null, "Largest savings"),
       best.length ? h("ol.todo", null, best.map(x => h("li", null, h("span", null, rowLink(ok[x.index], "save-"), h("small", null, x.lever.row.short + ": " + x.lever.text)),
-        h("span.v", null, x.lever.comparable ? ["−" + show("kg", inPeriod(x.saves)), h("small", null, PERIOD[state.period].per)] : [icon("lower"), h("small", null, "lower, size unknown")]))))
+        h("span.v", null, x.lever.comparable ? ["−" + saved(inPeriod(x.saves)), h("small", null, PERIOD[state.period].per)] : [icon("lower"), h("small", null, "lower, size unknown")]))))
         : h("p.hint", null, "No measure that changes an input lowers these results further."),
       h("p.hint", null, "One measure per use case, by carbon. Effects of several measures do not add up.")),
     h("section.card.pad", null, h("h2", null, "Where the carbon is"), shareBars(bars), byCarbon.length > 8 && h("p.hint", null, "The 8 largest of " + byCarbon.length + " use cases."),
@@ -88,8 +89,9 @@ function drawPortfolio() {
   }
   const sorter = selectField({ key: "order", label: "Order", get: () => order, set: v => { order = v; drawPortfolio(); }, options: Object.keys(ORDERS).map(k => [k, ORDERS[k][0]]) });
   sorter.sync([]);
-  redraw(byId("portfolio-body"), warn, ok.length > 0 && [totals(ok), firstSteps(ok)],
+  const none = all.length - ok.length;
+  redraw(byId("portfolio-body"), warn, ok.length > 0 && [none > 0 && callout("warn", plural(none, "use case") + " without a result. The totals leave " + (none === 1 ? "it" : "them") + " out. The list below says what to correct."), totals(ok), firstSteps(ok)],
     h("div.listhead", null, h("h2", null, plural(all.length, "use case")), sorter.node),
     h("ul.rows", null, all.slice().sort(ORDERS[order][1]).map(rowCard)),
-    h("p.hint", null, "Totals add the low bounds and the high bounds of all rows, as if every figure erred in the same direction. The real range is likely narrower."));
+    h("p.hint", null, "Totals add up the low bounds and the high bounds, as if every figure erred in the same direction. The real range is likely narrower."));
 }

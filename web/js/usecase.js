@@ -23,7 +23,7 @@ const CURRENT = MODELS.filter(m => m.status === "current");
 const MODEL_ROW = byKey(MODELS, "model");
 
 /* The known regions by name, as [value, text], for every list on the page. */
-const REGION_CHOICES = D.regions.filter(r => r.region !== DEFAULTS.region).sort((a, b) => a.region.localeCompare(b.region)).map(r => [r.region, r.region + " (" + sig(r.ci) + ")"]);
+const REGION_CHOICES = D.regions.filter(r => r.region !== DEFAULTS.region).sort((a, b) => a.region.localeCompare(b.region)).map(r => [r.region, r.region + " (" + sig(r.ci) + " g/kWh)"]);
 /* Most rows have no source for their water factor yet (P1), so they say so. */
 const waterSource = r => r.ewif_source || "no source recorded yet";
 
@@ -145,12 +145,13 @@ function regionName(u) {
   return u.region === OWN ? (u.own_region && u.own_region.label) || "My own region" : u.region;
 }
 function facilityName(u) { return u.facility === OWN ? "My own facility" : u.facility; }
-/* For a line of text. The default region means that nobody knows it, and a value
-   of the user's own has no table to look it up in, so both say so. */
+/* For a line of text. The default region and data centre mean that nobody knows
+   them, and a value of the user's own has no table to look it up in. */
 const regionWords = u => u.region === DEFAULTS.region ? "region not known"
   : regionName(u) + (u.region === OWN && u.own_region ? " (" + sig(u.own_region.ci) + " g CO₂e/kWh)" : "");
 const volumeWords = u => isNum(u.requests) ? plural(u.requests, "request") + " per month" : "requests per month not entered";
-const facilityWords = u => facilityName(u) + (u.facility === OWN && u.own_facility ? " (PUE " + sig(u.own_facility.pue) + ")" : "");
+const facilityWords = u => u.facility === DEFAULTS.facility ? "data centre not known"
+  : facilityName(u) + (u.facility === OWN && u.own_facility ? " (PUE " + sig(u.own_facility.pue) + ")" : "");
 
 /* The rows a use case names, or the default row where the table has no such name. */
 const facilityOf = u => u.facility === OWN ? ownFacilityRow(u.own_facility || {}) : FACILITY_ROW[u.facility] || FACILITY_ROW[DEFAULTS.facility];

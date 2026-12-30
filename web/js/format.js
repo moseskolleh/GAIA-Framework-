@@ -58,9 +58,10 @@ const SCALES = {
 };
 const PLAIN_UNIT = { wh: "Wh", kwh: "kWh", kg: "kg CO₂e", g: "g CO₂e", l: "L", ml: "mL" };
 
+/* The rounded number decides, so 999.6 Wh is 1 kWh and never 1,000 Wh. */
 function scaleFor(kind, value) {
   if (!value) return [0, PLAIN_UNIT[kind], 1];
-  return SCALES[kind].find(s => Math.abs(value) >= s[0]);
+  return SCALES[kind].find(s => Math.abs(value) >= s[0] * 0.9995);
 }
 function measure(kind, value) {
   if (value === null || value === undefined || !isFinite(value)) return { n: "–", u: "" };
@@ -84,6 +85,14 @@ function commonScale(kind, values) {
 /* The common unit, or the own unit of a value that is far below all others. */
 const fitScale = (scale, kind, value) => !value || Math.abs(value) / scale[2] >= 0.001 ? scale : scaleFor(kind, value);
 function inScale(scale, value, digits) { return value === null || value === undefined ? "–" : sig(value / scale[2], digits); }
+/* Writes each of these values in the unit they share, with its bounds if given. */
+function inOneUnit(kind, values) {
+  const common = commonScale(kind, values);
+  return (x, low, high) => {
+    const s = fitScale(common, kind, x);
+    return x === null ? "–" : inScale(s, x) + " " + s[1] + (high === undefined ? "" : " (" + inScale(s, low, 2) + " to " + inScale(s, high, 2) + " " + s[1] + ")");
+  };
+}
 
 /* Low to high in the unit of the central value, so the three stay comparable. */
 function range(kind, low, central, high) {

@@ -87,6 +87,28 @@ check("the chart shows every model of the list and leads to its row", { hash: "#
   assert.deepEqual([await tab.value("filter-weights"), await tab.value("filter-tier")], ["closed", "T4"]); assert.ok((await shown(tab)).every(n => logic.MODEL_ROW[n].openness === "closed"));
 });
 
+check("no dot of the chart covers another one, also after the window has changed", { hash: "#models" }, async ({ page, soon }) => {
+  for (const width of [1366, 768, 390, 320, 992]) {
+    await page.setViewportSize({ width, height: 900 });
+    await soon(async () => assert.deepEqual(await page.locator(".strip .srow .mdot").evaluateAll(list => list.filter(n => {
+      n.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = n.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== n;
+    }).map(n => n.getAttribute("aria-label"))), [], "at " + width + " px"));
+  }
+});
+
+check("the names keep their room when a row is opened", { hash: "#models" }, async ({ page, soon }) => {
+  const widths = () => page.locator("table.models tr[data-model]").first().evaluate(row => Array.from(row.cells, c => Math.round(c.getBoundingClientRect().width)).filter(Boolean));
+  for (const width of [320, 360, 390, 480, 600, 768, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    await soon(async () => {
+      const open = page.locator("table.models button.expand"), before = await widths(), name = before[0];
+      assert.ok(name >= 90, "the names have " + name + " px at " + width + " px"); await open.first().click(); const after = await widths(); await open.first().click();
+      assert.ok(after[0] >= 0.92 * name, width + " px: " + before + " became " + after);
+    });
+  }
+});
+
 check("the CSV holds the rows of the list with version and basis", { hash: "#models" }, async tab => {
   const { at, press, download } = tab;
   await at("filter-cls").selectOption("Tiny");

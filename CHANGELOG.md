@@ -93,6 +93,8 @@ rows one bound was a rounding step too wide. None was too narrow.
   cites covers training as well, so it gives no figure for inference energy per token.
 - **Gemini 3 Pro**: architecture "undisclosed" to "MoE", as the text of the row already
   said.
+- **ChatGPT (fleet average)**: the text now says why its bounds are wider than tier T2
+  requires. OpenAI did not state the boundary of its figure.
 - **GPT-4.1 nano**: "more than 70x below o3" is energy per prompt in the benchmark. The
   text now adds that the rates per token stored here differ by about 60 times.
 - **o3**: the text no longer says that the row anchors grade E. The long prompt of 33 Wh
@@ -198,7 +200,8 @@ table does not hold every grid.
   in the browser and is not sent anywhere.
 - **Compare**: the current estimate against up to four alternatives.
 - **Portfolio**: totals with bounds, a list of what to do first, import and export as CSV
-  and JSON, and undo.
+  and JSON, and undo. A list of use cases from a spreadsheet can be loaded too. The page
+  names what it does not recognise in it.
 - **Act**: the ten measures applied to the use case, their joint effect, an owner, a review
   date, and a message that asks the provider for a measured figure.
 - **Report**: the seven parts of FRAMEWORK.md §8 on the page, as Markdown, as JSON, as CSV,
@@ -210,8 +213,9 @@ table does not hold every grid.
   source. The glossary explains the technical terms.
 - A page opened as a file on the computer keeps a second copy of the portfolio in its tab.
   Chromium browsers sometimes show such a page an empty store after a reload.
-- A Content-Security-Policy in the page blocks every network connection. The page
-  weighs just under its budget of 350 KB (2.2.0: 263 KB).
+- A Content-Security-Policy forbids the page to load anything from the network and to
+  send requests in the background. The page weighs about 330 KB (2.2.0: 263 KB) and has a
+  budget of 350 KB.
 
 ### Tests and build
 
@@ -219,7 +223,8 @@ table does not hold every grid.
 - The package `gaia/` holds one loader for all tables, the Python reference engine, the
   validation rules and the sheets of the workbook. The page is built from the modules in
   `web/js/` and `web/css/` in the order of `web/modules.json`. They replace one script of
-  1,753 lines and one stylesheet of 706.
+  1,753 lines and one stylesheet of 706. The page stores a sentence that stands in several
+  rows of a table only once.
 - **Published test vectors.** `tests/vectors/engine-v2.json` holds 228 cases with plain
   inputs, results and a tolerance. A tool that reproduces them implements the method.
 - The three engines are compared on these cases and on every row of the tables, Python and

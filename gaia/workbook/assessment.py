@@ -158,7 +158,7 @@ def _inputs(page):
     _section(page, 8, "1. Start with these")
     _field(page, "name", "Name of the use case", "", "A short name, for example customer support assistant.", optional=False)
     kind = c("pos_model")
-    known = ('IF({k}="placeholder","Class placeholder: nobody has published a figure for this model.",IF({k}="derived","Derived from the '
+    known = ('IF({k}="placeholder","Class placeholder: no published figure stands behind it.",IF({k}="derived","Derived from the '
              'active parameters of the model.",IF({k}="published","Published figure.","Your own row in the Model Database.")))').format(
         k=MODEL.at("kind", kind))
     ref = _field(page, "model", "Model", "", (

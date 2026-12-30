@@ -93,6 +93,14 @@ check("what to do first follows from the numbers", { store: stored(THREE) }, asy
   await press("urgent-row2"); await page.locator("#view-act").waitFor(); assert.equal(await value("which"), "row2");
 });
 
+check("amounts that are read one below the other share a unit", { store: stored([THREE[0], THREE[1], Object.assign({}, THREE[2], { requests: 1e5, region: "Poland" })]) }, async ({ go, texts }) => {
+  await go("portfolio");
+  for (const list of [await texts("#portfolio-body .shares li"), await texts("#portfolio-body .todo li")]) {
+    const units = list.map(x => (/[\d.,]+ (\S+) CO₂e/.exec(x) || [])[1]).filter(Boolean);
+    assert.ok(units.length >= 2 && units.every(u => u === units[0]), list.join(" | "));
+  }
+});
+
 check("two rows that differ only in the data centre or the tokens can be told apart", { store: stored([make({ name: "Bot" }), make({ name: "Bot (2)", facility: "On-premises (legacy)", tokens_in: 9000 })]) }, async tab => {
   await tab.go("portfolio");
   const words = (await tab.texts("#portfolio-body .row .who p:not(.guidance)")), one = words.slice(0, words.length / 2).join(" "), two = words.slice(words.length / 2).join(" ");
@@ -134,6 +142,7 @@ check("a row that cannot be computed is shown, left out of the totals and can be
   const { go, text, press, page, menu, download } = tab;
   await go("portfolio");
   says(await text(".row:has(h3:text-is('Broken'))"), /“GPT-9” is not in the model database\. Choose another model\./);
+  assert.equal(await text("#portfolio-body .callout"), "1 use case without a result. The totals leave it out. The list below says what to correct.");
   says(await text("#portfolio-body .tile"), new RegExp(logic.show("kwh", logic.sumOf(THREE.map(logic.evaluate), "energy_month_kwh").central).replace(".", "\\.")));
   const file = await download(() => menu("all", "Download JSON")), report = JSON.parse(file.text);
   assertValid(file.text); assert.equal(report.use_cases[3].problems.length, 2); says(report.gaps[0], /^“Broken” cannot be computed and is left out of the totals\./);

@@ -96,7 +96,7 @@
 .matrix th:first-child, .matrix td:first-child { position: sticky; left: 0; z-index: 2; background: var(--surface); width: 168px; min-width: 132px; border-right: 1px solid var(--line); }
 .scroll:has(> .matrix) { scroll-padding-left: 176px; }
 @media (max-width: 22.4375em) { .matrix th:first-child, .matrix td:first-child { position: static; } .scroll:has(> .matrix) { scroll-padding-left: 0; } }
-.matrix td, .matrix thead th { min-width: 10.75rem; }
+.matrix td, .matrix thead th { min-width: 11.5rem; }
 .matrix thead th { font-size: .925rem; color: var(--ink); vertical-align: top; }
 .matrix thead b { display: block; }
 .matrix .base { background: var(--surface-2); }
@@ -143,11 +143,11 @@
 .rowactions .btn { min-height: 36px; padding: 0 12px; }
 
 /* --------------------------------------------------------------------- act */
-.actfor { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: var(--s4) var(--s5); align-items: end; margin-bottom: var(--s5); }
+.actfor { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: var(--s4) var(--s5); align-items: end; margin-bottom: var(--s5); }
 .levers { list-style: none; display: grid; gap: var(--s3); margin-bottom: var(--s4); }
 /* What it is, what it changes, what you can set. A measure without a setting
    gives its place to the sentence about its effect. */
-.lever { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10.625rem, auto) 11.875rem; gap: var(--s2) var(--s5); padding: var(--s4) var(--s5); align-items: start; }
+.lever { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10.625rem, auto) 13.25rem; gap: var(--s2) var(--s5); padding: var(--s4) var(--s5); align-items: start; }
 .lever.plain { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .lever.plain .setting { display: none; }
 .lever.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -192,10 +192,11 @@
 .srow + .srow:not(.foot) .track { border-top: 1px solid var(--line); }
 .srow .name { font-size: .9rem; } .srow small { display: block; }
 .mdot { position: absolute; width: 11px; height: 11px; margin-left: -5.5px; padding: 0; border: 0; border-radius: 50%; background: var(--p-1); }
-.mdot::after { content: ""; position: absolute; inset: -6px; }
+/* The area for a finger lies below all dots, so it never covers a neighbour. */
+.mdot::after { content: ""; position: absolute; z-index: -1; inset: -6px; }
 .mdot.closed { background: var(--surface); border: 2.5px solid var(--p-2); }
 .mdot.shared { width: 28px; height: 22px; margin-left: -14px; border: 2px dashed var(--ink-3); border-radius: 11px; background: var(--surface); font-size: .75rem; font-weight: 650; line-height: 1; color: var(--ink-2); }
-.mdot:hover, .mdot:focus-visible { box-shadow: 0 0 0 3px var(--ink); z-index: 3; outline: 3px solid transparent; }
+.mdot:hover, .mdot:focus-visible { box-shadow: 0 0 0 3px var(--ink); outline: 3px solid transparent; }
 .legend .mdot { position: static; margin: 0; display: inline-grid; place-items: center; flex: none; font-style: normal; }
 .legend .mdot::after { content: none; }
 .tip { min-height: 1.5em; font-size: .875rem; color: var(--ink-2); }
@@ -259,7 +260,7 @@
   .figures th, .figures td { padding-left: 6px; } .figures :is(th, td):first-child { width: 21%; } .figures td b { font-size: 1rem; }
   .card table:not(.matrix, .models) th, .card table:not(.matrix, .models) td { padding-inline: 6px; }
   .card table:not(.matrix, .models) tr > :first-child { padding-left: 0; }
-  .matrix td, .matrix thead th { min-width: 9.875rem; } .matrix th:first-child, .matrix td:first-child { width: 7rem; min-width: 7rem; }
+  .matrix th:first-child, .matrix td:first-child { width: 7rem; min-width: 7rem; }
   .irow { grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--s3); }
   .irow .track, .irow .ticks { grid-column: 1 / -1; grid-row: 2; } .irow.foot .name, .irow.foot .v { display: none; }
   :is(#view-method, #view-data) .scroll > .stacked { width: auto; margin-inline: var(--s4); }
@@ -277,7 +278,7 @@
   .docfacts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 /* Very large text on a small screen: whole words before large numbers. */
-@media (max-width: 19em) {
+@media (max-width: 21.25em) {
   .figures :is(th, td):first-child { width: 31%; font-size: .8rem; } .figures small { font-size: .7rem; } .figures td b { font-size: .9rem; }
   .axis .ticks span:nth-child(odd) { display: none; }
 }

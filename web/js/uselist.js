@@ -43,9 +43,9 @@ const A_NUMBER = /^(tokens_|requests_|cached_|embodied_|market_ci|users$|wh_per_
    With 0.25 or 412.5 the same is true of "1.125". */
 const COMMA = /^-?(0,\d+|\d+,(\d{1,2}|\d{4,}))\s*%?$/, POINT = /^-?(0\.\d+|\d+\.(\d{1,2}|\d{4,}))\s*%?$/, WITH_COMMA = /^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/;
 
-const REGION_ALIAS = { us: "United States", usa: "United States", unitedstatesofamerica: "United States", uk: "United Kingdom", gb: "United Kingdom", greatbritain: "United Kingdom",
+const REGION_ALIAS = { __proto__: null, us: "United States", usa: "United States", unitedstatesofamerica: "United States", uk: "United Kingdom", gb: "United Kingdom", greatbritain: "United Kingdom",
   eu: "EU average", europe: "EU average", uae: "United Arab Emirates", korea: "South Korea", world: DEFAULTS.region, unknown: DEFAULTS.region, notknown: DEFAULTS.region };
-const DEPLOYMENT_ALIAS = [[/api|provider|saas/i, "api"], [/cloud|rent/i, "cloud"], [/own|on.?prem|self/i, "own"]];
+const DEPLOYMENT_ALIAS = [[/\bapi|provider|saas/i, "api"], [/cloud|\brent/i, "cloud"], [/\bown|\bself|\bon.?prem/i, "own"]];
 const bare = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
 /* The one row of a table that a person's words name, or the words themselves:
    an unknown name has to be corrected by a person, not replaced here. */
@@ -80,10 +80,10 @@ function listOf(table) {
   // People leave the heading above the names of the rows empty.
   if (!at.name && all.some(r => isNaN(r["Column 1"] || 0))) at.name = "Column 1";
   const period = at.requests_per_month && PER.find(p => p[0].test(at.requests_per_month)), per = period ? period[1] : 1, sheet = /three answers/i.test(at.necessity_evidence);
-  const field = Object.keys(at).reduce((o, f) => { o[at[f]] = f; return o; }, {}), nameOfColumn = c => field[c] || c, cell = (r, f) => String(isGiven(r[at[f]]) ? r[at[f]] : "");
+  const field = Object.keys(at).reduce((o, f) => { o[at[f]] = f; return o; }, Object.create(null)), nameOfColumn = c => field[c] || c, cell = (r, f) => String(isGiven(r[at[f]]) ? r[at[f]] : "");
   // Rows without a use case: an example, a sum, and lines below the table.
-  const isTotal = r => /^(grand )?totals?\b/i.test(cell(r, "name")) && !cell(r, "model");
-  const rows = written ? all : all.filter(r => r[COUNTED] !== "" && (cell(r, "name") || cell(r, "model")) && !isTotal(r) && !/^example:/i.test(cell(r, "name")));
+  const isTotal = r => /^(grand )?totals?\b/i.test(cell(r, "name")) && !cell(r, "model"), isExample = r => /^example:/i.test(cell(r, "name"));
+  const rows = written ? all : all.filter(r => r[COUNTED] !== "" && (cell(r, "name") || cell(r, "model")) && !isTotal(r) && !isExample(r));
   const some = re => rows.some(r => columns.some(c => A_NUMBER.test(nameOfColumn(c)) && re.test(r[c]))), commas = some(COMMA), points = !commas && some(POINT);
   const number = (f, v, c) => {
     if (typeof v !== "string") return v;
@@ -93,7 +93,7 @@ function listOf(table) {
     if (n !== null && A_SHARE.test(f) && (percent || (!written && n > 1 && n <= 100))) n /= 100;
     return n;
   };
-  const dayFirst = dayComesFirst(rows.map(r => cell(r, "review_date"))), lost = { dates: 0, measures: 0 };
+  const dayFirst = dayComesFirst(rows.map(r => cell(r, "review_date"))), lost = { dates: 0, measures: 0, classes: 0, answers: 0, paths: 0 };
   const uses = rows.map(r => {
     const rec = {};
     columns.forEach(c => {
@@ -109,9 +109,11 @@ function listOf(table) {
     if (rec.model) { const m = matchModel(rec.model); if (m.sure) rec.model = m.model; }
     if (rec.region) rec.region = REGION_ALIAS[bare(rec.region)] || rowNamed(rec.region, D.regions.map(x => x.region));
     if (rec.facility) rec.facility = rowNamed(rec.facility, D.facilities.map(x => x.profile));
-    if (rec.deployment) rec.deployment = (DEPLOYMENT_ALIAS.find(a => a[0].test(rec.deployment)) || [])[1];
+    if (rec.deployment) { rec.deployment = (DEPLOYMENT_ALIAS.find(a => a[0].test(rec.deployment)) || [])[1]; if (!rec.deployment) lost.paths++; }
     const named = rec.task_class && rowNamed(rec.task_class, D.grading.map(g => g.name)), fits = isNum(rec.tokens_out) && classFor(rec.tokens_out);
-    rec.task_class = D.grading.some(g => g.name === named) ? named : D.grading.some(g => g.code === String(named).toUpperCase()) ? named.toUpperCase() : fits ? fits.code : "";
+    rec.task_class = D.grading.some(g => g.name === named) ? named : D.grading.some(g => g.code === String(named).toUpperCase()) ? named.toUpperCase() : "";
+    if (!rec.task_class) { if (named) lost.classes++; rec.task_class = fits ? fits.code : ""; }
+    D.frugality.forEach(q => { if (rec[q.id] && yesOrNo(rec[q.id]) === null) lost.answers++; });
     if (!rec.name) rec.name = rec.model || "";
     if (rec.review_date) {
       const d = readDate(rec.review_date, dayFirst);
@@ -127,6 +129,10 @@ function listOf(table) {
     else if (per !== 1) notes.push("“" + at.requests_per_month + "” is converted to an average month of 30.4 days.");
     Object.keys(at).filter(f => A_WHOLE.test(f) && unitOf(at[f]) > 1).forEach(f => notes.push("“" + at[f] + "” is read in " + (unitOf(at[f]) === 1e3 ? "thousands." : "millions.")));
     if (all.some(isTotal)) notes.push("The row of totals is left out.");
+    if (!sheet && all.some(isExample)) notes.push("The example row is left out.");
+    if (lost.classes) notes.push(plural(lost.classes, "task class", "task classes") + " not recognised. The output tokens decide instead.");
+    if (lost.paths) notes.push(plural(lost.paths, "deployment") + " not recognised. “" + D.deployments[0].name + "” stands in.");
+    if (lost.answers) notes.push(plural(lost.answers, "answer") + " other than yes or no. The question stays open.");
     if (lost.dates) notes.push(plural(lost.dates, "review date") + " could not be read. Enter " + (lost.dates === 1 ? "it" : "them") + " on the Act page.");
     if (lost.measures) notes.push(plural(lost.measures, "measure") + " left out: not a measure of GAIA, or without its setting, as in “cache=0.6”.");
     const left = columns.filter(c => !field[c] && !Object.keys(FACTORS).some(k => FACTORS[k].test(c) && uses.some(u => u[k] === OWN)));
@@ -137,7 +143,7 @@ function listOf(table) {
   // "Month" says when something was measured. "Start date" and "Date added" are facts about a use case.
   const measured = map.start && (map.end || /^(usage[ _-]?)?(date|day|month|week|period|time(stamp)?)$/i.test(map.start)), sums = map.output && !at.tokens_out;
   const likely = !sums && ((longest <= 1e6 && (LIST_ONLY.some(f => at[f]) || (!measured && (period || /use.?case|scenario/i.test(at.name))))) || (!map.start && longest <= 1e5 && LIST_HINTS.some(f => at[f])));
-  return { kind: "list", rows: table, uses, notes, written, likely: written || !!likely };
+  return { kind: "list", rows: table, uses, notes, written, example: all.some(isExample), likely: written || !!likely };
 }
 
 /* { kind: "gaia", uses }, { kind: "list", uses, notes, rows } or
@@ -172,6 +178,6 @@ function readUsage(text) {
   if (!rows.length || !columnsOf(rows).length) throw new Error("No rows found in this file.");
   const usage = usageOf(rows), list = usage.source === "Table" ? listOf(rows) : null;
   if (list && list.written) return list;
-  if (list && list.likely && !list.uses.length) throw new Error("This table has no use case yet.");
+  if (list && list.likely && !list.uses.length) throw new Error(list.example ? "This table holds only the example row. Write your use cases below it." : "This table has no use case yet.");
   return Object.assign(list && list.likely ? list : usage, { either: !!list, more });
 }

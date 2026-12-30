@@ -77,6 +77,15 @@ def references(checks):
         for ours in ("low", "value", "high"):
             cell = refs.CONSTANT.cell(ours, row["id"]).split("!")[1].replace("$", "")
             same(checks, "Engine: %s of the constant %s" % (ours, row["id"]), float(row[ours]) if row[ours].strip() else None, stored["Engine"][cell].value)
+    # The counts of the method sheet: models of a provider, without the class
+    # estimates and without the example row for a model of the user's own.
+    current = [r for r in csv_rows("models") if r["status"] == "current" and r["provider"] != "(user)"]
+    method = {row[0].value: row for row in stored["Methodology & Sources"].iter_rows()}
+    for tier in tables.TIERS:
+        same(checks, "Methodology: current models of tier " + tier, sum(r["tier"] == tier for r in current), method[tier][3].value)
+    kinds = [basis(MODELS[r["model"]]) for r in current]
+    checks("Methodology: how many current models have no measurement", any(str(text).startswith("%d current models are calculated " % kinds.count("derived"))
+           and " and %d closed models carry the placeholder" % kinds.count("placeholder") in text for text in method), str([t for t in method if "current models" in str(t)]))
     for t, sheet in ((tables.glossary(), "Glossary"),):
         words = {c.value for row in stored[sheet].iter_rows() for c in row}
         for x in t.values():
