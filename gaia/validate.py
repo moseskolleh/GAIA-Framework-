@@ -259,7 +259,10 @@ def _defaults(out, t):
     for value, table, key in ((d["model"], "models", "model"), (tables.CUSTOM_MODEL, "models", "model"),
                               (d["region"], "regions", "region"), (d["facility"], "facilities", "profile")):
         if value not in [row[key] for row in t[table]]:
-            out.append("the default %r is not in %s.csv" % (value, table))
+            out.append("the default %r of gaia/tables.py is not in %s.csv" % (value, table))
+    if any(m["model"] == d["model"] and m["status"] == "legacy" for m in t["models"]):
+        out.append("the default %r is a legacy model in models.csv. Write the name of a current model into "
+                   "DEFAULTS in gaia/tables.py, because both tools open with it" % d["model"])
 
 
 def age(vintage, today=None):

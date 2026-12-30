@@ -89,7 +89,7 @@ honest, a guess is not.
    | `params_total_b`, `params_active_b` | billions of parameters, empty when not published |
    | `context_window` | as in 128K or 1.05M, or — when not published |
    | `released` | the date as 2026-11-03 or 2026-11, or — when not published |
-   | `status` | current. A model that this one replaces becomes legacy |
+   | `status` | current. A model that this one replaces becomes legacy. If both tools open with that model, write the new name into `DEFAULTS` in `gaia/tables.py` |
    | `wh_per_1k_output_tokens_it`, `wh_low`, `wh_high` | Wh per 1,000 output tokens of the whole server, without cooling |
    | `tier`, `vintage`, `basis`, `source` | the evidence from step 2, with the vintage written like `released`. Put a text that contains a comma in double quotes |
 
@@ -110,9 +110,10 @@ close a line. One line takes a few minutes.
 
 Change the cell, and its vintage and source when those changed too. Write the old and
 the new value into `CHANGELOG.md`, for example "France: 40 → 38 g CO2e/kWh (source)".
-An error in a published number is never corrected in silence (FRAMEWORK.md §9). Every
-pull request gets a list of the changed cells, so that the reviewer can hold the
-source next to it.
+An error in a published number is never corrected in silence (FRAMEWORK.md §9). Some
+documents repeat numbers of the tables or results of them. `make test` names the
+sentences that no longer fit. Every pull request gets a list of the changed cells, so that
+the reviewer can hold the source next to it.
 
 ## Change an equation
 

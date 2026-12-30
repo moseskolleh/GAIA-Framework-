@@ -3,7 +3,7 @@
 const { test } = require("node:test");
 const { spawnSync } = require("node:child_process");
 const path = require("node:path");
-const { ADDRESS, PAGE, PHONE, ROOT, VIEWS, assert, check, linkOf, logic, make, says, stored } = require("./lib.js");
+const { ADDRESS, PAGE, PHONE, ROOT, VIEWS, WORLD, assert, check, linkOf, logic, make, says, stored } = require("./lib.js");
 
 const HEADING = {
   estimate: "The environmental cost of AI, visible at the moment of decision", compare: "Compare options for the same job", portfolio: "Portfolio", act: "Act",
@@ -139,7 +139,7 @@ check("the theme switch goes from system to light to dark and back, and is remem
   assert.deepEqual(await now(), ["light", null, "Colours: as the system. Switch to light", light], "it follows the system while the page is open");
 });
 
-check("a phone repeats the result at the bottom once it leaves the screen", { size: PHONE, touch: true, hash: linkOf(make({ requests: 250000 })) }, async ({ page, at, text }) => {
+check("a phone repeats the result at the bottom once it leaves the screen", { size: PHONE, touch: true, hash: linkOf(make(Object.assign({ requests: 250000 }, WORLD))) }, async ({ page, at, text }) => {
   const bar = page.locator("#minibar");
   await page.evaluate(() => scrollTo(0, 0)); await bar.waitFor();
   assert.match(await text("#minibar"), /^Grade A 0\.126 Wh per request, 14\.9 kg CO₂e per month See result$/);

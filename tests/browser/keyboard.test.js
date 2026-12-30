@@ -1,7 +1,7 @@
 /* Work without a mouse and without sight: every stop of the Tab key, dialogs,
    forced colours, and the sentences that a screen reader reads out. */
 "use strict";
-const { DESKTOP, PHONE, VIEWS, assert, check, make, says, stored } = require("./lib.js");
+const { DESKTOP, PHONE, VIEWS, WORLD, assert, check, linkOf, make, says, stored } = require("./lib.js");
 
 const LIST = [make({ name: "Support bot", requests: 420000 }), make({ name: "Agent", model: "GPT-6 Astra", task: "R", tokens_in: 20000, tokens_out: 40000, requests: 900, region: "India", frugality: [false, false, true] })];
 const STORE = Object.assign(stored(LIST), { "gaia.compare.v1": LIST.map((use, i) => ({ id: "x" + i, use })) });
@@ -46,12 +46,12 @@ check("a dialog keeps the focus inside, closes with Escape and gives the focus b
   }
 });
 
-check("a screen reader hears one sentence when the typing stops, and the mistake first", {}, async ({ page, type, at, soon, go, press }) => {
+check("a screen reader hears one sentence when the typing stops, and the mistake first", { hash: linkOf(make(WORLD)) }, async ({ page, type, at, soon, go, press }) => {
   const live = () => page.evaluate(() => document.getElementById("live").textContent), heard = pattern => soon(async () => says(await live(), pattern));
   await at("requests").focus(); await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.type("250000", { delay: 20 });
   await heard(/^Grade A\. 0\.126 Wh per request\. 14\.9 kg CO₂e per month\. Fit for purpose: not assessed\.$/);
   await type("requests", "many"); await heard(/^“many” is not a number\. Write it like 10,000 or 250k\. Grade A\./);
   await type("requests", "10"); await go("compare"); await press("tip-copy"); const id = (await page.locator(".matrix [data-key^=model-]").first().getAttribute("data-key")).slice(6);
-  await heard(/^Option 1: energy no change, carbon no change, water no change, grade A, /); await at("region-" + id).selectOption("Norway"); await heard(/^Option 1: energy no change, carbon lower, water lower, grade A, /);
+  await heard(/^Option 1: energy no change, carbon no change, water no change, grade A, /); await at("region-" + id).selectOption("Norway"); await heard(/^Option 1: energy no change, carbon −[\d.]+%, water −[\d.]+%, grade A, /);
   assert.equal(await page.locator("[aria-live], [role=status]").evaluateAll(list => list.filter(n => n.checkVisibility() && n.innerText.length > 400).length), 0, "no region reads out a whole view");
 });

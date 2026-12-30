@@ -1,6 +1,6 @@
 /* The portfolio: add, edit, copy, delete, undo, order, export and load again. */
 "use strict";
-const { assert, assertValid, check, linkOf, logic, make, says, stored } = require("./lib.js");
+const { START, assert, assertValid, check, linkOf, logic, make, says, stored } = require("./lib.js");
 const { generator } = require("../fixtures/random.js");
 
 const THREE = [
@@ -16,7 +16,7 @@ check("an empty portfolio offers three ways to begin", {}, async tab => {
   assert.deepEqual(await tab.texts("#portfolio-body h2"), ["Start from your estimate", "Load your usage data", "Fill in a table"]);
   assert.equal(await tab.page.locator("#portfolio-body .tile, #portfolio-actions .menu, #portfolio-tally:visible").count(), 0, "no tiles of zeros and nothing to export");
   await tab.press("Add the current estimate");
-  assert.deepEqual([await names(tab), await tab.focused() !== "body"], [["GPT-5.6 Terra"], true]);
+  assert.deepEqual([await names(tab), await tab.focused() !== "body"], [[START], true]);
   assert.equal(await tab.text("#portfolio-tally"), "1 , 1 use case");
 });
 
@@ -45,12 +45,12 @@ check("add, edit, save, stop editing", { hash: linkOf(make({ name: "Bot" })) }, 
 });
 
 check("names stay unique", {}, async tab => {
-  const { press, go, page } = tab;
+  const { press, go, page } = tab, three = [START, START + " (2)", START + " (3)"];
   await press("Add to portfolio"); for (let i = 0; i < 2; i++) await press("Save as new");
-  assert.deepEqual(await saved(tab), ["GPT-5.6 Terra", "GPT-5.6 Terra (2)", "GPT-5.6 Terra (3)"]);
-  await go("portfolio"); await page.getByRole("button", { name: "Delete GPT-5.6 Terra (2)" }).click();
+  assert.deepEqual(await saved(tab), three);
+  await go("portfolio"); await page.getByRole("button", { name: "Delete " + three[1] }).click();
   await go("estimate"); await press("Save as new");
-  assert.deepEqual((await saved(tab)).sort(), ["GPT-5.6 Terra", "GPT-5.6 Terra (2)", "GPT-5.6 Terra (3)"], "the free name is used again, never twice");
+  assert.deepEqual((await saved(tab)).sort(), three, "the free name is used again, never twice");
 });
 
 check("duplicate, delete and undo", { store: stored(THREE) }, async tab => {

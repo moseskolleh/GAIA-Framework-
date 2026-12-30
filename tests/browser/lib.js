@@ -140,6 +140,14 @@ function check(name, o, body) {
 /* ------------------------------------------------------- expected values */
 const make = patch => Object.assign(logic.blankUseCase(), patch);
 const linkOf = use => "#estimate&" + logic.encodeUseCase(use);
+/* The model that the page opens with, and the smaller one it suggests for it. A newer
+   model may replace any row that is current today, so a test takes the name from here. */
+const START = logic.D.defaults.model;
+const SMALLER = logic.leversFor(logic.evaluate(make({}))).find(l => l.id === "right_size").value;
+/* The place that version 2.3.0 opens with, written out. A test that spells out a
+   result uses it, so that newer grid factors do not change what the test expects. */
+const WORLD = { region: logic.OWN, own_region: { label: "World 2024", ci: 473, ewif: 2 }, facility: logic.OWN, own_facility: { pue: 1.2, wue: 1 } };
+const literally = words => words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const stored = uses => ({ [ROWS]: { version: 3, rows: uses.map((use, i) => ({ id: "row" + (i + 1), use })) } });
 
 /* "1.26 kWh" as a number in the base unit of its quantity: Wh, g or mL. It
@@ -168,4 +176,4 @@ function assertValid(text) {
 }
 const fixture = name => path.join(__dirname, "..", "fixtures", name);
 
-module.exports = { ADDRESS, DESKTOP, PAGE, PHONE, ROOT, ROWS, VIEWS, amounts, assert, assertValid, check, fixture, linkOf, logic, make, sameAmount, says, stored };
+module.exports = { ADDRESS, DESKTOP, PAGE, PHONE, ROOT, ROWS, SMALLER, START, VIEWS, WORLD, amounts, assert, assertValid, check, fixture, linkOf, literally, logic, make, sameAmount, says, stored };

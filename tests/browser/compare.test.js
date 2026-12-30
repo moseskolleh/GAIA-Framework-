@@ -1,6 +1,6 @@
 /* Compare: the estimate against up to four alternatives. */
 "use strict";
-const { assert, check, linkOf, logic, make, sameAmount, says } = require("./lib.js");
+const { SMALLER, START, assert, check, linkOf, literally, logic, make, sameAmount, says } = require("./lib.js");
 
 const BASE = make({ name: "FAQ bot", region: "India", frugality: [true, true, null], evidence: ["Usage log", "", ""], owner: "Support", review: "2027-02-01", plan: { cache: 0.5 } });
 const optionIds = tab => tab.page.locator('.matrix [data-key^="model-"]').evaluateAll(list => list.map(n => n.dataset.key.slice(6)));
@@ -15,14 +15,14 @@ check("four alternatives stand side by side, each with its own numbers", { hash:
   const { go, press, at, page, text } = tab;
   await go("compare");
   const chips = await tab.texts("#compare-body .chip");
-  says(chips[0], /^Cleaner grid region India .*→ Norway/); says(chips[1], /^Smaller model GPT-5\.6 Terra → GPT-5\.6 Luna$/); assert.deepEqual(chips.slice(-2), ["Another model Choose from the list", "A copy Change it yourself"]);
+  says(chips[0], /^Cleaner grid region India .*→ Norway/); assert.equal(chips[1], "Smaller model " + START + " → " + SMALLER); assert.deepEqual(chips.slice(-2), ["Another model Choose from the list", "A copy Change it yourself"]);
   await press("tip-clean_region"); await press("tip-right_size");
   await press("tip-model"); await page.keyboard.type("Gemma 4 E2B"); await page.keyboard.press("Enter");
   await press("tip-copy");
   assert.equal(await text("#compare-adder"), "Add an alternative Four alternatives fit side by side. Remove one to add another.");
   const ids = await optionIds(tab); assert.equal(ids.length, 4);
   await at("tokens_out-" + ids[3]).fill("600"); await at("requests-" + ids[3]).fill("20,000"); await at("cache-" + ids[3]).fill("40");
-  const uses = [BASE, Object.assign({}, BASE, { region: "Norway" }), Object.assign({}, BASE, { model: "GPT-5.6 Luna" }), Object.assign({}, BASE, { model: "Gemma 4 E2B" }), Object.assign({}, BASE, { tokens_out: 600, requests: 20000, cache: 0.4 })];
+  const uses = [BASE, Object.assign({}, BASE, { region: "Norway" }), Object.assign({}, BASE, { model: SMALLER }), Object.assign({}, BASE, { model: "Gemma 4 E2B" }), Object.assign({}, BASE, { tokens_out: 600, requests: 20000, cache: 0.4 })];
   const all = uses.map(logic.evaluate), m = await matrix(tab), value = cell => cell.replace(/ [\d.,]+ to [\d.,]+$/, "");
   assert.deepEqual(m["What you change"].Region.map(x => x.split(/[ (]/)[0]).slice(0, 1), ["India"]);
   assert.deepEqual(m["Result per request"]["Energy grade"].map(x => x.slice(0, 7)), all.map(e => "Grade " + e.result.grade));
@@ -101,8 +101,9 @@ check("the comparison can be copied as a table", { hash: linkOf(BASE) }, async t
   await go("compare"); await press("tip-right_size");
   const lines = (await copied(() => press("Copy as table"))).trim().split("\n"), rows = lines.filter(l => l[0] === "|").map(l => l.split("|").slice(1, -1).map(c => c.trim())), row = name => rows.find(r => r[0] === name);
   assert.deepEqual(rows[0], ["GAIA " + logic.D.version, "Your estimate", "Option 1"]); assert.ok(rows.every(r => r.length === 3));
-  assert.deepEqual(row("Model"), ["Model", "GPT-5.6 Terra", "GPT-5.6 Luna"]);
-  says(row("Energy per request")[2], /^0\.0504 Wh \(0\.017 to 0\.15 Wh\)$/);
+  assert.deepEqual(row("Model"), ["Model", START, SMALLER]);
+  const cell = row("Energy per request")[2], less = logic.evaluate(Object.assign({}, BASE, { model: SMALLER })).result.energy_wh;
+  says(cell, /^\S+ Wh \([\d.]+ to [\d.]+ Wh\)$/); sameAmount(cell.replace(/ \(.*$/, ""), less, "energy of option 1");
   // What the page shows below the table belongs to the numbers in it.
   says(row("Evidence")[1], /^T4 Modelled, placeholder$/);
   assert.deepEqual(row("Energy against your estimate"), ["Energy against your estimate", "–", "−60%"]);

@@ -238,7 +238,7 @@ table does not hold every grid.
 - **Stricter validation.** The build now refuses a bound that is too narrow on one side and
   a T4 bound that does not follow from its central value. It also refuses an empty source in
   every table of factors, duplicate rows in every table, a PUE below 1.0 at its low bound,
-  and grid factors older than 36 months.
+  grid factors older than 36 months, and a legacy model as the one that both tools open with.
 - `make build`, `make check`, `make test` and `make browser` run what CI runs. CI uses
   Python 3.11 and 3.13 and fails when the page or the workbook is not what the sources
   build. For the workbook, 2.2.0 only printed a warning.

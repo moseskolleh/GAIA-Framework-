@@ -27,6 +27,7 @@ import tempfile
 from common import DATA, PAGE, ROOT, Checks, csv_rows, project_copy, read_text, run, walk
 
 import build_site
+from gaia import tables
 
 BUDGET = 350000     # bytes, ROADMAP.md step 0.7
 MOST_LINES = 600    # ROADMAP.md step 0.8
@@ -59,7 +60,7 @@ COLUMNS = {
 DERIVED = {"models": {"ctx_tokens", "energy_source", "anchored", "derived"}, "regions": {"spread"}}
 PLAIN = {"version", "version_date", "defaults", "custom_model", "tiers", "classes", "class_estimates", "deployments"}
 
-DEFAULTS = {"model": "GPT-5.6 Terra", "task": "S", "facility": "Unknown (API default)",
+DEFAULTS = {"model": tables.DEFAULTS["model"], "task": "S", "facility": "Unknown (API default)",
             "region": "Global average", "requests": 10000}
 CUSTOM = "Custom / my own model"
 CLASSES = ["Frontier", "Mid", "Small", "Tiny"]

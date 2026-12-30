@@ -52,7 +52,7 @@ function matchStores(saved) {
     const count = "gaia.count", [here, tab] = [localStorage, sessionStorage].map(s => Number(s.getItem(count)));
     const [from, to] = tab > here && !saved ? [sessionStorage, localStorage] : [localStorage, sessionStorage];
     Object.values(KEYS).forEach(k => { const text = from.getItem(k); if (text !== null && k !== KEYS.draft) to.setItem(k, text); });
-    [from, to].forEach(s => s.setItem(count, Math.max(here, tab) + 1));
+    [from, to].forEach(s => s.setItem(count, Math.max(here, tab) + (saved ? 1 : 0)));
   } catch (e) { /* off or full: there is no copy */ }
 }
 

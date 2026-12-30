@@ -287,14 +287,28 @@ BOUND, BOUND_UNKNOWN = 0.10, 0.20
 CHANCE, CHANCE_UNKNOWN = 0.08, 0.13
 
 
+# The inputs of the scenarios are written out (low, central, high) and are those of
+# version 2.3.0. The comparison is about the mathematics, so a newer factor table
+# has no say in it.
+ENERGY = {"Mid": (0.1, 0.3, 0.9), "Small": (0.04, 0.12, 0.36), "own meter": (0.21 / 1.15, 0.21, 0.21 * 1.15)}
+PUE_WUE = {"unknown": (1.09, 1.2, 1.54, 0.2, 1.0, 1.8), "cloud": (1.1, 1.15, 1.3, 0.4, 1.0, 1.8),
+           "best cloud": (1.06, 1.09, 1.15, 0.1, 0.25, 0.5), "colocation": (1.35, 1.54, 1.8, 0.5, 1.8, 2.5),
+           "old": (1.5, 1.8, 2.5, 0.5, 1.8, 3.0)}
+CI_EWIF = {"France": (20, 40, 60, 1.2, 2.4, 3.6), "Germany": (300, 344, 390, 0.8, 1.6, 2.4),
+           "Poland": (560, 620, 680, 0.8, 1.6, 2.4), "Brazil": (70, 96, 130, 1.2, 2.5, 4.0),
+           "Norway": (15, 30, 45, 0.5, 1.1, 1.7), "Sweden": (15, 30, 45, 0.6, 1.2, 1.8),
+           "Singapore": (420, 470, 520, 0.9, 1.7, 2.6), tables.DEFAULTS["region"]: (425, 473, 520, 1.0, 2.0, 4.0)}
+
+
 def scenarios():
-    m = {x["model"]: x for x in tables.models()}
-    f = {x["profile"]: x for x in tables.facilities()}
-    r = {x["region"]: x for x in tables.regions()}
-    start = m[tables.DEFAULTS["model"]]
-    anywhere, unknown = r[tables.DEFAULTS["region"]], f[tables.DEFAULTS["facility"]]
-    # The narrow band of a meter leaves the other factors in charge.
-    metered = dict(start, model="own meter", e_out=0.21, lo=0.21 / 1.15, hi=0.21 * 1.15)
+    m = {k: dict(zip(("model", "lo", "e_out", "hi"), (k,) + v)) for k, v in ENERGY.items()}
+    f = {k: dict(zip(("profile", "pue_lo", "pue", "pue_hi", "wue_lo", "wue", "wue_hi"), (k,) + v))
+         for k, v in PUE_WUE.items()}
+    r = {k: dict(zip(("region", "ci_lo", "ci", "ci_hi", "ewif_lo", "ewif", "ewif_hi"), (k,) + v))
+         for k, v in CI_EWIF.items()}
+    anywhere, unknown, start = r[tables.DEFAULTS["region"]], f["unknown"], m["Mid"]
+    anywhere["spread"] = {"ci": (30, 708), "ewif": (1.1, 2.6)}
+    metered = m["own meter"]        # its narrow band leaves the other factors in charge
 
     def one(model, facility, region, tokens_in, tokens_out, cache=0.0, adder=None):
         return {"model": model, "facility": facility, "region": region, "tokens_in": tokens_in,
@@ -304,14 +318,14 @@ def scenarios():
     yield "default", base, dict(base, region=r["France"])
     known = one(start, unknown, r["Germany"], 500, 300)
     yield "known region", known, dict(known, tokens_out=280)
-    long_input = one(start, f["Hyperscale cloud (typical)"], r["Poland"], 100000, 500)
-    yield "long input", long_input, dict(long_input, model=m["GPT-5.6 Luna"], tokens_out=5000)
-    yield "own meter", one(metered, f["On-premises (legacy)"], r["Brazil"], 2000, 1000, 0.3), \
-        one(metered, f["Hyperscale (best-in-class)"], r["Brazil"], 2000, 1500, 0.3)
-    dry = one(metered, f["Colocation / enterprise (typical)"], r["Norway"], 0, 1000)
+    long_input = one(start, f["cloud"], r["Poland"], 100000, 500)
+    yield "long input", long_input, dict(long_input, model=m["Small"], tokens_out=5000)
+    yield "own meter", one(metered, f["old"], r["Brazil"], 2000, 1000, 0.3), \
+        one(metered, f["best cloud"], r["Brazil"], 2000, 1500, 0.3)
+    dry = one(metered, f["colocation"], r["Norway"], 0, 1000)
     yield "water of two parts", dry, dict(dry, region=r["Sweden"])
-    yield "own meter, unknown region", one(metered, f["Colocation / enterprise (typical)"], anywhere, 100000, 5000), \
-        one(metered, f["Colocation / enterprise (typical)"], r["Singapore"], 100000, 5000)
+    yield "own meter, unknown region", one(metered, f["colocation"], anywhere, 100000, 5000), \
+        one(metered, f["colocation"], r["Singapore"], 100000, 5000)
 
 
 def simulate(job):

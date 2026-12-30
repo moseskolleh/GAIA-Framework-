@@ -1,6 +1,6 @@
 /* The Models view: filters, order, detail, chart and CSV. */
 "use strict";
-const { assert, check, logic, says } = require("./lib.js");
+const { assert, check, literally, logic, says } = require("./lib.js");
 
 const { D } = logic, ALL = logic.MODELS, CURRENT = logic.CURRENT;
 const shown = tab => tab.page.locator("tr[data-model]").evaluateAll(list => list.map(r => r.dataset.model));
@@ -41,9 +41,11 @@ check("a filter that matches superseded rows only says so and can show them", { 
 });
 
 check("the search finds words in any order and names of tiers", { hash: "#models" }, async tab => {
+  await tab.at("legacy").check();
   for (const [q, name] of [["anthropic opus", "Claude Opus 5"], ["opus anthropic", "Claude Opus 5"], ["gpt 5", "GPT-5.6 Terra"], ["gpt5", "GPT-5.6 Luna"], ["qwen 3", "Qwen3.5-4B"], ["qwen apache", "Qwen3.5-4B"]]) {
     await tab.type("find", q); assert.ok((await everything(tab)).includes(name), "“" + q + "” finds " + name + ", shown: " + (await shown(tab)).slice(0, 5));
   }
+  await tab.at("legacy").uncheck();
   await tab.type("find", "T2"); assert.deepEqual((await everything(tab)).sort(), nameSet(CURRENT.filter(m => m.tier === "T2")));
   await tab.type("find", "no such model"); says(await tab.text("#models-body"), /No model matches these filters\./);
 });
@@ -63,15 +65,16 @@ check("every column sorts both ways, rows without a value stay last, and the ord
 });
 
 check("a row opens its sources, and Use takes the model to the estimate", { hash: "#models" }, async tab => {
-  const { type, press, at, page, text, toast } = tab, m = logic.MODEL_ROW["Gemma 4 E2B"];
-  await type("find", "Gemma 4 E2B"); const open = at("open-Gemma 4 E2B");
+  const { type, press, at, page, text, toast } = tab, m = CURRENT.find(x => x.openness === "open" && x.reasoning !== "always");
+  await type("find", m.model); const open = at("open-" + m.model);
   assert.equal(await open.getAttribute("aria-expanded"), "false"); await open.click(); assert.equal(await open.getAttribute("aria-expanded"), "true");
   const detail = await page.locator("#" + await open.getAttribute("aria-controls")).innerText();
   [m.basis, m.energy_source, m.source, m.license].forEach(x => assert.ok(detail.replace(/\s+/g, " ").includes(x.replace(/\s+/g, " ")), "the detail names " + x));
   await open.click(); assert.ok(await page.locator("tr.detail:visible").count() === 0);
-  await press("use-Gemma 4 E2B"); await page.locator("#view-estimate").waitFor(); says(await text('[data-key="model"]'), /^Model: Gemma 4 E2B /);
-  await tab.go("models"); await type("find", "GPT-6 Astra"); await press("use-GPT-6 Astra"); await page.locator("#view-estimate").waitFor();
-  assert.equal(await toast(), "GPT-6 Astra always reasons. The task class is now Reasoning/agentic, with 2,000 in, 4,000 out tokens."); assert.ok(await at("task-R").isChecked());
+  await press("use-" + m.model); await page.locator("#view-estimate").waitFor(); says(await text('[data-key="model"]'), new RegExp("^Model: " + literally(m.model) + " "));
+  const thinks = CURRENT.find(x => x.reasoning === "always").model;
+  await tab.go("models"); await type("find", thinks); await press("use-" + thinks); await page.locator("#view-estimate").waitFor();
+  assert.equal(await toast(), thinks + " always reasons. The task class is now Reasoning/agentic, with 2,000 in, 4,000 out tokens."); assert.ok(await at("task-R").isChecked());
 });
 
 check("the chart shows every model of the list and leads to its row", { hash: "#models" }, async tab => {

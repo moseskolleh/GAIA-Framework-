@@ -98,8 +98,10 @@ test("CSV cells cannot run as formulas and survive a spreadsheet", t => {
 });
 
 /* ------------------------------------------------------------- results */
-test("The default case gives the published numbers", t => {
-  const e = run({}), r = e.result, want = { energy_wh: 0.126, energy_month_kwh: 1.26, carbon_g_per_request: 0.059598, carbon_kg: 0.59598, water_ml_per_request: 0.357, water_l: 3.57,
+test("A case worked by hand gives these numbers", t => {
+  // The estimate that version 2.3.0 opens with, written out so that newer factors do not change it.
+  const e = run({ model: page.OWN, own_model: { label: "Mid class", e_out: 0.3, lo: 0.1, hi: 0.9, tier: "T4", source: "FRAMEWORK.md" }, task: "S", tokens_in: 500, tokens_out: 300, requests: 10000,
+    region: page.OWN, own_region: { label: "World 2024", ci: 473, ewif: 2 }, facility: page.OWN, own_facility: { pue: 1.2, wue: 1 } }), r = e.result, want = { energy_wh: 0.126, energy_month_kwh: 1.26, carbon_g_per_request: 0.059598, carbon_kg: 0.59598, water_ml_per_request: 0.357, water_l: 3.57,
     embodied_kg: 0.148995, sci_g_per_request: 0.0744975, water_on_site_l: 1.05, water_off_site_l: 2.52 };
   Object.keys(want).forEach(k => t.near(r[k], want[k], k));
   t.same([r.grade, e.grade_low, e.grade_high, e.flag], ["A", "A", "B", "Not assessed"], "judgement");
@@ -157,10 +159,11 @@ test("Invalid input is named and never becomes a result", t => {
 });
 
 test("Without a valid request count only the totals are missing (P4)", t => {
+  const all = run({}).result.energy_wh;
   [null, -5].forEach(requests => {
     const e = run({ requests }), r = e.partial.result;
     t.same(e.problems, [{ field: "requests", message: "Enter the requests per month, from 0 to 1 trillion." }], "message for " + requests);
-    t.same([r.grade, r.energy_wh && Number(r.energy_wh.toFixed(9))], ["A", 0.126], "grade and energy per request for " + requests + " requests");
+    t.same([r.grade, r.energy_wh], ["A", all], "grade and energy per request for " + requests + " requests");
     t.ok(e.result === null && !r.energy_month_kwh && !r.carbon_kg && !r.water_l, "no monthly total for " + requests + " requests");
   });
   t.same([run({ requests: null, tokens_out: null }).partial, run({ model: "GPT-9" }).partial], [null, null], "nothing without tokens or a model");
@@ -182,12 +185,12 @@ test("A link restores every input exactly", t => {
 
 test("Links of 2.2 still open", t => {
   const open = link => page.decodeUseCase(link), base = "&f=Unknown+%28API+default%29&r=Global+average&a=25&c=0";
-  t.same(open("m=GPT-5.6+Terra&t=S&ti=500&to=300&q=10000" + base), { use: page.blankUseCase(), notices: [] }, "the default of 2.2");
+  t.same(open("m=GPT-5.6+Terra&t=S&ti=500&to=300&q=10000" + base), { use: make({ model: "GPT-5.6 Terra" }), notices: [] }, "the default of 2.2");
   const full = open("m=Claude+Opus+5&t=H&ti=1500&to=800&q=25000&f=Hyperscale+cloud+%28typical%29&r=France&a=30&c=40&mci=41.5&fr=101");
   t.same(full, { use: make({ model: "Claude Opus 5", task: "H", tokens_in: 1500, tokens_out: 800, requests: 25000, facility: "Hyperscale cloud (typical)", region: "France", adder: 0.3, cache: 0.4, market_ci: 41.5, frugality: [null, false, null] }),
     notices: ["This link comes from an older version, where the three fit-for-purpose questions were ticked from the start. A tick in it is not taken as an answer."] }, "every parameter of 2.2, where a tick was the starting state and no answer");
   t.same(open("m=GPT-4o&fr=101&v=" + D.version).use.frugality, [true, false, true], "a tick in a link of this version is an answer");
-  t.near(page.evaluate(full.use).result.energy_wh, 1.2282, "the energy that 2.2 showed for it");
+  t.near(page.evaluate(full.use).result.energy_wh, page.MODEL_ROW["Claude Opus 5"].e_out * (800 + 1500 * 0.6 / 10) / 1000 * page.FACILITY_ROW["Hyperscale cloud (typical)"].pue, "its energy, as 2.2 calculated it");
   t.same(open("m=GPT-4o&t=L").use, make({ model: "GPT-4o", task: "L", tokens_in: 300, tokens_out: 80 }), "a short link takes the tokens of its class");
   const mine = open("m=Custom+%2F+my+own+model&t=S&ti=500&to=300&q=10000" + base).use;
   t.same([mine.model, page.problemsOf(mine), mine.own_model.e_out > 0], [page.OWN, [], true], "the placeholder of 2.2 becomes a figure of your own");
@@ -202,12 +205,12 @@ test("A damaged or outdated link says what is wrong", t => {
     t.same(open(link).notices, ["The link carries “" + word + "” where a number belongs."], link); t.same(fields(link), [field], link + " has no result");
   });
   const swap = (what, was, now) => ["The link names the " + what + " “" + was + "”, which is not in this version. “" + now + "” is used instead."];
-  t.same(open("m=GPT-9").notices, swap("model", "GPT-9", "GPT-5.6 Terra"), "unknown model"); t.same(open("m=GPT-9").use.model, "GPT-5.6 Terra", "the default model stands in");
+  t.same(open("m=GPT-9").notices, swap("model", "GPT-9", D.defaults.model), "unknown model"); t.same(open("m=GPT-9").use.model, D.defaults.model, "the default model stands in");
   t.same(open("r=Atlantis").notices, swap("region", "Atlantis", "Global average"), "unknown region"); t.same(open("f=Shed").notices, swap("facility profile", "Shed", "Unknown (API default)"), "unknown facility");
   t.same(open("t=Z").notices, ["The link names the task class “Z”, which does not exist. Standard is used instead."], "unknown class");
   t.same(open("v=2.2.0").notices, ["This link was made with GAIA 2.2.0. The result can differ, because this is version " + D.version + "."], "older version");
   t.same([open("v=" + D.version).notices, open("v=%3Cscript%3E").notices, open("fr=12").use.frugality], [[], [], [null, null, null]], "nothing to say");
-  ["__proto__", "constructor", "toString"].forEach(k => t.same([open("m=" + k).use.model, open("r=" + k).use.region, open("t=" + k).use.task], ["GPT-5.6 Terra", "Global average", "S"], k + " is no row"));
+  ["__proto__", "constructor", "toString"].forEach(k => t.same([open("m=" + k).use.model, open("r=" + k).use.region, open("t=" + k).use.task], [D.defaults.model, "Global average", "S"], k + " is no row"));
   const out = (name, value) => "The plan in the link sets “" + name + "” to “" + value + "”, which cannot be used. This measure is left out.";
   t.same(open("xright_size=GPT-9&xclean_region=Atlantis&xcache=5&xoutput_length=0").notices, [out("Smaller model", "GPT-9"), out("Cleaner grid region", "Atlantis"), out("Shorter output", "0"), out("Prompt cache", "5")], "unknown names and numbers in a plan");
   const two = open("xright_size=GPT-5.6+Luna&xsparse=Gemma+4+26B-A4B"); t.same([Object.keys(two.use.plan), two.notices.length], [["right_size"], 1], "two new models in one plan");
@@ -335,9 +338,10 @@ test("The exports say what a reader needs", t => {
 
 /* -------------------------------------------------------------- levers */
 test("A plan has a joint effect, not a sum", t => {
-  const base = make({}), before = page.evaluate(base), plan = { clean_region: "Norway", output_length: 150, cache: 0.8 }, after = page.evaluate(page.withPlan(base, plan));
-  t.near(after.result.energy_wh, 0.0576, "150 output tokens and a fifth of 500 input tokens"); t.near(after.result.carbon_kg / before.result.carbon_kg - 1, 0.0576 * 30 / (0.126 * 473) - 1, "carbon");
-  t.same(page.pct(after.result.carbon_kg / before.result.carbon_kg - 1), "−97.1%", "in words");
+  const base = make({ facility: page.OWN, own_facility: { pue: 1.2, wue: 1 } }), before = page.evaluate(base), plan = { clean_region: "Norway", output_length: 150, cache: 0.8 }, after = page.evaluate(page.withPlan(base, plan));
+  const share = 0.0576 * page.REGION_ROW.Norway.ci / (0.126 * page.REGION_ROW["Global average"].ci);
+  t.near(after.result.energy_wh, 0.0576, "150 output tokens and a fifth of 500 input tokens"); t.near(after.result.carbon_kg / before.result.carbon_kg - 1, share - 1, "carbon");
+  t.same(page.pct(after.result.carbon_kg / before.result.carbon_kg - 1), "−" + ((1 - share) * 100).toFixed(1) + "%", "in words");
   t.same(page.withPlan(make({ tokens_out: 9000 }), { reasoning_budget: 2000, output_length: 4500 }).tokens_out, 2000, "the tighter of two token limits counts");
   t.same(page.withPlan(make({ tokens_out: 9000 }), { reasoning_budget: 2000, output_length: 1500 }).tokens_out, 1500, "the tighter of two token limits counts, other way round");
   t.same(page.withPlan(base, { meter: true, batch: true }), base, "a measure without a setting changes nothing");
@@ -429,7 +433,7 @@ test("Model names of providers find their row", t => {
 
 /* --------------------------------------------------------------- lists */
 test("The Inventory of the workbook, saved as CSV, is read", t => {
-  const want = [make({ name: "Support bot", requests: 24000, region: "Germany", facility: "Hyperscale cloud (typical)" }),
+  const want = [make({ name: "Support bot", model: "GPT-5.6 Terra", requests: 24000, region: "Germany", facility: "Hyperscale cloud (typical)" }),
     make({ name: "Drafting", model: "Gemma 4 31B", task: "H", tokens_in: 1500, tokens_out: 812.5, requests: 1200, region: "France", facility: "On-premises (legacy)", cache: 0.25, adder: 0.1, market_ci: 41.5, frugality: [true, false, true], evidence: ["Minutes of 4 March", "", ""] }),
     make({ name: "No requests yet", model: "Claude Opus 5", task: "L", tokens_in: 300, tokens_out: 80, requests: null })];
   ["points", "commas"].forEach(kind => {
@@ -451,7 +455,7 @@ test("A list that a person keeps means what its headings say", t => {
   // One cell that can only be a decimal number settles the others.
   const mixed = list("Use case;Model;Tokens in;Tokens out;Requests per month;Cached share\nA;GPT-5.6 Terra;412.500;300;10;0.35\nB;GPT-5.6 Terra;500;80.25;10;0\n").uses;
   t.same([mixed[0].tokens_in, mixed[0].cache, mixed[1].tokens_out], [412.5, 0.35, 80.25], "412.500 beside 0.35");
-  t.same(use("Use case\tModel\tTokens in\tTokens out\tRequests per month\tCached", "Bot\tGPT-5.6 Terra\t1.200\t300\t10.000\t20%"), make({ name: "Bot", tokens_in: 1200, requests: 10000, cache: 0.2 }), "1.200 and 10.000 without such a cell");
+  t.same(use("Use case\tModel\tTokens in\tTokens out\tRequests per month\tCached", "Bot\tGPT-5.6 Terra\t1.200\t300\t10.000\t20%"), make({ name: "Bot", model: "GPT-5.6 Terra", tokens_in: 1200, requests: 10000, cache: 0.2 }), "1.200 and 10.000 without such a cell");
   // The empty first heading of a sheet stands above the names.
   t.same(list("\tModel\tTokens in\tTokens out\tRequests per month\nBot\tGPT-5.6 Terra\t500\t300\t10\n").uses.map(u => [u.name, u.requests]), [["Bot", 10]], "a pasted sheet with an empty corner");
   const sums = list(base + "Requests per month\n" + bot + "10\nTotal,,500,300,10\n"); t.same([sums.uses.length, sums.notes], [1, ["The row of totals is left out."]], "a row of totals");

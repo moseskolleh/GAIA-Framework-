@@ -2,7 +2,7 @@
    and full storage. */
 "use strict";
 const fs = require("node:fs");
-const { ROWS, assert, check, fixture, logic, make, says, stored } = require("./lib.js");
+const { ROWS, WORLD, assert, check, fixture, linkOf, logic, make, says, stored } = require("./lib.js");
 
 const names = async tab => (await tab.rows()).map(u => u.name);
 const seen = tab => tab.cards();
@@ -52,20 +52,32 @@ check("the portfolio of 2.2 opens, and the old copy stays where it was", { store
   await tab.reload(); await tab.go("portfolio"); assert.equal((await seen(tab)).length, 6, "the old list is not added a second time");
 });
 
-/* What Chromium does by itself in about one of fifteen reloads of a file: it
-   first shows an empty store, and later the one from before. The option store
-   is of no use here, because it writes before the page has its final store. */
-check("a page opened as a file keeps its portfolio when the browser hands it another store", { file: true }, async tab => {
-  const all = () => tab.page.evaluate(() => Object.assign({}, localStorage)), put = list => tab.page.evaluate(l => { localStorage.clear(); Object.assign(localStorage, l); }, list);
-  await add(tab, "Old"); const before = await all();
-  await put({}); await tab.reload(); assert.deepEqual(await names(tab), ["Old"], "an empty store");
+/* In about one of ten loads Chromium gives a page that was opened as a file an empty
+   store or an old one. Here both stores are kept in the name of the window, which
+   every reload leaves alone, so the test decides what the page finds. */
+const IN_HAND = () => {
+  const both = () => Object.assign({ local: {}, tab: {} }, window.name && JSON.parse(window.name));
+  for (const [store, part] of [["localStorage", "local"], ["sessionStorage", "tab"]]) {
+    const write = change => { const all = both(); change(all[part]); window.name = JSON.stringify(all); };
+    Object.defineProperty(window, store, { value: {
+      getItem: k => both()[part][k] ?? null, setItem: (k, v) => write(list => { list[k] = String(v); }), removeItem: k => write(list => { delete list[k]; }),
+    } });
+  }
+  window.held = list => { const all = both(), was = all.local; if (list) window.name = JSON.stringify(Object.assign(all, { local: list })); return was; };
+};
+check("a page opened as a file keeps its portfolio when the browser hands it another store", { file: true, script: IN_HAND }, async tab => {
+  const common = (t, list) => t.page.evaluate(l => window.held(l), list), load = async (t, list) => { await common(t, list); await t.reload(); };
+  await add(tab, "Old"); const before = await common(tab);
+  await load(tab, {}); assert.deepEqual(await names(tab), ["Old"], "an empty store");
   await add(tab, "New"); assert.deepEqual(await names(tab), ["Old", "New"]);
-  await put(before); await tab.reload(); assert.deepEqual(await names(tab), ["Old", "New"], "the store from before, without the last change");
+  await load(tab, before); assert.deepEqual(await names(tab), ["Old", "New"], "the store from before, without the last change");
   await tab.go("portfolio"); assert.deepEqual((await seen(tab)).sort(), ["New", "Old"]);
   says(await tab.text("#portfolio-body"), /^You opened this page as a file\. .* reload the page\. Export a copy/);
-  const two = await tab.another(); await add(two, "From tab two");
-  await tab.reload(); assert.deepEqual(await names(tab), ["Old", "New", "From tab two"], "a change in another tab is newer");
-  await put(before); await add(tab, "Last"); await tab.reload(); assert.deepEqual(await names(tab), ["Old", "Last"], "what was saved last stays");
+  const two = await tab.another(); await load(two, await common(tab)); await add(two, "From tab two");
+  for (let i = 0; i < 4; i++) await load(tab, {});
+  assert.deepEqual(await names(tab), ["Old", "New"], "what this tab knows");
+  await load(tab, await common(two)); assert.deepEqual(await names(tab), ["Old", "New", "From tab two"], "a change in another tab is newer, however often this one was loaded since");
+  await common(tab, before); await add(tab, "Last"); await tab.reload(); assert.deepEqual(await names(tab), ["Old", "Last"], "what was saved last stays");
 });
 
 check("damaged and foreign values in the storage do not stop the page", { store: { [ROWS]: "{not json", "gaia.portfolio.v2": "null", "gaia.compare.v1": "{\"a\":1}", "gaia.report.v1": "[]", "gaia.theme": "purple", "gaia.recent.v1": "{\"x\":1}", "gaia.period": "\"week\"" } }, async tab => {
@@ -88,7 +100,7 @@ check("rows with foreign or missing fields are cleaned, not thrown away", { stor
 const BLOCKED = () => { for (const name of ["localStorage", "sessionStorage"]) Object.defineProperty(window, name, { get() { throw new DOMException("denied", "SecurityError"); }, configurable: true }); };
 const FULL = () => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.full !== false) throw new DOMException("full", "QuotaExceededError"); set.call(this, k, v); }; };
 for (const [name, script] of [["blocked", BLOCKED], ["full", FULL]]) {
-  check("a " + name + " storage does not stop the page, and the page says that nothing is kept", { script }, async tab => {
+  check("a " + name + " storage does not stop the page, and the page says that nothing is kept", { script, hash: linkOf(make(WORLD)) }, async tab => {
     const { go, type, press, text, page, menu, download } = tab;
     await type("requests", "20000"); says(await text("#estimate-result"), /2\.52 kWh/);
     await type("name", "Kept in memory"); await press("Add to portfolio"); await type("name", "Second"); await press("Save as new");

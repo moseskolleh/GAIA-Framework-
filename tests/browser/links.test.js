@@ -1,7 +1,7 @@
 /* Links: a permalink restores every input, old links still open, and a
    damaged link says what is wrong. */
 "use strict";
-const { ADDRESS, assert, check, linkOf, logic, make, says, stored } = require("./lib.js");
+const { ADDRESS, START, assert, check, linkOf, literally, logic, make, sameAmount, says, stored } = require("./lib.js");
 const { generator } = require("../fixtures/random.js");
 
 const FULL = make({
@@ -80,25 +80,27 @@ check("Back to the estimate keeps a row of the portfolio in editing, whatever it
 });
 
 check("what was changed on another view is still there after Back", { hash: "#estimate" }, async ({ page, go, at, press, value }) => {
+  const other = logic.CURRENT.slice().sort((a, b) => a.e_out - b.e_out).find(m => m.reasoning === "no").model;
   await go("act"); await at("take-cache").check(); await page.waitForTimeout(300);
   await page.goBack(); await page.locator("#view-estimate").waitFor();
   await go("act");
   assert.ok(await at("take-cache").isChecked(), "a measure of the plan");
-  await go("models"); await press("use-Gemma 4 E2B"); await page.locator("#view-estimate").waitFor();
+  await go("models"); await press("use-" + other); await page.locator("#view-estimate").waitFor();
   await page.goBack(); await page.locator("#view-models").waitFor(); await page.goBack(); await page.goBack(); await page.locator("#view-estimate").waitFor();
   assert.equal(await value("requests"), "10,000");
-  says(await page.locator('[data-key="model"]').innerText(), /Gemma 4 E2B/, "the model chosen on the Models page");
+  says(await page.locator('[data-key="model"]').innerText(), new RegExp(literally(other)), "the model chosen on the Models page");
 });
 
 const PLAIN = "&f=Unknown+%28API+default%29&r=Global+average&a=25&c=0";
-check("links of 2.2 open with the same inputs", {}, async ({ page, visit, inputs, text, at, notice }) => {
+check("links of 2.2 open with the same inputs", {}, async ({ page, visit, inputs, text, table, at, notice }) => {
   await visit("#m=GPT-5.6+Terra&t=S&ti=500&to=300&q=10000" + PLAIN);
-  assert.deepEqual(await inputs(), logic.blankUseCase());
+  assert.deepEqual(await inputs(), make({ model: "GPT-5.6 Terra" }));
   await visit("#m=Claude+Opus+5&t=H&ti=1500&to=800&q=25000&f=Hyperscale+cloud+%28typical%29&r=France&a=30&c=40&mci=41.5&fr=101");
   await page.waitForFunction(() => /Claude Opus 5/.test(document.querySelector('[data-key="model"]').innerText));
   assert.deepEqual(await inputs(), make({ model: "Claude Opus 5", task: "H", tokens_in: 1500, tokens_out: 800, requests: 25000, facility: "Hyperscale cloud (typical)", region: "France", adder: 0.3, cache: 0.4, market_ci: 41.5, frugality: [null, false, null] }));
   assert.equal(await notice(), "This link comes from an older version, where the three fit-for-purpose questions were ticked from the start. A tick in it is not taken as an answer.");
-  says(await text("#estimate-result .figures"), /1\.23 Wh .*30\.7 kWh .*1\.23 kg CO₂e .*1\.27 kg CO₂e .*L/);
+  const now = logic.evaluate(await inputs()).result, shown = (await table("#estimate-result .figures")).slice(1).map(r => r[2].replace(/ [\d.,]+ to .*$/, ""));
+  [now.energy_month_kwh, now.carbon_kg, now.carbon_market_kg, now.water_l].forEach((x, i) => sameAmount(shown[i], x * 1000, "row " + (i + 1)));
   says(await text("#estimate-result"), /Energy grade B .*Fit for purpose: Not assessed, 2 questions still open/);
   // A class named in a link is kept, also for a model that always reasons.
   await visit("#m=GPT-6+Astra&t=S&ti=500&to=300&q=10000" + PLAIN);
@@ -140,9 +142,9 @@ check("a damaged link names the problem and shows no result", {}, async ({ page,
 
 check("a link with an unknown name says what stands in for it", {}, async ({ page, visit, text, notice: said }) => {
   const swap = (what, was, now) => "The link names the " + what + " “" + was + "”, which is not in this version. “" + now + "” is used instead.";
-  const cases = [["m=GPT-9", swap("model", "GPT-9", "GPT-5.6 Terra")], ["r=Atlantis", swap("region", "Atlantis", "Global average")], ["f=Shed", swap("facility profile", "Shed", "Unknown (API default)")],
+  const cases = [["m=GPT-9", swap("model", "GPT-9", START)], ["r=Atlantis", swap("region", "Atlantis", "Global average")], ["f=Shed", swap("facility profile", "Shed", "Unknown (API default)")],
     ["t=Z", "The link names the task class “Z”, which does not exist. Standard is used instead."], ["v=2.2.0", "This link was made with GAIA 2.2.0. The result can differ, because this is version " + logic.D.version + "."],
-    ["m=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E", swap("model", "<img src=x onerror=alert(1)>", "GPT-5.6 Terra")]];
+    ["m=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E", swap("model", "<img src=x onerror=alert(1)>", START)]];
   for (const [link, notice] of cases) {
     await visit("#estimate&" + link);
     await page.waitForFunction(t => Array.from(document.querySelectorAll("#view-estimate .notices p"), n => n.innerText).join(" ") === t, notice).catch(async () => assert.equal(await said(), notice, link));

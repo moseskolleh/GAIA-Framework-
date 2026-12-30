@@ -1,7 +1,7 @@
 /* What a person has entered is never lost without a word: Back and Forward,
    Undo, a new use case, Save as new, Delete and a second tab. */
 "use strict";
-const { ROWS, assert, check, linkOf, make, says, stored } = require("./lib.js");
+const { ROWS, START, assert, check, linkOf, make, says, stored } = require("./lib.js");
 
 const A = make({ name: "A", requests: 1000 }), B = make({ name: "B", requests: 2000 });
 const saved = async tab => (await tab.rows()).map(u => [u.name, u.requests]);
@@ -55,7 +55,7 @@ check("Undo of Save as new returns to the row it came from, with its changes", {
 
 check("Undo of an addition gives back the estimate as it was", {}, async tab => {
   const { press, undo, at, notice, go } = tab;
-  await tab.type("requests", 555); await press("Add to portfolio"); assert.deepEqual(await open(tab), ["GPT-5.6 Terra", 555]);
+  await tab.type("requests", 555); await press("Add to portfolio"); assert.deepEqual(await open(tab), [START, 555]);
   await undo(); assert.deepEqual([await saved(tab), await open(tab), await notice()], [[], ["", 555], ""], "without the name that the row had got");
   // What was typed after the addition stays.
   await press("Add to portfolio"); await tab.type("requests", 777); await tab.type("name", "Mine"); await undo();
@@ -69,7 +69,7 @@ check("Undo of New use case opens the old one again, also after something was ty
   assert.equal(await toast(), "A new use case is open. “Idea” was not in your portfolio."); assert.deepEqual(await open(tab), ["", 10000]);
   await undo(); assert.deepEqual(await open(tab), ["Idea", 555]);
   await start(); await tab.type("requests", 777); await undo();
-  assert.deepEqual(await open(tab), ["Idea", 555]); assert.equal(await toast(), "Another use case is open again. “GPT-5.6 Terra” is not saved.");
+  assert.deepEqual(await open(tab), ["Idea", 555]); assert.equal(await toast(), "Another use case is open again. “" + START + "” is not saved.");
   await undo(); assert.deepEqual(await open(tab), ["", 777], "and that can be taken back too");
 });
 
@@ -121,7 +121,7 @@ check("two tabs share the alternatives of a comparison", {}, async one => {
 
 check("a notice leaves with its reason, or when it is put away", {}, async tab => {
   const { visit, notice, press, page, go } = tab, link = requests => linkOf(make({ name: "Shared", model: "GPT-9", requests }));
-  const said = "The link names the model “GPT-9”, which is not in this version. “GPT-5.6 Terra” is used instead.", there = () => page.waitForFunction(() => /GPT-9/.test(document.querySelector("#view-estimate .notices").innerText));
+  const said = "The link names the model “GPT-9”, which is not in this version. “" + START + "” is used instead.", there = () => page.waitForFunction(() => /GPT-9/.test(document.querySelector("#view-estimate .notices").innerText));
   await visit(link(10)); await there(); assert.equal(await notice(), said);
   await press("Dismiss"); assert.equal(await notice(), "");
   await visit("#data"); await page.locator("#view-data").waitFor(); await visit(link(20)); await there(); await press("Add to portfolio"); assert.equal(await notice(), "You are editing “Shared” from your portfolio. Stop editing and start a new estimate", "a row of its own has no link to explain");

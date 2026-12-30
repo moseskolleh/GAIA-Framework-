@@ -1,7 +1,7 @@
 /* The numbers on the page equal the engine, and every view that shows a number
    shows the same one. The expected values come from tests/page_logic.js. */
 "use strict";
-const { assert, assertValid, check, linkOf, logic, make, sameAmount, says, stored } = require("./lib.js");
+const { WORLD, assert, assertValid, check, linkOf, logic, make, sameAmount, says, stored } = require("./lib.js");
 const { generator } = require("../fixtures/random.js");
 
 const { D } = logic;
@@ -115,15 +115,20 @@ check("the detail under an estimate adds up", { hash: linkOf(OWN_ALL) }, async (
   assert.equal(row("Market-based carbon factor")[1], "12.5 g CO₂e/kWh"); assert.equal(row("Embodied share")[1], "30%");
 });
 
-check("the default estimate shows the published numbers", {}, async ({ text, table, texts }) => {
+check("the estimate that 2.3.0 opened with shows these numbers", { hash: linkOf(make(WORLD)) }, async ({ text, table, texts }) => {
   assert.deepEqual((await table("#estimate-result .figures")).slice(1), [["Energy", "0.126 Wh 0.042 to 0.38 Wh", "1.26 kWh 0.42 to 3.8 kWh"], ["Carbon location-based", "59.6 mg CO₂e 20 to 180 mg CO₂e", "0.596 kg CO₂e 0.2 to 1.8 kg CO₂e"], ["Water on and off site", "0.357 mL 0.12 to 1.1 mL", "3.57 L 1.2 to 11 L"]]);
   says(await text("#estimate-result"), /^Grade A Energy grade A Standard class, between A and B within the bounds\. T4 Modelled, class placeholder /);
-  says(await text("#estimate-result .figures"), /The region is not known\. The same request emits 3\.78 mg CO₂e in Norway and 89\.2 mg CO₂e in India\.$/);
   assert.deepEqual(await texts("#estimate-more .parts-head b"), ["1.26 kWh", "0.745 kg CO₂e", "3.57 L"]);
   assert.equal(await text("#estimate-more .odds + p"), "A 90%, B 10%.");
 });
 
-check("the grade does not depend on the number of requests", { hash: linkOf(make({ requests: 0 })) }, async ({ type, text, table, messages, go }) => {
+check("an unknown region shows the same request on the cleanest and on the dirtiest grid", {}, async ({ text, inputs }) => {
+  const said = /The region is not known\. The same request emits (.+) in (.+) and (.+) in (.+)\.$/.exec(await text("#estimate-result .figures"));
+  const wh = logic.evaluate(await inputs()).result.energy_wh, ci = D.regions.filter(r => r.region !== D.defaults.region).map(r => r.ci);
+  [[1, Math.min(...ci)], [3, Math.max(...ci)]].forEach(([i, want]) => { assert.equal(logic.REGION_ROW[said[i + 1]].ci, want); sameAmount(said[i], wh * want / 1000, said[i + 1]); });
+});
+
+check("the grade does not depend on the number of requests", { hash: linkOf(make(Object.assign({}, WORLD, { requests: 0 }))) }, async ({ type, text, table, messages, go }) => {
   says(await text("#estimate-result"), /Energy grade A/);
   assert.deepEqual((await table("#estimate-result .figures")).slice(1).map(r => r[2]), ["0 kWh 0 to 0 kWh", "0 kg CO₂e 0 to 0 kg CO₂e", "0 L 0 to 0 L"]);
   for (const typed of ["-5", ""]) {

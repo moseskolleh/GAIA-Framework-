@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+/G8iGGV3uZ5txLGV6KigCkax4VH++0eMCa72OQZkY8=' 'sha256-r40gPzMi7BHlm2PvChIkUiRweLH7RDK2qkJyiZWkYMM=' 'sha256-U9zgzs3phJMDVa7IwZao9Vck2cZ2SmOOvL+tBnaFm+E='; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+/G8iGGV3uZ5txLGV6KigCkax4VH++0eMCa72OQZkY8=' 'sha256-r40gPzMi7BHlm2PvChIkUiRweLH7RDK2qkJyiZWkYMM=' 'sha256-TLRPSQEID6Qetmc93xzylB+id4GicYeJvOx25cVB7FQ='; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GAIA: Green AI Assessment</title>
 <meta name="description" content="Estimate the energy, carbon and water of AI use. GAIA covers 118 models with low and high bounds, a source for every factor and a plan to reduce the footprint. Free, open and private: nothing leaves your browser.">
@@ -1896,7 +1896,7 @@ function matchStores(saved){if(location.protocol!=="file:")return;
 try{const count="gaia.count",[here,tab]=[localStorage,sessionStorage].map(s=>Number(s.getItem(count)));
 const[from,to]=tab>here&&!saved?[sessionStorage,localStorage]:[localStorage,sessionStorage];
 Object.values(KEYS).forEach(k=>{const text=from.getItem(k);if(text!==null&&k!==KEYS.draft)to.setItem(k,text);});
-[from,to].forEach(s=>s.setItem(count,Math.max(here,tab)+1));}catch(e){}}
+[from,to].forEach(s=>s.setItem(count,Math.max(here,tab)+(saved?1:0)));}catch(e){}}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const sameValue=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function setUse(patch,say){const from=document.activeElement,before=copyUseCase(state.use),at=state.opened,after=JSON.parse(JSON.stringify(patch));

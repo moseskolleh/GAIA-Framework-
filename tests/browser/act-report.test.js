@@ -1,6 +1,6 @@
 /* Act and Report: the plan with its joint effect, and the disclosure. */
 "use strict";
-const { assert, assertValid, check, linkOf, logic, make, sameAmount, says, stored } = require("./lib.js");
+const { START, assert, assertValid, check, linkOf, literally, logic, make, sameAmount, says, stored } = require("./lib.js");
 
 const BOT = make({ name: "Support bot", region: "India", requests: 420000, frugality: [true, true, true], evidence: ["Log", "Test", "Limit set"], market_ci: 300 });
 
@@ -46,9 +46,9 @@ check("a measure that does not apply says why, and none sells self-hosting as a 
   const off = await page.locator(".lever.off").evaluateAll(list => list.map(n => [n.querySelector("input").dataset.key, n.querySelector("input").disabled, n.querySelector(".effect").innerText.trim()]));
   assert.deepEqual(off, [["take-reasoning_budget", true, "This use case has no long reasoning output to cap."], ["take-meter", true, "Closed weights: only the provider can meter this model (§4.8)."]]);
   says(await text('.lever:has([data-key="take-sparse"])'), /open weights, so someone has to host it\. An idle or inefficient server can cost more energy than the switch saves\./);
-  says(await text('.lever:has([data-key="take-disclosure"])'), /The bounds would narrow from a factor of 3\.06 to a factor of 1\.58 around the central value\./);
+  says(await text('.lever:has([data-key="take-disclosure"])'), /The bounds would narrow from a factor of 3\.\d+ to a factor of 1\.\d+ around the central value\./);
   says(await text('.lever:has([data-key="take-clean_region"])'), /Your region is not known/);
-  says(await copied(() => press("Copy the message")), /GPT-5\.6 Terra/);
+  says(await copied(() => press("Copy the message")), new RegExp("We use " + literally(START) + " and "));
   assert.ok(await at("ask").locator("pre").isHidden());
 });
 
@@ -59,7 +59,7 @@ check("a use case of the portfolio can be planned and saved", { store: stored([B
   assert.deepEqual((await tab.rows()).map(u => u.plan), [{ cache: 0.8 }, {}]);
   await at("take-output_length").check();
   tab.answers.push(false); await at("which").selectOption("row2"); assert.equal(tab.asked.length, 1); assert.equal(await value("which"), "row1", "the list returns to the row that is still open");
-  tab.answers.push(true); await at("which").selectOption("row2"); says(await text(".actfor"), /GPT-5\.6 Terra, 10,000 requests per month/);
+  tab.answers.push(true); await at("which").selectOption("row2"); says(await text(".actfor"), new RegExp(literally(START) + ", 10,000 requests per month"));
 });
 
 /* ------------------------------------------------------------- the report */

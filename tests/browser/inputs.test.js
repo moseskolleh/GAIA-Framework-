@@ -1,6 +1,6 @@
 /* The form of the Estimate view and the sheets that choose a model. */
 "use strict";
-const { ADDRESS, assert, check, linkOf, logic, make, sameAmount, says } = require("./lib.js");
+const { ADDRESS, SMALLER, START, WORLD, assert, check, linkOf, literally, logic, make, sameAmount, says } = require("./lib.js");
 
 const { D } = logic, ALWAYS = logic.CURRENT.filter(m => m.reasoning === "always").map(m => m.model);
 
@@ -9,7 +9,7 @@ async function choose(tab, name) {
   await tab.press("model");
   const sheet = tab.page.getByRole("dialog", { name: "Choose a model" });
   if (logic.MODEL_ROW[name]) await sheet.getByRole("searchbox").fill(name);
-  await sheet.locator(".prow").filter({ has: tab.page.locator("b", { hasText: new RegExp("^" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$") }) }).first().click();
+  await sheet.locator(".prow").filter({ has: tab.page.locator("b", { hasText: new RegExp("^" + literally(name) + "$") }) }).first().click();
   await sheet.waitFor({ state: "detached" });
 }
 const counts = async tab => [await tab.value("tokens_in"), await tab.value("tokens_out")];
@@ -34,7 +34,7 @@ check("every model that always reasons brings its own class when the counts are 
 check("Undo takes the model and the class back", {}, async tab => {
   await choose(tab, "GPT-6 Astra"); await tab.undo();
   assert.deepEqual([await tab.at("task-S").isChecked(), await counts(tab)], [true, ["500", "300"]]);
-  says(await tab.text('[data-key="model"]'), /GPT-5\.6 Terra/);
+  says(await tab.text('[data-key="model"]'), new RegExp("^Model: " + literally(START) + " "));
 });
 
 check("token counts that a person typed are never replaced", {}, async tab => {
@@ -135,28 +135,30 @@ check("the model list finds a model by any order of words", {}, async tab => {
   assert.deepEqual((await sheet.locator("h3").allInnerTexts()).slice(0, 1), ["I do not know the exact model"]);
   assert.equal(await sheet.locator(".prow").count(), logic.CURRENT.length + 4, "every current model and four classes");
   const has = async (q, all, none) => { const got = await first(q); all.forEach(m => assert.ok(got.indexOf(m) >= 0, "“" + q + "” finds " + m + ", got " + got.slice(0, 6))); (none || []).forEach(m => assert.ok(got.indexOf(m) < 0, "“" + q + "” should not find " + m)); };
-  const opus = ["Claude Opus 5"], terra = ["GPT-5.6 Terra", "GPT-5.6 Luna"];
+  const opus = ["Claude Opus 5"], terra = ["GPT-5.6 Terra", "GPT-5.6 Luna"], past = sheet.getByLabel("Show superseded models too");
+  await past.check();           // so that the names below may become superseded ones
   for (const q of ["anthropic opus", "opus anthropic", "Opus5", "opus 5", "claude-opus-5"]) await has(q, opus, terra);
   for (const q of ["GPT 5.6", "gpt5.6", "gpt-5.6", "GPT-5.6", "openai 5.6"]) await has(q, terra, opus);
   await has("gpt 5", terra); await has("gpt5", terra); await has("qwen 3", ["Qwen3.5-4B"]); await has("luna 5.6", ["GPT-5.6 Luna"], ["GPT-5.6 Terra"]); await has("open weights tiny", ["Llama 3.2 1B"], terra);
   await has("qwen apache", ["Qwen3.5-4B"], terra);
+  await past.uncheck();
   await search.fill("T2"); assert.deepEqual(new Set(await sheet.locator(".prow .tier").allInnerTexts()), new Set(["T2"]), "“T2” finds rows of this tier only");
   await search.fill("no such model"); assert.equal(await tab.text("dialog [role=status]"), "No model matches “no such model”. Take the class that fits best, or enter a figure of your own.");
   assert.deepEqual(await sheet.locator(".prow b").allInnerTexts(), ["A large, leading model", "An everyday model", "A small, fast model", "A very small model"]);
   await search.fill("gpt-4o"); assert.equal(await tab.text("dialog [role=status]"), "2 models found. Newer models have superseded them.");
   
   await search.fill("gemini pro"); says(await tab.text("dialog [role=status]"), /^\d+ models? found, and \d+ superseded ones? not shown\.$/); await search.fill("gpt-4o");
-  await sheet.getByLabel("Show superseded models too").check(); assert.ok((await sheet.locator(".prow b").allInnerTexts()).indexOf("GPT-4o") >= 0);
+  await past.check(); assert.ok((await sheet.locator(".prow b").allInnerTexts()).indexOf("GPT-4o") >= 0);
   await page.keyboard.press("Escape"); await sheet.waitFor({ state: "detached" });
   assert.equal(await tab.focused(), "model", "the focus returns to the button");
 });
 
 check("Enter takes the first match, and models used lately come first", {}, async tab => {
-  const { page, press, text } = tab;
-  await press("model"); await page.keyboard.type("haiku 4.5"); await page.keyboard.press("Enter");
-  says(await text('[data-key="model"]'), /^Model: Claude Haiku 4\.5 /);
+  const { page, press, text } = tab, haiku = logic.CURRENT.find(m => /^Claude Haiku/.test(m.model)).model;
+  await press("model"); await page.keyboard.type(haiku.replace("Claude ", "").toLowerCase()); await page.keyboard.press("Enter");
+  says(await text('[data-key="model"]'), new RegExp("^Model: " + literally(haiku) + " "));
   await tab.reload(); await press("model");
-  assert.deepEqual([(await page.locator("dialog h3").allInnerTexts())[0], await text("dialog .prow b")], ["Used recently", "Claude Haiku 4.5"]);
+  assert.deepEqual([(await page.locator("dialog h3").allInnerTexts())[0], await text("dialog .prow b")], ["Used recently", haiku]);
 });
 
 check("Enter never takes another model than the one whose name was typed", {}, async tab => {
@@ -169,11 +171,11 @@ check("Enter never takes another model than the one whose name was typed", {}, a
   assert.ok(await tab.page.evaluate(() => document.activeElement.matches("dialog .prow"))); await tab.page.keyboard.press("Escape"); assert.equal(await tab.text('[data-key="model"]'), before);
 });
 
-check("a person who does not know the model can take a class", {}, async tab => {
+check("a person who does not know the model can take a class", { hash: linkOf(make(WORLD)) }, async tab => {
   const names = { "A large, leading model": ["Frontier", 1.2], "An everyday model": ["Mid", 0.3], "A small, fast model": ["Small", 0.12], "A very small model": ["Tiny", 0.05] };
   for (const name of Object.keys(names)) {
     await choose(tab, name);
-    const e = logic.evaluate(make({ model: logic.OWN, own_model: logic.classEstimate(names[name][0]) }));
+    const e = logic.evaluate(make(Object.assign({}, WORLD, { model: logic.OWN, own_model: logic.classEstimate(names[name][0]) })));
     assert.ok(Math.abs(e.config.model.e_out - names[name][1]) < 1e-9);
     sameAmount((await tab.table("#estimate-result .figures"))[1][1].replace(/ [\d.,]+ to .*$/, ""), names[name][1] * 0.42, name);
     says(await tab.text('[data-key="model"]'), new RegExp("^Model: Unknown model, " + names[name][0].toLowerCase() + " class Class estimate"));
@@ -181,7 +183,7 @@ check("a person who does not know the model can take a class", {}, async tab => 
   }
 });
 
-check("an own figure can come from a meter, a report or the size of the model", {}, async tab => {
+check("an own figure can come from a meter, a report or the size of the model", { hash: linkOf(make(WORLD)) }, async tab => {
   const { page, press, type, at, text } = tab, sheet = page.getByRole("dialog", { name: "Enter your own figure" }), use = sheet.getByRole("button", { name: "Use this figure" });
   const open = async () => { await press("model"); await page.getByRole("dialog").getByRole("button", { name: "Enter my own figure" }).click(); await sheet.waitFor(); };
   await open(); assert.ok(await use.isDisabled()); assert.equal(await text(".outcome"), "Fill in the fields above to see the figure.");
@@ -235,13 +237,13 @@ check("the number of requests can come from the number of people", {}, async tab
 });
 
 check("a suggested saving can be applied and undone", { hash: linkOf(make({ region: "India", name: "Bot" })) }, async tab => {
-  const { page, press, value, text, texts, toast, undo } = tab, before = await tab.inputs();
-  const offers = await texts("#savings li");
-  [/^Cleaner grid region India .*→ Norway .*−95\.8% carbon/, /^Smaller model GPT-5\.6 Terra → GPT-5\.6 Luna −60% carbon/, /^Shorter output 300 → 150 output tokens per request −42\.9% carbon/].forEach((x, i) => says(offers[i], x));
+  const { page, press, value, text, texts, toast, undo } = tab, before = await tab.inputs(), { India, Norway } = logic.REGION_ROW;
+  const offers = await texts("#savings li"), less = ((1 - Norway.ci / India.ci) * 100).toFixed(1);
+  [new RegExp("^Cleaner grid region India .*→ Norway .*−" + literally(less) + "% carbon"), new RegExp("^Smaller model " + literally(START + " → " + SMALLER) + " −60% carbon"), /^Shorter output 300 → 150 output tokens per request −42\.9% carbon/].forEach((x, i) => says(offers[i], x));
   await press("apply-clean_region");
-  assert.equal(await value("region"), "Norway"); says(await toast(), /^Cleaner grid region: India .*→ Norway.*\.$/); says(await text("#estimate-result .figures"), /3\.78 mg CO₂e/);
+  assert.equal(await value("region"), "Norway"); says(await toast(), /^Cleaner grid region: India .*→ Norway.*\.$/); sameAmount((await tab.table("#estimate-result .figures"))[2][1].replace(/ [\d.,]+ to .*$/, ""), logic.evaluate(before).result.energy_wh * Norway.ci / 1000, "carbon in Norway");
   await undo(); assert.deepEqual(await tab.inputs(), before);
-  await page.waitForTimeout(550); await press("apply-right_size"); await page.waitForTimeout(50); says(await text('[data-key="model"]'), /GPT-5\.6 Luna/);
+  await page.waitForTimeout(550); await press("apply-right_size"); await page.waitForTimeout(50); says(await text('[data-key="model"]'), new RegExp("^Model: " + literally(SMALLER) + " "));
   assert.equal(await page.evaluate(() => document.activeElement === document.body), false, "the focus is not lost");
 });
 
@@ -252,10 +254,11 @@ check("a double press on Apply does not apply two measures", { hash: linkOf(make
   assert.equal((await tab.inputs()).tokens_out, 75, "a later press is meant");
 });
 
-check("the summary for a mail says what the page shows", { hash: linkOf(make({ name: "FAQ bot", region: "Sweden" })) }, async tab => {
+const HERE = make(Object.assign({ name: "FAQ bot" }, WORLD, { own_region: { label: "Our grid", ci: 30, ewif: 1.2 } }));
+check("the summary for a mail says what the page shows", { hash: linkOf(HERE) }, async tab => {
   const text = await tab.copied(() => tab.menu("export", "Copy as text")), lines = text.split("\n");
-  assert.deepEqual(lines.slice(0, 3), ["FAQ bot: GPT-5.6 Terra, 10,000 requests per month, Sweden", "Energy 0.126 Wh (0.042 to 0.38 Wh) per request. Grade A (A to B within the bounds), fit for purpose: Not assessed.",
+  assert.deepEqual(lines.slice(0, 3), ["FAQ bot: " + START + ", 10,000 requests per month, Our grid (30 g CO₂e/kWh)", "Energy 0.126 Wh (0.042 to 0.38 Wh) per request. Grade A (A to B within the bounds), fit for purpose: Not assessed.",
     "Per month: 1.26 kWh, 37.8 g CO₂e (location-based), 2.56 L water."]);
   says(lines[3], new RegExp("^Evidence tier T4\\. GAIA " + D.version.replace(/\./g, "\\.") + ", " + ADDRESS + "#estimate&"));
-  assert.deepEqual(logic.decodeUseCase(lines[3].split("#estimate&")[1]).use, make({ name: "FAQ bot", region: "Sweden" }));
+  assert.deepEqual(logic.decodeUseCase(lines[3].split("#estimate&")[1]).use, HERE);
 });

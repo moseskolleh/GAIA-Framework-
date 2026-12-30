@@ -163,7 +163,7 @@ def methodology(book):
         page.fit(r, [(words, sum(widths[1:])), (group if group != before else "", widths[0])], least=18)
         before = group
         r += 1
-    page.finish(area="A1:E%d" % (r - 1), landscape=True, freeze="A5", breaks=(PLACES["3"] - 1, PLACES["5"] - 1))
+    page.finish(area="A1:E%d" % (r - 1), landscape=True, freeze="A5", breaks=[PLACES[n] - 1 for n in "356"])
 
 
 def _readable(value):

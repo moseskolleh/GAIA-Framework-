@@ -45,8 +45,8 @@ check("OpenAI usage becomes one use case per model", {}, async tab => {
   assert.equal(await tab.page.locator('[data-key="per"]:visible').count(), 0, "the file has request counts");
   await tab.press("add"); assert.equal(await tab.toast(), "2 use cases added.");
   assert.deepEqual((await tab.rows()).map(summary), [["gpt-5.6-terra", "GPT-5.6 Terra", "R", 1000, 3000, 13697, 0], ["gpt-4o-mini-2024-07-18", "GPT-4o mini", "S", 1000, 200, 121750, 0.625]]);
-  // By hand: 121,750 requests × (200 + 1000 × 0.375 / 10) tokens × 0.3 Wh per 1,000 × PUE 1.2.
-  const mini = logic.MODEL_ROW["GPT-4o mini"].e_out, kwh = 121750 * (200 + 37.5) / 1000 * mini * 1.2 / 1000;
+  // By hand: 121,750 requests × (200 + 1000 × 0.375 / 10) tokens × Wh per 1,000 × PUE.
+  const mini = logic.MODEL_ROW["GPT-4o mini"].e_out, kwh = 121750 * (200 + 37.5) / 1000 * mini * logic.FACILITY_ROW[logic.D.defaults.facility].pue / 1000;
   says(await tab.text(".row:has(h3:text-is('gpt-4o-mini-2024-07-18')) .fact"), new RegExp("^Energy " + logic.show("kwh", kwh).replace(".", "\\.")));
 });
 
