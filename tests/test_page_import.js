@@ -70,6 +70,10 @@ test("Provider usage files are read as documented", t => {
   t.same([b.f.source, b.s.days, b.s.skipped.no_output, b.s.lines.map(lineOf)], ["Anthropic", 2, 1, [["claude-sonnet-5", "", 8000000, 5500000, 1600000, 8000]]], "Anthropic analytics");
   t.same(b.uses.map(useOf), [["claude-sonnet-5", "Claude Sonnet 5", "S", 1000, 200, 121750, 0.6875]], "Anthropic analytics, use case");
   t.same(page.mappingFor(["uncached_input_tokens", "cache_read_input_tokens", "output_tokens", "model"], "Anthropic").input, ["uncached_input_tokens"], "Anthropic: the input in the first column");
+  const sorted = page.mappingFor(["input_audio_tokens", "input_cached_tokens", "input_tokens", "model", "num_model_requests", "output_audio_tokens", "output_tokens", "project_id"], "OpenAI");
+  t.same([sorted.input, sorted.output, sorted.requests, sorted.group], [["input_tokens"], "output_tokens", "num_model_requests", ""], "OpenAI: the totals, whatever stands before them");
+  const quiet = JSON.parse(fixture("openai-completions.json")), next = Math.max(...quiet.data.map(d => d.end_time)); quiet.data.push(Object.assign({}, quiet.data[0], { start_time: next, end_time: next + 86400, results: [] }));
+  const calm = imported({ text: JSON.stringify(quiet) }).s; t.same([calm.days, calm.skipped], [3, { other_operations: 0, no_output: 0 }], "a day without use is a day of the period and no row that was left out");
   t.same([true, false, "true", undefined].map(has_more => page.readUsage(JSON.stringify(Object.assign(JSON.parse(fixture("openai-completions.json")), { has_more }))).more), [true, false, false, false], "a report says whether more pages follow");
   // Energy is linear in tokens, so the monthly total does not depend on how the requests are cut.
   const monthly = [100, 300, 4000].map(per => page.evaluate(imported("anthropic-usage-report.json", per).uses[0]).result.energy_month_kwh);
@@ -101,6 +105,10 @@ test("Plain tables are read", t => {
   own("model,input_tokens,cache_creation_input_tokens,cache_read_input_tokens,output_tokens,requests", "claude-opus-5,1000,200,300,500,2", "the usage object of the Anthropic API", ["claude-opus-5", "", 1500, 300, 500, 2]);
   own("usage_date_utc,model_version,input_tokens_no_cache,input_tokens_cache_write_5m,input_tokens_cache_write_1h,input_tokens_cache_read,output_tokens", "2026-11-01,claude-opus-5,1000,200,100,300,500", "two columns of tokens written to the cache", ["claude-opus-5", "", 1600, 300, 500, 0]);
   own("model,uncached_input_tokens,cache_creation_input_tokens,cache_creation.ephemeral_5m_input_tokens,cache_read_input_tokens,output_tokens", "claude-opus-5,1000,200,200,300,500", "a sum beside its parts counts once", ["claude-opus-5", "", 1500, 300, 500, 0]);
+  t.same(imported({ text: JSON.stringify({ model: "gpt-5.6-terra", input_tokens: 20, output_tokens: 1, requests: 1 }) }).s.lines.map(lineOf), [["gpt-5.6-terra", "", 20, 0, 1, 1]], "a file with a single object, whose answer is one token long");
+  t.same(imported({ text: "model,input_tokens,cached_tokens,output_tokens,requests\ngpt-5.6-terra,9000,0,500,2\ngpt-5.6-luna,1000,3000,500,2\n" }).uses.map(u => u.cache), [0, 1], "no more than all of the input comes from the cache");
+  t.same([Infinity, NaN, null, "", "x", "1,250"].map(page.toNumber), [0, 0, 0, 0, 0, 1250], "a count that is no number is none");
+  t.same(page.readUsage("model,output_tokens,requests\ngpt-5.6-terra,400,1\n").more, false, "a table has no further pages");
   const few = imported({ text: "model,output_tokens,requests\ngpt-5.6-terra,400,1000\n" }), short = page.useFromLine(few.s.lines[0], "GPT-5.6 Terra", 30.4375, 300);
   t.same([short.tokens_in, short.tokens_out, short.cache, short.requests], [0, 1, 0, 1000], "no input, and less than one output token per request");
   t.same(page.readUsage("when;what;how many, about\n2026-11-01;Acme LM 7;5\n").rows, [{ when: "2026-11-01", what: "Acme LM 7", "how many, about": "5" }], "the separator that is most frequent, where no heading is known");
@@ -219,6 +227,7 @@ test("A list that a person keeps means what its headings say", t => {
   t.same(one("Use case,Model,Tokens in (k),Tokens out,Requests per month (millions)", "Bot,GPT-5.6 Terra,1.5,300,2").notes, ["“Tokens in (k)” is read in thousands.", "“Requests per month (millions)” is read in millions."], "larger units are named");
   const more = "abcdefghijklmn".split("").map(x => "Extra " + x), unused = one(base + "Requests per month," + more.join(), bot + "10" + ",x".repeat(14)).notes;
   t.same(unused, ["Not used: " + more.slice(0, 12).join(", ") + " and 2 more."], "a long list of unused columns");
+  t.same(one(base + "Requests per month," + more.slice(0, 12).join(), bot + "10" + ",x".repeat(12)).notes, ["Not used: " + more.slice(0, 12).join(", ") + "."], "a list that is just short enough");
   // One cell that can only be a decimal number settles the others.
   const mixed = list("Use case;Model;Tokens in;Tokens out;Requests per month;Cached share\nA;GPT-5.6 Terra;412.500;300;10;0.35\nB;GPT-5.6 Terra;500;80.25;10;0\n").uses;
   t.same([mixed[0].tokens_in, mixed[0].cache, mixed[1].tokens_out], [412.5, 0.35, 80.25], "412.500 beside 0.35");

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+/G8iGGV3uZ5txLGV6KigCkax4VH++0eMCa72OQZkY8=' 'sha256-xXnBhzEiYIkTodntVgygSZ3KV9lVexGjU5KZ7lv5QEY=' 'sha256-pBvgw9HUYurewNMWgYBce/VsJarvwddYMezlNYEALPQ='; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+/G8iGGV3uZ5txLGV6KigCkax4VH++0eMCa72OQZkY8=' 'sha256-xXnBhzEiYIkTodntVgygSZ3KV9lVexGjU5KZ7lv5QEY=' 'sha256-rvAH/6INkAPd6CWNtw8a6+xvkZJNfb0shwRGMPPaeAU='; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GAIA: Green AI Assessment</title>
 <meta name="description" content="Estimate the energy, carbon and water of AI use. GAIA covers 118 models with low and high bounds, a source for every factor and a plan to reduce the footprint. Free, open and private: nothing leaves your browser.">
@@ -1471,7 +1471,6 @@ if(raw.facility&&(own.facility||!FACILITY_ROW[raw.facility])&&isGiven(pue)){raw.
 raw.facility=OWN;}
 if(raw.region&&(own.region||!REGION_ROW[raw.region])&&isGiven(ci)){raw.own_region={label:raw.region===regionName({region:OWN})?"":raw.region,ci,ewif:one(grid.ewif_l_per_kwh,i.ewif_l_per_kwh)};
 raw.region=OWN;}
-Object.keys(raw).forEach(k=>{if(raw[k]===undefined)delete raw[k];});
 return cleanUseCase(raw);}
 function usesFromGaia(json){if(!json||typeof json!=="object")return null;
 const list=Array.isArray(json.use_cases)?json.use_cases:json.inputs&&(json.format||json.framework)?[json]:null;

@@ -127,7 +127,6 @@ function fromRecord(rec) {
     raw.own_region = { label: raw.region === regionName({ region: OWN }) ? "" : raw.region, ci, ewif: one(grid.ewif_l_per_kwh, i.ewif_l_per_kwh) };
     raw.region = OWN;
   }
-  Object.keys(raw).forEach(k => { if (raw[k] === undefined) delete raw[k]; });
   return cleanUseCase(raw);
 }
 /* The use cases in a GAIA file of any version, or null when it is not one. */

@@ -26,7 +26,7 @@ test("Numbers are shown with three digits and one unit", t => {
     [page.show("g", 0.0595984), "59.6 mg CO₂e"], [page.show("g", 2.38), "2.38 g CO₂e"], [page.show("kg", 0.0378), "37.8 g CO₂e"], [page.show("kg", 2380), "2.38 t CO₂e"], [page.show("kg", null), "–"],
     [page.show("l", 3.57), "3.57 L"], [page.show("l", 0.05), "50 mL"], [page.show("l", 42800), "42.8 m³"], [page.show("ml", 0.357), "0.357 mL"], [page.show("ml", 1500), "1.5 L"],
     [page.range("wh", 0.042, 0.126, 0.378), "0.042 to 0.38 Wh"], [page.range("kwh", 0.042, 0.126, 0.378), "0.042 to 0.38 kWh"], [page.range("kg", 0.0199, 0.0596, 0.179), "20 to 180 g CO₂e"],
-    [page.pct(-0.9986), "−99.8%"], [page.pct(-0.6), "−60%"], [page.pct(-0.9710057), "−97.1%"], [page.pct(0.05), "+5%"], [page.pct(-0.0004), "0%"], [page.pct(-1), "−100%"], [page.pct(null), "–"],
+    [page.pct(-0.9986), "−99.8%"], [page.pct(-0.6), "−60%"], [page.pct(-0.9710057), "−97.1%"], [page.pct(0.05), "+5%"], [page.pct(-0.0004), "0%"], [page.pct(-1), "−100%"], [page.pct(null), "–"], [page.pct(NaN), "–"], [page.pct(-Infinity), "–"], [page.pct(-0.0567), "−5.7%"],
     [page.chance(0.999), "over 99%"], [page.chance(0.995), "over 99%"], [page.chance(0.994), "99%"], [page.chance(0.5), "50%"], [page.chance(0.005), "1%"], [page.chance(0.001), "under 1%"], [page.chance(null), "–"],
     [page.changeWord(-0.2), "lower"], [page.changeWord(0.2), "higher"], [page.changeWord(0.0004), "no change"], [page.changeText(-0.2, true), "−20%"], [page.changeText(-0.2, false), "lower"], [page.changeText(Infinity, true), "higher"], [page.changeText(0.0004, true), "no change"],
     [page.show("wh", 5e-6), "5 µWh"], [page.show("kwh", 5e-9), "5 µWh"], [page.show("kg", 5e-9), "5 µg CO₂e"], [page.show("g", 5e-6), "5 µg CO₂e"], [page.show("l", 5e-7), "0.5 µL"], [page.show("ml", 5e-4), "0.5 µL"],
@@ -121,6 +121,7 @@ test("Figures of your own follow §4.5", t => {
   t.near(gpu.e_out, 0.48 * 1.7, "the rest of the server is added"); t.near(gpu.lo, 0.48 * 1.4 / 1.15, "with the least it can be"); t.near(gpu.hi, 0.48 * 2 * 1.15, "and the most");
   t.near(page.fromMeter({ kwh: 1, tokens_out: 1000, tokens_in: null, boundary: "it" }).e_out, 1000, "a reading without input tokens");
   t.same(["it", "facility", "gpu"].map(boundary => page.meterWords(Object.assign({}, o, { boundary }))), ["the whole server", "the server and the building overhead (PUE 1.2)", "the accelerator alone"].map(where => "Metered: 12 kWh for 20,000,000 output and 50,000,000 input tokens, " + where), "a reading in words");
+  t.same(page.meterWords(Object.assign({}, o, { tokens_in: null })), "Metered: 12 kWh for 20,000,000 output and 0 input tokens, the whole server", "a reading without input tokens, in words");
   const p = page.fromParameters(100);        // 1000 × 2 × 100e9 / (1.4e12 × 0.3) / 3600 × 1.7
   t.near(p.e_out, 0.22486772, "100 billion active parameters", 1e-7); t.near(p.hi / p.e_out, 3, "T4 band");
   t.near(page.fromFigure(0.6, "T3").lo, 0.3, "T3 band"); t.near(page.fromFigure(0.6, "T3").hi, 1.2, "T3 band");
@@ -135,6 +136,7 @@ test("Rows, places and classes have the right words", t => {
   const grid = { label: "Our grid", ci: 35, ewif: 1 }, site = { pue: 1.2, wue: 0 }, words = patch => [page.regionWords(make(patch)), page.facilityWords(make(patch))];
   t.same([words({}), words({ region: "Germany", facility: "On-premises (legacy)" }), words({ region: page.OWN, own_region: grid, facility: page.OWN, own_facility: site }), words({ region: page.OWN, facility: page.OWN })],
     [["region not known", "data centre not known"], ["Germany", "On-premises (legacy)"], ["Our grid (35 g CO₂e/kWh)", "My own facility (PUE 1.2)"], ["My own region", "My own facility"]], "places in words");
+  t.same(page.REGION_CHOICES.map(c => c[0]), D.regions.map(r => r.region).filter(r => r !== page.DEFAULTS.region).sort((a, b) => a.localeCompare(b)), "the regions to choose from, without the one that stands for none");
   // A value of your own that is no longer chosen is not part of a link.
   t.ok(!/(^|&)(ci|ew|rn|pue|wue|oe)=/.test(page.encodeUseCase(make({ region: "Germany", own_region: grid, own_facility: site, own_model: own("x").own_model }))), "a link holds only what is chosen");
   // FRAMEWORK §5.1: up to 100, 100 to 500, 500 to 2,000, and above 2,000.
@@ -167,7 +169,7 @@ test("Invalid input is named and never becomes a result", t => {
     [own("x", { e_out: 0 }), "model", "Enter your own energy figure, from 0.000001 to 10,000 Wh per 1,000 output tokens."], [own("x", { lo: 0.7 }), "model", "The bounds of your own figure must lie on either side of it."],
     [{ facility: page.OWN, own_facility: { pue: 0.9, wue: 1 } }, "own_facility.pue", "A PUE lies between 1.0 and 10."], [{ facility: page.OWN, own_facility: { pue: 1.2, wue: -1 } }, "own_facility.wue", "Enter litres per kWh, from 0 to 100."],
     [{ region: page.OWN, own_region: { ci: null, ewif: 1 } }, "own_region.ci", "Enter g CO₂e per kWh, from 0 to 5,000."], [{ region: page.OWN, own_region: { ci: 400, ewif: 1001 } }, "own_region.ewif", "Enter litres per kWh, from 0 to 1,000."],
-    [{ model: "" }, "model", "Choose a model."], [{ facility: page.OWN, own_facility: { pue: 11, wue: 1 } }, "own_facility.pue", "A PUE lies between 1.0 and 10."], [{ market_ci: 5001 }, "market_ci", "Enter g CO₂e per kWh, from 0 to 5,000, or leave it blank."],
+    [{ model: "" }, "model", "Choose a model."], [{ task: "?" }, "task", "Choose a task class."], [{ facility: page.OWN, own_facility: { pue: 11, wue: 1 } }, "own_facility.pue", "A PUE lies between 1.0 and 10."], [{ market_ci: 5001 }, "market_ci", "Enter g CO₂e per kWh, from 0 to 5,000, or leave it blank."],
     [own("x", { e_out: 5e-324, lo: 1e-324, hi: 1e300 }), "model", "Enter your own energy figure, from 0.000001 to 10,000 Wh per 1,000 output tokens."], [own("x", { lo: 1e-6 }), "model", "The bounds of your own figure lie too far from it: at most 1,000 times lower or higher."],
   ];
   bad.forEach(([patch, field, message]) => { const e = run(patch); t.same([e.problems, e.result], [[{ field, message }], null], say(patch)); });
@@ -203,6 +205,7 @@ test("A link restores every input exactly", t => {
     const u = make({ name: s, owner: s, evidence: [s, s, s] }), g = page.decodeUseCase(page.encodeUseCase(u)).use;
     t.same([g.name, g.owner, g.evidence], [u.name, u.owner, u.evidence], "text " + say(s));
   });
+  const one = make({ name: "x" }), turned = Object.fromEntries(Object.entries(one).reverse()); t.same([page.sameUse(one, turned), page.sameUse(one, make({ name: "y" }))], [true, false], "the inputs decide whether two use cases are the same, not their order");
 });
 
 const LATE = "The end of this link is missing. A message may have cut it off. What is missing has its usual starting value.";
@@ -270,6 +273,7 @@ test("An exported portfolio comes back without loss", t => {
   compareAll(t, page.readUsage("\uFEFF" + page.recordsCSV(all, true)).uses, uses, "CSV with decimal commas");
   const json = uses.map(page.copyUseCase).map(applied);
   compareAll(t, reload(json), json, "JSON");
+  const nameless = [make({ name: "" })]; t.same([page.readUsage(page.recordsCSV(nameless.map(page.evaluate), false)).uses[0].name, reload(nameless)[0].name], ["", ""], "a use case without a name gets none on the way");
 });
 test("Texts that look like numbers come back unchanged", t => {
   NUMBER_LIKE.forEach(s => { const e = run({ name: s, owner: s, evidence: [s, "", ""] }); [false, true].forEach(commas => {
