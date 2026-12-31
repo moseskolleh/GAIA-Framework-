@@ -191,7 +191,11 @@ def _cells(where, columns, row):
     found = []
     for column, marks in columns.items():
         cell = row[column]
-        if "#" in marks and (cell or "?" not in marks):
+        # A spreadsheet reads the one as a formula and cannot store the other.
+        if cell[:1] == "=" or re.search("[\x00-\x1f\x7f\ufffe\uffff]", cell):
+            found.append("%s, %s: the cell %s" % (where, column, "begins with =. Put a word before it" if cell[:1] == "="
+                                                  else "holds a sign that cannot be shown: %r" % cell[:60]))
+        elif "#" in marks and (cell or "?" not in marks):
             try:
                 number(cell, "%s, %s" % (where, column))
             except DataError as err:

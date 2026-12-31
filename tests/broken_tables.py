@@ -67,13 +67,11 @@ def rules():
     for name in (KIMI, TERRA):
         yield "models", cells(name, capability_class="Large"), [
             ("models.csv '%s'" % name, "capability_class must be one of", "'Large'")]
-    year, month = int(tables.VERSION_DATE[:4]), tables.VERSION_DATE[:7]
     for column in ("vintage", "released"):
         for text in ("Sept 2026", "2026-13", "2026-02-30", "2026-9", "09/2026", "2026-09-03 to 2026-10", "26", "Q3"):
             yield "models", cells(TERRA, **{column: text}), [(row, column, "must be a date", repr(text))]
-        for text in (str(year + 1), "%d-01" % (year + 1), "%d-01-01" % (year + 1), month + "-31"):
-            if text > tables.VERSION_DATE:
-                yield "models", cells(TERRA, **{column: text}), [(row, column, text, "after the date of this version")]
+        for text in ("2999", "2999-01", "2999-01-01"):
+            yield "models", cells(TERRA, **{column: text}), [(row, column, text, "lies in the future")]
     yield "models", cells(TERRA, released=""), [(row, "released", "must be a date")]
     yield "models", cells(TERRA, reasoning_mode="sometimes"), [(row, "reasoning_mode", "'sometimes'")]
     yield "models", cells(TERRA, wh_low="0.09"), [(row, "low bound", "T4 row is 0.1", "0.09")]
@@ -124,7 +122,7 @@ def rules():
     yield "regions", cells("France", vintage="Ember 2024"), [(france, "start with a year", "'Ember 2024'")]
     old_year = str(int(tables.VERSION_DATE[:4]) - 5)
     yield "regions", cells("France", vintage=old_year), [(france, "months old", "36")]
-    yield "regions", cells("France", vintage=str(year + 1)), [(france, "after the date of this version")]
+    yield "regions", cells("France", vintage="2999"), [(france, "vintage 2999 lies in the future")]
 
     place, legacy = "facilities.csv 'On-premises (legacy)'", "On-premises (legacy)"
     pue = float(next(r for r in csv_rows("facilities") if r["profile"] == legacy)["pue"])

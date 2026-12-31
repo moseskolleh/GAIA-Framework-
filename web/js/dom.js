@@ -48,30 +48,57 @@ function icon(name) {
   p.setAttribute("d", ICONS[name]); s.appendChild(p);
   return s;
 }
+/* idle: there is nothing to do now, but the control keeps the focus.
+   twin: the same word on two buttons that stand in for each other. */
 const button = (label, onclick, o) => h("button.btn" + (o && o.kind ? "." + o.kind : ""), {
-  type: "button", onclick, "data-key": (o && o.key) || label, "aria-label": o && o.name, disabled: !!(o && o.disabled), title: o && o.title,
+  type: "button", onclick: o && o.idle ? null : onclick, "data-key": (o && o.key) || label, "data-twin": o && o.twin, "aria-label": o && o.name,
+  disabled: !!(o && o.disabled), "aria-disabled": o && o.idle ? "true" : null, title: o && o.title,
 }, o && o.icon && icon(o.icon), o && o.bare ? null : label);
 const textLink = (label, onclick, key) => h("button.link", { type: "button", onclick, "data-key": key || label }, label);
+
+/* ------------------------------------------------------------ the focus */
+const topDialog = () => Array.from(document.querySelectorAll("dialog[open]")).pop();
+/* The controls that a redraw has put in the place of this one. */
+const twins = (box, node) => ["data-key", "data-twin"].flatMap(name => {
+  const word = node && node.getAttribute ? node.getAttribute(name) : null;
+  return word ? Array.from(box.querySelectorAll("[" + name + "]")).filter(n => n.getAttribute(name) === word) : [];
+});
+/* Whoever uses the keyboard has to see the focus. After a click nothing jumps. */
+function giveFocus(node) {
+  if (/^H\d$/.test(node.tagName)) node.tabIndex = -1;
+  node.focus({ preventScroll: true });
+  if (node.matches(":focus-visible")) node.scrollIntoView({ block: "nearest" });
+}
+/* Gives the focus to the first of these controls that is still there, or to
+   its twin. In a closed menu that is the button of the menu. The heading of
+   the box, or of what stands around it, takes the focus without any of them. */
+function focusAgain(nodes, box) {
+  const top = topDialog(), within = top || byId("view-" + state.view), usable = n => n.isConnected && !n.disabled && n.getClientRects().length > 0 && (!top || top.contains(n));
+  const near = n => { const menu = n.closest("details:not([open])"), s = menu && menu.querySelector("summary"); return s && !s.contains(n) ? s : n; };
+  const again = nodes.filter(n => n && n !== document.body).map(n => [n].concat(twins(within, n)).map(near).find(usable)).find(Boolean);
+  giveFocus(again || [box, box && box.closest("section"), within].map(b => b && Array.from(b.querySelectorAll("h1, h2, h3")).find(usable)).find(Boolean));
+}
 
 /* Redraw a box without losing the reader's place. The control with the same
    data-key gets the focus back, and open details stay open. */
 function redraw(box, ...kids) {
-  const on = document.activeElement, inside = on !== box && box.contains(on), key = inside && on.getAttribute("data-key");
+  const on = document.activeElement, inside = on !== box && box.contains(on);
   const open = Array.from(box.querySelectorAll("details[open][data-key]"), d => d.getAttribute("data-key"));
   box.textContent = "";
   add(box, kids);
   box.querySelectorAll("details[data-key]").forEach(d => { if (open.indexOf(d.getAttribute("data-key")) >= 0) d.open = true; });
   if (!inside) return;
-  const again = key && Array.from(box.querySelectorAll("[data-key]")).find(n => n.getAttribute("data-key") === key && !n.disabled);
-  if (!again) box.tabIndex = -1;
-  (again || box).focus({ preventScroll: true });
+  const again = twins(box, on).find(n => !n.disabled);
+  if (again) giveFocus(again); else focusAgain([], box);
 }
 
 /* --------------------------------------------------------- telling people */
-/* An open dialog silences and covers the rest of the page, so the messages
-   move into it and back again. */
-const topDialog = () => Array.from(document.querySelectorAll("dialog[open]")).pop();
-const hostMessages = () => (topDialog() || document.body).appendChild(byId("messages"));
+/* An open dialog silences and covers the rest of the page, so each has places
+   for messages of its own. A screen reader only speaks what arrives in a place
+   that was there before. */
+const surface = () => topDialog() || document.body;
+const messages = () => h("div.messages", null, h("div.toasts", { role: "status" }), h("p.sr.live", { "aria-live": "polite" }));
+const placeFor = name => surface().querySelector(":scope > .messages > ." + name);
 
 let liveTimer = 0;
 /* For a screen reader: one sentence, once the typing stops. What is wrong with
@@ -80,18 +107,9 @@ function announce(text) {
   clearTimeout(liveTimer);
   liveTimer = setTimeout(() => {
     const on = document.activeElement, bad = on.hasAttribute("aria-invalid") && byId(on.id + "-bad"), wrong = bad ? bad.textContent : "";
-    const say = wrong && text.indexOf(wrong) < 0 ? wrong + " " + text : text;
-    if (byId("live").textContent !== say) byId("live").textContent = say;
+    const say = wrong && text.indexOf(wrong) < 0 ? wrong + " " + text : text, live = placeFor("live");
+    if (live.textContent !== say) live.textContent = say;
   }, 700);
-}
-/* Gives the focus back to a control, or to the one that a redraw has put in
-   its place. The heading takes it when neither is there any more. */
-const keyOf = node => node && node.getAttribute ? node.getAttribute("data-key") : null;
-function focusAgain(node) {
-  const top = topDialog(), within = top || byId("view-" + state.view), usable = n => n.isConnected && !n.disabled && n.getClientRects().length > 0;
-  const again = node && node !== document.body && usable(node) && (!top || top.contains(node)) ? node
-    : keyOf(node) && Array.from(within.querySelectorAll("[data-key]")).find(n => keyOf(n) === keyOf(node) && usable(n));
-  (again || within.querySelector("h1, h2")).focus({ preventScroll: true });
 }
 /* To another place on the same view. The focus goes along, so that the next Tab
    continues from there. */
@@ -102,32 +120,32 @@ function jumpTo(node) {
 }
 /* A message at the bottom of the window, with Undo for a step that can be taken
    back. On the keyboard the next Tab leads to it, wherever the page has put the
-   focus, and Tab from its last button leads back. It waits while someone is on
-   it. from is the control that caused it. */
+   focus, and Tab from its last button leads back there. It waits while someone
+   is on it, and while a dialog covers it. from is the control that caused it. */
 let toastTimer = 0, endToast = () => {};
 function toast(text, undo, from) {
   endToast();
-  const box = byId("toasts");
-  let visited = !undo;
+  const host = surface(), box = placeFor("toasts");
+  let visited = !undo, last = null;
   from = from || document.activeElement;
-  const back = () => focusAgain(from);
-  const stop = () => clearTimeout(toastTimer), later = () => { stop(); toastTimer = setTimeout(close, undo ? 20000 : 6000); };
+  const back = () => focusAgain([last, from]);
+  const stop = () => clearTimeout(toastTimer), later = () => { stop(); toastTimer = setTimeout(() => { if (host === surface()) close(); else later(); }, undo ? 20000 : 6000); };
   function close() { const inside = box.contains(document.activeElement); endToast(); if (inside) back(); }
   const tab = ev => {
-    if (ev.key !== "Tab" || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    if (ev.key !== "Tab" || ev.altKey || ev.ctrlKey || ev.metaKey || host !== surface()) return;
     const all = Array.from(box.querySelectorAll("button")), now = document.activeElement, i = all.indexOf(now);
     const enter = i < 0 && !visited && !ev.shiftKey;
     visited = true;
     if (!enter && !(i >= 0 && i === (ev.shiftKey ? 0 : all.length - 1))) return;
     ev.preventDefault();
-    if (enter) all[0].focus(); else back();
+    if (enter) { last = now; all[0].focus(); } else back();
   };
   // Whoever goes on working elsewhere is not called back.
   const away = ev => { if (!box.contains(ev.target)) visited = true; };
   endToast = () => { stop(); document.removeEventListener("keydown", tab, true); document.removeEventListener("pointerdown", away, true); box.textContent = ""; endToast = () => {}; };
   box.appendChild(h("div.toast", { onmouseenter: stop, onmouseleave: later, onfocusin: stop, onfocusout: later },
     h("span", null, text),
-    undo && h("button.link", { type: "button", onclick: () => { endToast(); const said = undo(); back(); if (said) toast(said); else announce("Undone."); } }, "Undo"),
+    undo && h("button.link", { type: "button", onclick: () => { endToast(); const said = undo(); focusAgain([from, last]); if (said) toast(said); else announce("Undone."); } }, "Undo"),
     h("button.x", { type: "button", "aria-label": "Close message", onclick: close }, icon("close"))));
   document.addEventListener("keydown", tab, true); document.addEventListener("pointerdown", away, true);
   later();
@@ -174,12 +192,11 @@ let sheets = 0;
 function sheet(title, o) {
   const opt = o || {}, id = "sheet-" + (++sheets), box = h("dialog.sheet" + (opt.wide ? ".wide" : ""), { "aria-labelledby": id }), body = h("div.sheet-body"), foot = h("div.sheet-foot");
   const from = document.activeElement;
-  add(box, [h("div.sheet-head", null, h("h2", { id, tabindex: "-1" }, title), h("button.iconbtn", { type: "button", "aria-label": "Close", onclick: () => box.close() }, icon("close"))), body, foot]);
-  box.addEventListener("close", () => { hostMessages(); box.remove(); focusAgain(from); });
+  add(box, [h("div.sheet-head", null, h("h2", { id, tabindex: "-1" }, title), h("button.iconbtn", { type: "button", "aria-label": "Close", onclick: () => box.close() }, icon("close"))), body, messages(), foot]);
+  box.addEventListener("close", () => { if (box.querySelector(".toast")) endToast(); box.remove(); focusAgain([from]); });
   if (!opt.firm) box.addEventListener("mousedown", ev => { if (ev.target === box) box.close(); });
   document.body.appendChild(box);
   box.showModal();
-  hostMessages();
   return { box, body, foot, close: () => box.close() };
 }
 

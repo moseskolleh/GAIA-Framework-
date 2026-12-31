@@ -1,7 +1,7 @@
 /* Work without a mouse and without sight: every stop of the Tab key, dialogs,
    forced colours, and the sentences that a screen reader reads out. */
 "use strict";
-const { DESKTOP, PHONE, VIEWS, WORLD, assert, check, linkOf, make, says, stored } = require("./lib.js");
+const { DESKTOP, PHONE, VIEWS, WORLD, assert, check, linkOf, logic, make, says, stored } = require("./lib.js");
 
 const LIST = [make({ name: "Support bot", requests: 420000 }), make({ name: "Agent", model: "GPT-6 Astra", task: "R", tokens_in: 20000, tokens_out: 40000, requests: 900, region: "India", frugality: [false, false, true] })];
 const STORE = Object.assign(stored(LIST), { "gaia.compare.v1": LIST.map((use, i) => ({ id: "x" + i, use })) });
@@ -47,11 +47,60 @@ check("a dialog keeps the focus inside, closes with Escape and gives the focus b
 });
 
 check("a screen reader hears one sentence when the typing stops, and the mistake first", { hash: linkOf(make(WORLD)) }, async ({ page, type, at, soon, go, press }) => {
-  const live = () => page.evaluate(() => document.getElementById("live").textContent), heard = pattern => soon(async () => says(await live(), pattern));
+  const live = () => page.evaluate(() => document.querySelector("body > .messages .live").textContent), heard = pattern => soon(async () => says(await live(), pattern));
   await at("requests").focus(); await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.type("250000", { delay: 20 });
   await heard(/^Grade A\. 0\.126 Wh per request\. 14\.9 kg CO₂e per month\. Fit for purpose: not assessed\.$/);
   await type("requests", "many"); await heard(/^“many” is not a number\. Write it like 10,000 or 250k\. Grade A\./);
   await type("requests", "10"); await go("compare"); await press("tip-copy"); const id = (await page.locator(".matrix [data-key^=model-]").first().getAttribute("data-key")).slice(6);
   await heard(/^Option 1: energy no change, carbon no change, water no change, grade A, /); await at("region-" + id).selectOption("Norway"); await heard(/^Option 1: energy no change, carbon −[\d.]+%, water −[\d.]+%, grade A, /);
   assert.equal(await page.locator("[aria-live], [role=status]").evaluateAll(list => list.filter(n => n.checkVisibility() && n.innerText.length > 400).length), 0, "no region reads out a whole view");
+});
+
+/* The control with the focus, and "out of sight" when nobody can see it. */
+const where = tab => tab.page.evaluate(() => {
+  const n = document.activeElement, r = n.getBoundingClientRect(), bar = document.querySelector("header.site").getBoundingClientRect().bottom;
+  const name = n === document.body ? "nothing" : n.closest("summary") ? "menu " + n.closest("details").dataset.key : n.getAttribute("data-key") || n.getAttribute("aria-label") || n.innerText;
+  return name.replace(/\s+/g, " ").trim() + (r.bottom <= bar || r.top >= innerHeight ? ", out of sight" : "");
+});
+const keys = async (tab, ...list) => { for (const k of list) await tab.page.keyboard.press(k); await tab.settled(); return where(tab); };
+/* Presses a control with the Enter key, as a person does who has reached it. */
+const enter = async (tab, node) => { await node.focus(); await tab.page.keyboard.press("Shift"); return keys(tab, "Enter"); };
+
+check("the focus stays in sight after a step, on the way through its message and after Undo", { size: [1366, 768], store: stored(LIST) }, async tab => {
+  const { page, at, go, type } = tab, around = ["Tab", "Tab", "Tab"], item = (menu, name) => page.locator('details[data-key="' + menu + '"]').getByRole("button", { name });
+  await type("name", "Bot");
+  assert.equal(await enter(tab, at("Add to portfolio")), "Save changes", "the button that takes its place"); assert.equal(await keys(tab, "Enter"), "Save changes", "it has nothing to do yet"); assert.equal((await tab.rows()).length, 3);
+  assert.deepEqual([await keys(tab, "Tab"), await keys(tab, "Tab"), await keys(tab, "Tab")], ["Undo", "Close message", "Save changes"]);
+  await type("requests", 555); assert.equal(await enter(tab, at("Save changes")), "Save changes"); assert.equal(await tab.toast(), "Saved “Bot” in your portfolio."); assert.equal(await keys(tab, ...around), "Save changes");
+  await at("Compare").focus(); assert.equal(await keys(tab, "Tab", "Enter", "Tab", "Enter"), "menu export", "a choice in a menu leads back to the menu"); await tab.soon(async () => says(await tab.toast(), /^Link copied\./));
+  await page.evaluate(() => scrollTo(0, 0)); assert.equal(await enter(tab, at("stop")), await tab.text("#view-estimate h1"), "the note about the row is gone, so the title has the focus");
+  await go("act"); await at("which").selectOption("row1"); await at("take-batch").check(); assert.equal(await enter(tab, at("Save changes")), "Save changes"); assert.equal(await keys(tab, ...around), "Save changes");
+  await go("report"); await page.locator('details[data-key="report"] summary').focus(); await keys(tab, "Enter"); assert.equal(await enter(tab, item("report", /JSON/)), "menu report");
+  await go("portfolio"); await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); const last = (await page.locator('[data-key^="del-"]').last().getAttribute("data-key"));
+  says(await enter(tab, at(last)), /^edit-(?!.*out of sight)/, "the next row has the focus"); says(await keys(tab, ...around), /^edit-(?!.*out of sight)/, "and gets it back"); await enter(tab, page.getByRole("button", { name: "Undo" })); assert.equal(await where(tab), last, "after Undo the row is there again");
+  await page.locator('details[data-key="all"] summary').focus(); await keys(tab, "Enter"); assert.equal(await enter(tab, item("all", "Delete all")), "Portfolio"); assert.equal(await keys(tab, "Tab", "Enter"), "menu all"); assert.equal((await tab.rows()).length, 3);
+});
+
+check("a message stands where the reader is, and covers no button of a dialog", { size: PHONE, store: stored(LIST) }, async tab => {
+  const { page, press, go, settled } = tab, body = () => page.locator("body > .messages .toasts span").allInnerTexts();
+  await page.evaluate(() => { document.querySelector("body > .messages .toasts").dataset.first = "1"; });
+  await go("portfolio"); await press("del-row1"); const [before] = await body(); says(before, /^Deleted “/);
+  // The message of an earlier step waits behind the dialog, and Undo with it.
+  await press("Import"); assert.equal(await page.locator("dialog .toasts span").count(), 0); await tab.download(() => press("Download the CSV template"));
+  assert.deepEqual([await page.locator("dialog .toasts span").allInnerTexts(), await body()], [["Saved gaia-template.csv to your downloads."], []], "a message of the dialog stands in the dialog");
+  const boxes = await page.evaluate(() => ["dialog .toast", "dialog .sheet-foot", "dialog .sheet-body"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.bottom]; }));
+  assert.ok(boxes[0][1] <= boxes[1][0] + 1 && boxes[0][0] >= boxes[2][1] - 1, "it covers neither the text nor the buttons: " + boxes);
+  await page.locator("#import-text").fill("Use case,Model,Tokens in,Tokens out,Requests per month\nOne," + logic.CURRENT[0].model + ",500,300,10\nTwo," + logic.CURRENT[0].model + ",500,300,20\n"); await press("add"); await settled();
+  // A screen reader speaks what arrives in a region that was there before.
+  assert.deepEqual([await body(), await page.locator('body > .messages .toasts[data-first="1"] .toast').count(), await page.locator("dialog").count()], [["2 use cases added."], 1, 0]);
+  const thinks = logic.CURRENT.find(m => m.reasoning === "always").model;
+  await tab.undo(); await go("estimate"); await press("model"); await page.locator("dialog .prow", { has: page.getByText(thinks, { exact: true }) }).first().click(); await settled();
+  says((await body())[0], / always reasons\. The task class is now /);
+});
+
+check("another use case begins at the top of its card in a low window", { size: [1366, 640], store: stored(LIST) }, async ({ page, press, go }) => {
+  const card = down => page.evaluate(d => { const c = document.getElementById("estimate-result"); if (d) c.scrollTop = 300; return c.scrollTop; }, down);
+  for (const step of [async () => { await go("portfolio"); await press("edit-row1"); }, async () => { await press("stop"); }]) {
+    await go("estimate"); assert.ok(await card(true) > 40, "the card scrolls inside"); await step(); assert.equal(await card(false), 0);
+  }
 });

@@ -119,7 +119,7 @@ function modelStrip(models, pick) {
     mine.filter(m => !m.anchored).forEach(m => { const x = at(m.e_out); marks.push(mark(x, place(x, 11, 1), say(m), m.openness, () => pick(m.model))); });
     Object.keys(shared).forEach(v => {
       const list = shared[v], go = () => pick(null, cls), x = at(Number(v)); go.n = String(list.length);
-      marks.push(mark(x, place(x, 28, 22 / 13), plural(list.length, "closed " + cls + " model") + " without a published figure share the placeholder " + sig(Number(v)) + " Wh", "shared", go));
+      marks.push(mark(x, place(x, 28, 22 / 13), plural(list.length, "closed " + cls + " model") + " without a published figure " + (list.length > 1 ? "share" : "has") + " the placeholder " + sig(Number(v)) + " Wh", "shared", go));
     });
     return h("div.srow", null, h("span.name", null, h("b", null, cls), h("small", null, plural(mine.length, "model"))),
       h("div.track", { style: { height: (28 + deep * 13) + "px" } }, ticks.map(t => h("i.gridline", { style: { left: percent(at(t)) } })), marks));

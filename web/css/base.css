@@ -45,7 +45,7 @@ td.num, td.date { white-space: nowrap; }
 thead td { border-bottom-color: var(--line-2); }
 
 /* Phones zoom into a field whose text is smaller than this. */
-@media (hover: none), (max-width: 43.75em) { input, select, textarea { font-size: max(1rem, 16px); } }
+@media (hover: none), (max-width: 43.75em) { input, select, textarea, .face { font-size: max(1rem, 16px); } }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   .btn, .chip, .views a, .choice, .prow, .iconbtn { transition: background-color .12s, border-color .12s, color .12s; }

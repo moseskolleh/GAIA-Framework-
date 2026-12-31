@@ -108,7 +108,7 @@ check("the comparison can be copied as a table", { hash: linkOf(BASE) }, async t
   says(row("Evidence")[1], /^T4 Modelled, placeholder$/);
   assert.deepEqual(row("Energy against your estimate"), ["Energy against your estimate", "–", "−60%"]);
   const seen = await tab.table(".matrix"), shown = seen.find(r => /^Chance of lower carbon/.test(r[0])); assert.equal(row("Chance of lower carbon (preview of version 3.0)")[2], shown[2]);
-  says(row("Carbon per month")[2], /^\S+ k?g CO₂e \(.* to .*\)$/);
+  says(row("Carbon per month, location-based")[2], /^\S+ k?g CO₂e \(.* to .*\)$/); assert.equal(rows.filter(r => /^Carbon /.test(r[0]) && /, location-based$/.test(r[0])).length, 3, "every carbon figure names its method");
   const notes = lines.filter(l => l[0] === "-"); assert.deepEqual(notes.map(l => l.slice(2)), await tab.texts("#compare-notes .callout"));
   says(notes[0], /^- Option 1: Both figures are class placeholders\. This is the gap between two placeholders, /);
 });

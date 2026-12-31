@@ -33,7 +33,7 @@ function load(key, fallback) {
   if (key in memory) return JSON.parse(memory[key]);
   try {
     const text = localStorage.getItem(key);
-    return text === null ? fallback : JSON.parse(text);
+    return text === null ? fallback : parseJSON(text);
   } catch (e) { return fallback; }
 }
 function keep(key, value) {
@@ -130,7 +130,7 @@ function writeDraft() {
 }
 function readDraft() {
   let d = null;
-  try { d = JSON.parse(sessionStorage.getItem(KEYS.draft)); } catch (e) { /* start with the default */ }
+  try { d = parseJSON(sessionStorage.getItem(KEYS.draft)); } catch (e) { /* start with the default */ }
   const use = d && cleanUseCase(d.use);
   if (!use) return;
   Object.assign(state, { use, opened: String(d.line || state.opened), editing: d.editing, base: String(d.base || ""), parked: cleanUseCase(d.parked) });
@@ -147,7 +147,7 @@ function readRows() {
   catch (e) { state.memoryOnly = true; return []; }
   if (text !== null) {
     try {
-      const list = JSON.parse(text).rows;
+      const list = parseJSON(text).rows;
       if (Array.isArray(list)) return rowsFrom(list, r => r && cleanUseCase(r.use), "row-");
     } catch (e) { /* handled below */ }
     keep(KEYS.lost, text);
@@ -155,7 +155,9 @@ function readRows() {
   }
   // First visit since 2.2. The old list stays where it is.
   const old = load(KEYS.old, []);
-  return Array.isArray(old) ? rowsFrom(old, fromOldRow, "v2-") : [];
+  if (!Array.isArray(old)) return [];
+  state.shortened = old.filter(r => r && String(r.name).length > 120).length;
+  return rowsFrom(old, fromOldRow, "v2-");
 }
 /* The list without one step: rows that it added go, rows that it removed return
    to their place, and rows that it changed get their old content, unless they
@@ -182,25 +184,31 @@ function changeRows(fn, say, undone) {
   if (row && (!was || !sameUse(was.use, row.use) || sameUse(row.use, state.use))) state.base = encodeUseCase(row.use);
   else if (!row && state.editing) closeRow();
   changed("rows");
-  if (say) toast(say, () => { if (undone) undone(); changeRows(rows => withoutStep(rows, before, after)); }, from);
+  if (say) toast(say + (state.memoryOnly ? " This browser could not store the portfolio, so export it before you close the tab." : ""), () => { if (undone) undone(); changeRows(rows => withoutStep(rows, before, after)); }, from);
 }
-function uniqueName(name, rows) {
-  const want = name || "Use case", taken = rows.map(r => r.use.name);
-  if (taken.indexOf(want) < 0) return want;
+function uniqueName(name, taken) {
+  const want = name || "Use case";
+  if (!taken.has(want)) return want;
   const base = want.replace(/(.) \(\d+\)$/, "$1");   // a copy of "Bot (2)" is "Bot (3)"
   let n = 2;
-  while (taken.indexOf(base + " (" + n + ")") >= 0) n++;
+  while (taken.has(base + " (" + n + ")")) n++;
   return base + " (" + n + ")";
 }
-const newRow = (u, rows) => ({ id: newId(), use: Object.assign(copyUseCase(u), { name: uniqueName(u.name || modelName(u), rows) }) });
 /* The rows with these use cases after them. Each gets a name of its own. */
-const withUses = (rows, uses) => uses.reduce((list, u) => list.concat(newRow(u, list)), rows);
+function withUses(rows, uses) {
+  const taken = new Set(rows.map(r => r.use.name));
+  return rows.concat(uses.map(u => {
+    const name = uniqueName(u.name || modelName(u), taken);
+    taken.add(name);
+    return { id: newId(), use: Object.assign(copyUseCase(u), { name }) };
+  }));
+}
 const addUses = (uses, say) => changeRows(rows => withUses(rows, uses), say);
 /* What is open becomes a row of its own, and the page goes on editing that row.
    Undo returns to the row it came from, or to an estimate without one, and
    keeps what has been entered since. */
 function addCurrent() {
-  const row = newRow(state.use, readRows()), name = state.use.name, from = state.editing, base = state.base;
+  const row = withUses(readRows(), [state.use]).pop(), name = state.use.name, from = state.editing, base = state.base;
   changeRows(rows => {
     Object.assign(state, { use: copyUseCase(row.use), editing: row.id, base: encodeUseCase(row.use), notices: [] });
     return rows.concat(row);

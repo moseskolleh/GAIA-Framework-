@@ -5,7 +5,7 @@ const { NASTY } = require("../fixtures/random.js");
 
 const HOSTILE = NASTY.concat(["<svg onload=window.__xss=3>", "</script><script>window.__xss=4</script>", "'><img src=x onerror=window.__xss=5>", "<b>bold</b>", "&lt;i&gt;", "</textarea><iframe>", "<style>body{display:none}</style>", "\u202Eabc", "a".repeat(120)]);
 /* Nothing ran, and no element came out of a text. */
-const harmless = async (tab, where) => assert.deepEqual(await tab.page.evaluate(() => [window.__xss, document.querySelectorAll("main img, main iframe, main script, main style, main svg[onload], main b > b, dialog img, dialog iframe, #toasts img, #toasts b").length, document.body.hidden]), [undefined, 0, false], where);
+const harmless = async (tab, where) => assert.deepEqual(await tab.page.evaluate(() => [window.__xss, document.querySelectorAll("main img, main iframe, main script, main style, main svg[onload], main b > b, dialog img, dialog iframe, .toasts img, .toasts b").length, document.body.hidden]), [undefined, 0, false], where);
 
 check("hostile text in every field of a use case stays text, on every view", {}, async tab => {
   const { page, visit, go, at, text } = tab;

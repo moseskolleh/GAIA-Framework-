@@ -62,17 +62,21 @@ function numberField(o) {
 const count2 = x => x.toLocaleString("en-US", { maximumFractionDigits: 9 });
 
 function textField(o) {
-  const id = fieldId();
-  const input = h(o.long ? "textarea" : "input", { id, type: o.long ? null : o.type || "text", rows: o.long, maxlength: o.max || 120, autocomplete: "off", placeholder: o.placeholder, "data-key": o.key,
-    oninput: () => o.set(input.value) });
-  const f = frame(o, id, input);
-  return { node: f.node, input, sync(problems) { if (input.value !== (o.get() || "")) input.value = o.get() || ""; f.tell(messageFor(problems, o.field || o.key)); } };
+  const id = fieldId(), max = o.max || 120, full = h("p.hint", { role: "status", hidden: true });
+  // The browser cuts what is longer, and would not say so.
+  const measureUp = () => { full.hidden = input.value.length < max; full.textContent = full.hidden ? "" : "This field holds up to " + max + " characters."; };
+  const input = h(o.long ? "textarea" : "input", { id, type: o.long ? null : o.type || "text", rows: o.long, maxlength: max, autocomplete: "off", placeholder: o.placeholder, "data-key": o.key,
+    oninput: () => { measureUp(); o.set(input.value); } });
+  const f = frame(o, id, input, full);
+  return { node: f.node, input, sync(problems) { if (input.value !== (o.get() || "")) input.value = o.get() || ""; measureUp(); f.tell(messageFor(problems, o.field || o.key)); } };
 }
 
-/* options: [value, label] or { group, options }. fill() replaces them. */
+/* options: [value, label] or { group, options }. fill() replaces them. A closed
+   list of the browser cuts a long choice, so a text of the page shows it. */
 function selectField(o) {
-  const id = fieldId(), one = x => h("option", { value: x[0] }, x[1]);
-  const input = h("select", { id, "data-key": o.key, onchange: () => o.set(input.value) });
+  const id = fieldId(), one = x => h("option", { value: x[0] }, x[1]), face = h("span.face", { "aria-hidden": "true" });
+  const show = () => { face.textContent = (input.selectedOptions[0] || {}).text || ""; };
+  const input = h("select", { id, "data-key": o.key, oninput: show, onchange: () => o.set(input.value) });
   let filled = "";
   const fill = list => {
     if (JSON.stringify(list) === filled) return;
@@ -81,14 +85,14 @@ function selectField(o) {
     add(input, list.map(x => x.group ? h("optgroup", { label: x.group }, x.options.map(one)) : one(x)));
   };
   fill(o.options);
-  const f = frame(o, id, h("div.select", null, input, icon("chevron")).firstChild);
+  const f = frame(o, id, h("div.select", null, input, face, icon("chevron")).firstChild);
   return { node: f.node, input, fill, sync(problems) {
     const v = o.get();
     // A value from a link or a file that the table does not have stays visible.
     const odd = input.querySelector("[data-odd]");
     if (odd && odd.value !== v) odd.remove();
     if (!Array.from(input.options).some(x => x.value === v)) input.insertBefore(h("option", { value: v, "data-odd": "" }, v + " (not in the table)"), input.firstChild);
-    input.value = v;
+    input.value = v; show();
     f.tell(messageFor(problems, o.field || o.key));
   } };
 }

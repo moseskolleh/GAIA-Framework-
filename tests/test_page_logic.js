@@ -1,5 +1,5 @@
-/* Tests of the page modules that need no browser: format, usecase, levers,
-   report and usage.
+/* Tests of the page modules that need no browser: numbers, results, links,
+   files, reports and measures. test_page_import.js has the imports.
 
        node tests/test_page_logic.js
 
@@ -7,43 +7,13 @@
    The exports are checked against schemas/gaia-report.schema.json with the
    Python package "jsonschema" (requirements-dev.txt). */
 "use strict";
-const { isDeepStrictEqual } = require("util");
 const { spawnSync } = require("child_process");
-const fs = require("fs");
 const path = require("path");
-const page = require("./page_logic.js");
+const { page, test, finish, say, make, run, own, fixture } = require("./page_test.js");
 const { generator, NASTY, NUMBER_LIKE } = require("./fixtures/random.js");
 
 const { D } = page;
-const started = Date.now();
-const fixture = name => fs.readFileSync(path.join(__dirname, "fixtures", name), "utf-8");
-const say = x => { const t = JSON.stringify(x); return t === undefined ? String(x) : t.length > 240 ? t.slice(0, 240) + " ..." : t; };
-
-/* -------------------------------------------------------------- harness */
-const SHOWN = 2;                 // failures printed of each kind, the rest is counted
-let checks = 0, groups = 0;
-const failures = [];
-function test(name, fn) {
-  const kinds = {};
-  const fail = (what, detail) => { (kinds[what] = kinds[what] || []).push(detail ? what + ": " + detail : what); };
-  const t = {
-    ok(good, what, detail) { checks++; if (!good) fail(what, detail); },
-    same(got, want, what) { checks++; if (!isDeepStrictEqual(got, want)) fail(what, "expected " + say(want) + ", got " + say(got)); },
-    near(got, want, what, tol) { checks++; if (!(Math.abs(got - want) <= (tol || 1e-9) * Math.max(Math.abs(want), 1e-300))) fail(what, "expected " + want + ", got " + got); },
-    throws(fn2, want, what) { let said = "no error"; try { fn2(); } catch (err) { said = err.message; } t.same(said, want, what); },
-  };
-  groups++;
-  try { fn(t); } catch (err) { fail("stopped", err.stack.split("\n").slice(0, 3).join(" ")); }
-  Object.keys(kinds).forEach(k => {
-    kinds[k].slice(0, SHOWN).forEach(f => failures.push(name + "\n    " + f));
-    if (kinds[k].length > SHOWN) failures.push(name + "\n    " + k + ": " + (kinds[k].length - SHOWN) + " more like this");
-  });
-}
-
-const make = patch => Object.assign(page.blankUseCase(), patch);
-const run = patch => page.evaluate(make(patch));
 const reload = uses => page.readUsage(JSON.stringify(page.buildReport(uses.map(page.evaluate), page.blankMeta()))).uses;
-const own = (label, more) => ({ model: page.OWN, own_model: Object.assign({ label, e_out: 0.5, lo: 0.4, hi: 0.6, tier: "T1", source: "Meter log" }, more) });
 
 /* ----------------------------------------------------------- numbers */
 test("Numbers are shown with three digits and one unit", t => {
@@ -57,7 +27,11 @@ test("Numbers are shown with three digits and one unit", t => {
     [page.show("l", 3.57), "3.57 L"], [page.show("l", 0.05), "50 mL"], [page.show("l", 42800), "42.8 m³"], [page.show("ml", 0.357), "0.357 mL"], [page.show("ml", 1500), "1.5 L"],
     [page.range("wh", 0.042, 0.126, 0.378), "0.042 to 0.38 Wh"], [page.range("kwh", 0.042, 0.126, 0.378), "0.042 to 0.38 kWh"], [page.range("kg", 0.0199, 0.0596, 0.179), "20 to 180 g CO₂e"],
     [page.pct(-0.9986), "−99.8%"], [page.pct(-0.6), "−60%"], [page.pct(-0.9710057), "−97.1%"], [page.pct(0.05), "+5%"], [page.pct(-0.0004), "0%"], [page.pct(-1), "−100%"], [page.pct(null), "–"],
-    [page.chance(0.999), "over 99%"], [page.chance(0.001), "under 1%"], [page.chance(0.5), "50%"], [page.band(1.5), "×/÷ 1.5"],
+    [page.chance(0.999), "over 99%"], [page.chance(0.995), "over 99%"], [page.chance(0.994), "99%"], [page.chance(0.5), "50%"], [page.chance(0.005), "1%"], [page.chance(0.001), "under 1%"], [page.chance(null), "–"],
+    [page.changeWord(-0.2), "lower"], [page.changeWord(0.2), "higher"], [page.changeWord(0.0004), "no change"], [page.changeText(-0.2, true), "−20%"], [page.changeText(-0.2, false), "lower"], [page.changeText(Infinity, true), "higher"], [page.changeText(0.0004, true), "no change"],
+    [page.show("wh", 5e-6), "5 µWh"], [page.show("kwh", 5e-9), "5 µWh"], [page.show("kg", 5e-9), "5 µg CO₂e"], [page.show("g", 5e-6), "5 µg CO₂e"], [page.show("l", 5e-7), "0.5 µL"], [page.show("ml", 5e-4), "0.5 µL"],
+    [page.show("g", 999), "999 g CO₂e"], [page.show("g", 1000), "1 kg CO₂e"], [page.show("g", 2.5e6), "2.5 t CO₂e"], [page.show("l", 0.099), "99 mL"], [page.show("l", 0.1), "0.1 L"], [page.show("l", 9900), "9,900 L"], [page.show("ml", 999), "999 mL"], [page.show("ml", 1000), "1 L"], [page.show("ml", 9.9e6), "9,900 L"], [page.show("ml", 2.5e7), "25 m³"],
+    [page.range("wh", 1, 2, Infinity), "–"], [page.range("wh", NaN, 2, 3), "–"],
     [page.show("wh", 999.4), "999 Wh"], [page.show("wh", 999.6), "1 kWh"], [page.show("kg", 999.7), "1 t CO₂e"], [page.show("l", 9996), "10 m³"], [page.show("kwh", 0.09996), "0.1 kWh"],
   ];
   cases.forEach(([got, want], i) => t.same(got, want, "case " + (i + 1)));
@@ -72,12 +46,20 @@ test("Numbers are shown with three digits and one unit", t => {
   const list = (kind, values) => { const say = page.inOneUnit(kind, values); return values.map(x => say(x)); };
   t.same(list("kg", [0.0745, 0.00231, 0.9]), ["74.5 g CO₂e", "2.31 g CO₂e", "900 g CO₂e"], "a list with small and large values");
   t.same(list("kg", [900, 0.0004, 0, null]), ["900 kg CO₂e", "0.4 g CO₂e", "0 kg CO₂e", "–"], "a value far below all others brings its own unit");
-  t.same(page.inOneUnit("wh", [1500, 90])(90, 30, 270), "0.09 kWh (0.03 to 0.27 kWh)", "the bounds stand in the same unit");
+  t.same([page.inOneUnit("wh", [1500, 90])(90, 30, 270), page.inOneUnit("wh", [0.126])(0.126, 0.0417, 0.3784)], ["0.09 kWh (0.03 to 0.27 kWh)", "0.126 Wh (0.042 to 0.38 Wh)"], "the bounds stand in the same unit, with two digits");
 });
 
+test("A figure in Wh never stands on another side of a grade limit than its grade", t => {
+  const number = s => Number(s.replace(/,/g, ""));
+  D.grading.forEach(g => [g.a, g.b, g.c, g.d].forEach(limit => [-0.3, -0.04, -0.004, -1e-3, -1e-5, 0, 1e-5, 1e-4, 8e-4, 1e-3, 0.004, 0.0499, 0.3].forEach(off => {
+    const x = limit * (1 + off), want = page.engine.grade(x, g), [low, , high] = page.range("wh", x, limit, x).split(" ");
+    t.same([page.show("wh", x).split(" ")[0], low, high, page.inOneUnit("wh", [x])(x, x, x).split(" ")[0]].map(s => page.engine.grade(number(s), g)), [want, want, want, want], x + " Wh in the class " + g.name);
+  })));
+  t.same([page.show("wh", 0.3), page.show("wh", 0.30024), page.show("wh", 0.29988), page.range("wh", 0.11, 0.33, 1.008), page.show("kg", 0.30024)], ["0.3 Wh", "0.3002 Wh", "0.3 Wh", "0.11 to 1.01 Wh", "0.3 kg CO₂e"], "one more digit only where it is needed");
+});
 test("A typed number is read the way people write it", t => {
   const read = [
-    ["10,000", 10000], ["10 000", 10000], ["10\u202f000", 10000], ["10\u00a0000", 10000], ["10'000", 10000], ["10_000", 10000], ["250k", 250000], ["1.2M", 1.2e6], ["1.5bn", 1.5e9], ["2 Mn", 2e6],
+    ["10,000", 10000], ["10 000", 10000], ["10\u202f000", 10000], ["10\u00a0000", 10000], ["10'000", 10000], ["10_000", 10000], ["250k", 250000], ["1.2M", 1.2e6], ["1.5bn", 1.5e9], ["1.5 billion", 1.5e9], ["2 Mrd", 2e9], ["2 Mn", 2e6],
     ["1.234,5", 1234.5], ["1,234.5", 1234.5], ["1.000,5", 1000.5], ["1.234.567", 1234567], ["1,234,567", 1234567], ["1,5", 1.5], ["1,500", 1500], ["0,5", 0.5], [".5", 0.5], ["12%", 12], ["1e6", 1e6], ["-5", -5], ["+7", 7], ["  42 ", 42],
     ["", null], ["abc", null], ["250000 requests", 250000], ["1.5 million", 1500000], ["1.5 Mio", 1.5e6], ["1,5 Mio.", 1.5e6], ["250000/month", 250000], ["250 000 per month", 250000], ["1 trillion", 1e12], ["3 tsd", 3000], ["--5", null], ["1e400", null], ["1,2,3", null], ["1.2.3", null], ["Infinity", null], ["NaN", null], ["0x10", null], ["1k5", null], [".", null], ["%", null],
   ];
@@ -133,11 +115,30 @@ test("Figures of your own follow §4.5", t => {
   const o = { kwh: 12, tokens_out: 20e6, tokens_in: 50e6, boundary: "it", pue: 1.2 }, it = page.fromMeter(o);
   t.near(it.e_out, 0.48, "whole server"); t.near(it.lo, 0.48 / 1.15, "T1 low"); t.near(it.hi, 0.48 * 1.15, "T1 high"); t.same(it.tier, "T1", "a meter gives T1");
   t.near(page.fromMeter(Object.assign({}, o, { boundary: "facility" })).e_out, 0.4, "the PUE is taken out");
-  t.near(page.fromMeter(Object.assign({}, o, { boundary: "gpu" })).e_out, 0.48 * 1.7, "the rest of the server is added");
+  const gpu = page.fromMeter(Object.assign({}, o, { boundary: "gpu" }));
+  t.near(gpu.e_out, 0.48 * 1.7, "the rest of the server is added"); t.near(gpu.lo, 0.48 * 1.4 / 1.15, "with the least it can be"); t.near(gpu.hi, 0.48 * 2 * 1.15, "and the most");
   const p = page.fromParameters(100);        // 1000 × 2 × 100e9 / (1.4e12 × 0.3) / 3600 × 1.7
   t.near(p.e_out, 0.22486772, "100 billion active parameters", 1e-7); t.near(p.hi / p.e_out, 3, "T4 band");
-  t.near(page.fromFigure(0.6, "T3").lo, 0.3, "T3 band");
+  t.near(page.fromFigure(0.6, "T3").lo, 0.3, "T3 band"); t.near(page.fromFigure(0.6, "T3").hi, 1.2, "T3 band");
+  const narrow = page.cleanUseCase(make(own("x", { lo: 0.49, hi: 0.51, tier: "T2" }))).own_model; t.near(narrow.lo, 0.5 / 1.5, "bounds closer than the band of the tier become the band, below"); t.near(narrow.hi, 0.75, "and above");
   D.classes.forEach(cls => { const c = page.classEstimate(cls), e = run({ model: page.OWN, own_model: c }); t.same([e.problems, e.config.model.anchored, e.config.model.tier], [[], true, "T4"], "class estimate " + cls); });
+});
+
+test("Rows, places and classes have the right words", t => {
+  const kinds = { placeholder: m => m.anchored, derived: m => m.derived && !m.anchored, published: m => !m.derived && !m.anchored };
+  Object.keys(kinds).forEach(k => page.MODELS.filter(kinds[k]).forEach(m => t.same(page.basisOf(m), k, "the basis of " + m.model)));
+  t.same([run(own("Mine")), run({ model: page.OWN, own_model: page.classEstimate("Mid") })].map(e => page.basisOf(e.config.model)), ["own", "placeholder"], "the basis of a figure of your own");
+  const grid = { label: "Our grid", ci: 35, ewif: 1 }, site = { pue: 1.2, wue: 0 }, words = patch => [page.regionWords(make(patch)), page.facilityWords(make(patch))];
+  t.same([words({}), words({ region: "Germany", facility: "On-premises (legacy)" }), words({ region: page.OWN, own_region: grid, facility: page.OWN, own_facility: site }), words({ region: page.OWN, facility: page.OWN })],
+    [["region not known", "data centre not known"], ["Germany", "On-premises (legacy)"], ["Our grid (35 g CO₂e/kWh)", "My own facility (PUE 1.2)"], ["My own region", "My own facility"]], "places in words");
+  // A value of your own that is no longer chosen is not part of a link.
+  t.ok(!/(^|&)(ci|ew|rn|pue|wue|oe)=/.test(page.encodeUseCase(make({ region: "Germany", own_region: grid, own_facility: site, own_model: own("x").own_model }))), "a link holds only what is chosen");
+  // FRAMEWORK §5.1: up to 100, 100 to 500, 500 to 2,000, and above 2,000.
+  t.same([0, 1, 100, 100.5, 499, 500, 500.5, 1999, 2000, 2000.5, 2001, 1e9].map(n => page.classFor(n).code).join(""), "LLLSSSHHHRRR", "the class by output tokens, and the stricter one at a shared limit");
+  D.grading.forEach(g => t.same(page.classFor(g.tout).code, g.code, "the typical length of the class " + g.name));
+  t.same([page.classFor(-1), page.classFor(NaN)], [null, null], "no class without a count");
+  const long = "x".repeat(600), cut = page.cleanUseCase(make({ name: long, owner: long, evidence: [long, "", ""], region: page.OWN, own_region: { label: long, ci: 1, ewif: 1 }, ...own(long, { source: long }) }));
+  t.same([cut.name, cut.owner, cut.evidence[0], cut.own_region.label, cut.own_model.label, cut.own_model.source].map(x => x.length), [120, 120, 500, 80, 120, 300], "the longest texts that are kept");
 });
 
 test("Invalid input is named and never becomes a result", t => {
@@ -155,7 +156,11 @@ test("Invalid input is named and never becomes a result", t => {
   ];
   bad.forEach(([patch, field, message]) => { const e = run(patch); t.same([e.problems, e.result], [[{ field, message }], null], say(patch)); });
   ["__proto__", "constructor", "toString"].forEach(k => t.ok(run({ model: k }).result === null && run({ region: k }).result === null && run({ facility: k }).result === null, k + " is not a row"));
-  [{ requests: 0 }, { tokens_in: 0 }, { market_ci: 0 }, { cache: 1 }, { adder: 0 }].forEach(p => t.same(run(p).problems, [], say(p) + " is allowed"));
+  // Both ends of what may be entered, and the first step beyond them.
+  const site = (k, v) => ({ facility: page.OWN, own_facility: Object.assign({ pue: 1.2, wue: 1 }, { [k]: v }) }), grid = (k, v) => ({ region: page.OWN, own_region: Object.assign({ label: "", ci: 400, ewif: 1 }, { [k]: v }) }), energy = v => own("x", { e_out: v, lo: v, hi: v });
+  [["tokens_out", 1, 1e9], ["tokens_in", 0, 1e9], ["requests", 0, 1e12], ["cache", 0, 1], ["adder", 0, 1], ["market_ci", 0, 5000], ["users", 1, 1e12], ["requests_per_outcome", 0.001, 1e12]].map(([k, lo, hi]) => [k, lo, hi, v => ({ [k]: v })])
+    .concat([["pue", 1, 10], ["wue", 0, 100]].map(([k, lo, hi]) => [k, lo, hi, v => site(k, v)]), [["ci", 0, 5000], ["ewif", 0, 1000]].map(([k, lo, hi]) => [k, lo, hi, v => grid(k, v)]), [["e_out", 1e-6, 1e4, energy]])
+    .forEach(([k, lo, hi, patch]) => t.same([lo, hi, lo - 1e-9 * Math.max(1e-3, lo) - 1e-12, hi * (1 + 1e-9)].map(v => run(patch(v)).problems.length), [0, 0, 1, 1], "the limits of " + k));
 });
 
 test("Without a valid request count only the totals are missing (P4)", t => {
@@ -183,8 +188,25 @@ test("A link restores every input exactly", t => {
   });
 });
 
+const LATE = "The end of this link is missing. A message may have cut it off. What is missing has its usual starting value.";
+test("A link that another program has changed", t => {
+  const next = generator(page, 3);
+  const twice = { "with &amp; for &": s => s.replace(/&/g, "&amp;"), "encoded once more": encodeURIComponent, "with its percent signs encoded once more": s => s.replace(/%/g, "%25") };
+  NASTY.concat(NUMBER_LIKE, "100%", "5%25 off", "a=b&c=d", "&amp;", "%3D").map(name => make({ name, owner: name })).concat(Array.from({ length: 300 }, () => next.use())).forEach(u => {
+    const link = page.encodeUseCase(u);
+    t.same(page.repairLink(link), link, "a whole link stays as it is");
+    Object.keys(twice).forEach(how => t.same(page.decodeUseCase(twice[how](link)), page.decodeUseCase(link), how));
+  });
+  t.same(["100%", "%3D%", "a=%25%", "", "a=1&b"].map(page.repairLink), ["100%", "%3D%", "a=%25%", "", "a=1&b"], "what cannot be repaired stays as it is");
+  // Wherever a message cuts a link off, the page says so, as long as a number can be lost with it.
+  const link = page.encodeUseCase(make({ name: "Support", requests: 250000, region: "France", frugality: [true, false, null] })), whole = link.indexOf("&fr=") + 7, wrong = [];
+  for (let n = link.indexOf("&m=") + 4; n <= link.length; n++) if ((page.decodeUseCase(link.slice(0, n)).notices.indexOf(LATE) >= 0) !== (n < whole)) wrong.push(link.slice(0, n));
+  t.same(wrong, [], "cut links");
+  ["q=5", "a=25&c=0", ""].forEach(s => t.same(page.decodeUseCase(s).notices, [], "a few inputs written by hand: " + s));
+});
+
 test("Links of 2.2 still open", t => {
-  const open = link => page.decodeUseCase(link), base = "&f=Unknown+%28API+default%29&r=Global+average&a=25&c=0";
+  const open = link => page.decodeUseCase(link), base = "&f=Unknown+%28API+default%29&r=Global+average&a=25&c=0&fr=---";
   t.same(open("m=GPT-5.6+Terra&t=S&ti=500&to=300&q=10000" + base), { use: make({ model: "GPT-5.6 Terra" }), notices: [] }, "the default of 2.2");
   const full = open("m=Claude+Opus+5&t=H&ti=1500&to=800&q=25000&f=Hyperscale+cloud+%28typical%29&r=France&a=30&c=40&mci=41.5&fr=101");
   t.same(full, { use: make({ model: "Claude Opus 5", task: "H", tokens_in: 1500, tokens_out: 800, requests: 25000, facility: "Hyperscale cloud (typical)", region: "France", adder: 0.3, cache: 0.4, market_ci: 41.5, frugality: [null, false, null] }),
@@ -205,11 +227,11 @@ test("A damaged or outdated link says what is wrong", t => {
     t.same(open(link).notices, ["The link carries “" + word + "” where a number belongs."], link); t.same(fields(link), [field], link + " has no result");
   });
   const swap = (what, was, now) => ["The link names the " + what + " “" + was + "”, which is not in this version. “" + now + "” is used instead."];
-  t.same(open("m=GPT-9").notices, swap("model", "GPT-9", D.defaults.model), "unknown model"); t.same(open("m=GPT-9").use.model, D.defaults.model, "the default model stands in");
+  t.same(open("m=GPT-9&fr=---").notices, swap("model", "GPT-9", D.defaults.model), "unknown model"); t.same(open("m=GPT-9").notices.length, 2, "unknown model in a link that is cut off"); t.same(open("m=GPT-9").use.model, D.defaults.model, "the default model stands in");
   t.same(open("r=Atlantis").notices, swap("region", "Atlantis", "Global average"), "unknown region"); t.same(open("f=Shed").notices, swap("facility profile", "Shed", "Unknown (API default)"), "unknown facility");
   t.same(open("t=Z").notices, ["The link names the task class “Z”, which does not exist. Standard is used instead."], "unknown class");
   t.same(open("v=2.2.0").notices, ["This link was made with GAIA 2.2.0. The result can differ, because this is version " + D.version + "."], "older version");
-  t.same([open("v=" + D.version).notices, open("v=%3Cscript%3E").notices, open("fr=12").use.frugality], [[], [], [null, null, null]], "nothing to say");
+  t.same([open("v=" + D.version).notices, open("v=%3Cscript%3E").notices, open("v=1.1." + "1".repeat(3000)).notices, open("fr=12").use.frugality, open("fr=0").use.frugality], [[], [], [], [null, null, null], [null, null, null]], "nothing to say");
   ["__proto__", "constructor", "toString"].forEach(k => t.same([open("m=" + k).use.model, open("r=" + k).use.region, open("t=" + k).use.task], [D.defaults.model, "Global average", "S"], k + " is no row"));
   const out = (name, value) => "The plan in the link sets “" + name + "” to “" + value + "”, which cannot be used. This measure is left out.";
   t.same(open("xright_size=GPT-9&xclean_region=Atlantis&xcache=5&xoutput_length=0").notices, [out("Smaller model", "GPT-9"), out("Cleaner grid region", "Atlantis"), out("Shorter output", "0"), out("Prompt cache", "5")], "unknown names and numbers in a plan");
@@ -249,17 +271,18 @@ test("A carbon-free grid of your own survives the export", t => {
 });
 test("A row that cannot be computed keeps what was entered", t => {
   const u = make({ name: "Half done", tokens_out: null, frugality: [true, false, null], evidence: ["Log of March", "", ""], plan: { cache: 0.6 }, review: "2027-01-15", owner: "Search team" });
-  const mine = Object.assign(page.copyUseCase(u), own("Our model"));
+  const mine = Object.assign(page.copyUseCase(u), own("Our model"), { region: page.OWN, own_region: { label: "Our grid", ci: 35, ewif: 1 }, facility: page.OWN, own_facility: { pue: 1.2, wue: 0.5 } });
   [["JSON", reload([u, mine])], ["CSV", page.readUsage(page.recordsCSV([u, mine].map(page.evaluate), false)).uses]].forEach(([how, got]) => {
-    ["tokens_out", "frugality", "evidence", "plan", "review", "owner"].forEach(k => t.same(got[0][k], u[k], how + ", " + k)); t.same([got[1].model, got[1].own_model], [mine.model, mine.own_model], how + ", own figure"); });
+    ["tokens_out", "frugality", "evidence", "plan", "review", "owner"].forEach(k => t.same(got[0][k], u[k], how + ", " + k)); ["model", "own_model", "region", "own_region", "facility", "own_facility"].forEach(k => t.same(got[1][k], mine[k], how + ", " + k)); });
 });
 test("Files of 2.2 can be loaded", t => {
   const rows = JSON.parse(fixture("gaia-2.2/storage.json")), want = rows.map(r => make({ name: r.name, model: r.model, task: r.task, region: r.region, facility: r.facility, tokens_in: r.tIn, tokens_out: r.tOut, requests: r.q }));
   t.same(rows.map(page.fromOldRow), want, "the stored portfolio");
   t.same(page.readUsage(fixture("gaia-2.2/portfolio.json")).uses, want, "portfolio JSON"); t.same(page.readUsage(fixture("gaia-2.2/portfolio.csv")).uses, want, "portfolio CSV");
   const one = make({ model: "Claude Opus 5", task: "H", tokens_in: 1500, tokens_out: 800, requests: 25000, facility: "Hyperscale cloud (typical)", region: "France", adder: 0.3, cache: 0.4, market_ci: 41.5 });
-  t.same(page.readUsage(fixture("gaia-2.2/assessment.json")).uses, [one], "assessment JSON");
-  t.same(page.readUsage(fixture("gaia-2.2/assessment.csv")).uses, [one], "assessment CSV");
+  // Such a file carries the flag, and not the answers that lead to it.
+  ["json", "csv"].forEach(end => { const f = page.readUsage(fixture("gaia-2.2/assessment." + end)); t.same(f.uses, [one], "assessment " + end); t.same(f.notes, ["The file gives the fit-for-purpose flag F1 without the answers behind it, so the three questions are open."], "its flag, " + end); });
+  t.same(page.readUsage(fixture("gaia-2.2/portfolio.json")).notes, [], "a portfolio carries none");
   const cmp = page.readUsage(fixture("gaia-2.2/comparison.csv")).uses;
   t.same(cmp.map(u => u.name), ["Current setup", "Right-sized + clean grid", "Claude Opus 5 · France"], "names in the comparison CSV"); t.same(cmp.map(u => u.model), ["Claude Opus 5", "DeepSeek-V4-Flash", "Claude Opus 5"], "models in the comparison CSV");
 });
@@ -274,7 +297,7 @@ test("The CSV template can be filled in by hand", t => {
   t.ok(page.problemsOf(got[1]).some(p => p.field === "model"), "a row without a model must be corrected, not computed with " + got[1].model);
 });
 test("Other files are not taken for GAIA files", t => {
-  ["{}", "[]", '{"inputs":{}}', '{"use_cases":[]}', '[{"format":"gaia-report/1"}]'].forEach(s => t.same(page.usesFromGaia(JSON.parse(s)), null, s));
+  ["{}", "[]", "null", "5", '"text"', '{"inputs":{}}', '{"inputs":{"model":"GPT-4o"}}', '{"use_cases":[]}', '[{"format":"gaia-report/1"}]'].forEach(s => t.same(page.usesFromGaia(JSON.parse(s)), null, s));
   t.throws(() => page.readUsage("  "), "The file is empty.", "empty file"); t.throws(() => page.readUsage('{"a":'), "This is not valid JSON.", "half a file"); t.throws(() => page.readUsage("model,tokens_out\n"), "No rows found in this file.", "only a header");
 });
 
@@ -287,7 +310,7 @@ test("Every export is valid against the schema", t => {
   const reports = [[], [page.blankUseCase()], broken.map(make), [make(metered), make(Object.assign({ tokens_out: 0 }, metered))]].concat(Array.from({ length: 150 }, () => Array.from({ length: Math.floor(next.number() * 5) }, () => Object.assign(next.use(), next.chance(0.2) ? next.pick(broken) : {}))))
     .map(list => page.buildReport(list.map(page.evaluate), Object.assign(page.blankMeta(), { organisation: next.pick(NASTY), deviations: next.pick(NASTY) })));
   const out = validate(reports);
-  checks += reports.length - 1;
+  t.count(reports.length - 1);
   t.ok(out.status === 0, "exports of the page", (out.stdout + out.stderr).split("\n").slice(0, 8).join("\n    "));
   // The schema has to refuse what it does not describe.
   const good = JSON.stringify(reports[1]), spoil = fn => { const r = JSON.parse(good); fn(r, r.use_cases[0]); return r; };
@@ -317,6 +340,48 @@ test("The report adds up and names its gaps", t => {
   t.same(page.gapsOf([]), ["There is no use case yet."], "an empty portfolio");
 });
 
+test("Every kind of gap is counted in words", t => {
+  const ready = make(Object.assign(own("Ours"), { region: page.OWN, own_region: { label: "Our grid", ci: 35, ewif: 1 }, market_ci: 12, frugality: [true, true, true], evidence: ["Minutes", "Trial", "Cap"], plan: { batch: true }, review: "2099-01-15" }));
+  const always = page.CURRENT.find(m => m.reasoning === "always"), unsourced = D.regions.find(r => !r.ewif_source && r.region !== D.defaults.region), global = D.regions.find(r => r.region === D.defaults.region);
+  const water = ["1 use case is in a region whose off-site water factor has no recorded source.", "2 use cases are in regions whose off-site water factor has no recorded source."], none = ["", ""];
+  t.same(page.gapsOf([page.evaluate(ready)]), [], "a use case without a gap");
+  [[{ market_ci: null }, "1 use case has no market-based carbon factor, so only location-based carbon is reported for it.", "2 use cases have no market-based carbon factor, so only location-based carbon is reported for them."], [{ frugality: [true, null, true] }, "1 use case has an unanswered fit-for-purpose question.", "2 use cases have unanswered fit-for-purpose questions."],
+    [{ evidence: ["", "", ""] }, "1 use case passes the right-sizing question without a note of the test behind it.", "2 use cases pass the right-sizing question without a note of the test behind it."], [{ plan: {} }, "1 use case has no reduction measure chosen.", "2 use cases have no reduction measure chosen."],
+    [{ review: "" }, "1 plan has no review date.", "2 plans have no review date."], [{ review: "2020-01-31" }, "1 review date has passed.", "2 review dates have passed."],
+    [{ model: always.model, own_model: null }, "1 use case has a model that always reasons, but not the Reasoning class. If its hidden reasoning tokens are not counted, the result is too low.", "2 use cases have a model that always reasons, but not the Reasoning class. If the hidden reasoning tokens are not counted, the results are too low."],
+    [{ model: always.model, own_model: null, task: "R", tokens_in: always.ctx_tokens }, "1 use case has more tokens per request than its model can take.", "2 use cases have more tokens per request than their model can take."],
+    [{ region: global.region, own_region: null }].concat(["1 use case uses the global average grid because its region is not known.", "2 use cases use the global average grid because their region is not known."]).concat(global.ewif_source ? [none] : [water]), ...(unsourced ? [[{ region: unsourced.region, own_region: null }].concat(water)] : [])]
+    .forEach(([patch, one, two, before]) => [1, 2].forEach(n => t.same(page.gapsOf(Array(n).fill(page.evaluate(Object.assign(page.copyUseCase(ready), patch)))), (before && before[n - 1] ? [before[n - 1]] : []).concat(n === 1 ? one : two), "gaps of " + n + " with " + say(patch))));
+  const broken = Array.from({ length: 7 }, (_, i) => run({ name: "B" + i, tokens_out: 0 })), said = page.gapsOf(broken);
+  t.same([said.length, said[4], said[5], page.gapsOf(broken.slice(1))[5]], [6, "“B4” cannot be computed and is left out of the totals. Enter 1 to 1 billion output tokens per request.", "2 more use cases cannot be computed and are left out of the totals.", "1 more use case cannot be computed and is left out of the totals."], "the first five are named");
+});
+test("The report says what was computed", t => {
+  // Two use cases worked by hand with figures of their own, one in an unknown region and one without a plan. The last two have no requests, so they add nothing to the totals.
+  const lever = id => D.mitigation.find(l => l.id === id).lever, clean = page.CLEANEST, global = D.regions.find(r => r.region === D.defaults.region), meter = own("Meter A", { e_out: 0.5, lo: 0.4, hi: 0.66, source: "Meter log, week 40" });
+  const bot = make(Object.assign({ name: "Support bot", region: page.OWN, own_region: { label: "Our grid", ci: 35, ewif: 1.5 }, facility: page.OWN, own_facility: { pue: 1.2, wue: 0.4 }, market_ci: 12, deployment: "own", frugality: [true, true, true], plan: { output_length: 150, meter: true }, owner: "Ada", review: "2099-01-15" }, meter));
+  const draft = make(Object.assign({ name: "Drafting", task: "H", tokens_in: 2000, tokens_out: 1000, cache: 0.5, requests: 2000, adder: 0.3, region: page.OWN, own_region: { label: "", ci: 400, ewif: 2.4 }, facility: page.OWN, own_facility: { pue: 1.5, wue: 1 }, deployment: "cloud", frugality: [true, false, null], plan: { batch: true, disclosure: true } }, own("Benchmark B", { e_out: 1, lo: 0.5, hi: 2, tier: "T3", source: "Lab report" })));
+  const night = make({ name: "Night job", requests: 0, plan: { clean_region: clean.region }, owner: "Bo" }), idea = Object.assign(page.copyUseCase(bot), { name: "Idea", requests: 0, plan: {}, owner: "Cy", review: "", deployment: "api" });
+  const blocks = page.reportBlocks([bot, draft, night, idea].map(page.evaluate), Object.assign(page.blankMeta(), { title: "Our report", organisation: "Acme", period: "November 2026", deviations: "None" })), head = b => b.head.map(c => c.label || c);
+  const under = (title, from) => { const list = from || blocks, i = list.findIndex(b => b.type === "h2" && b.text === title), rest = list.slice(i + 1), end = rest.findIndex(b => b.type === "h2"); return end < 0 ? rest : rest.slice(0, end); }, tables = (title, from) => under(title, from).filter(b => b.type === "table"), row = (b, name) => b.rows.find(r => r[0] === name);
+  t.same(blocks.slice(0, 2), [{ type: "title", text: "Our report", items: "Our report", head: "Our report", rows: undefined }].concat(blocks[1]), "the title"); t.same(blocks[1].items.map(f => f[0]), ["Organisation", "Period", "Assessed on", "Method and data"], "facts that were given");
+  t.ok(page.toMarkdown(blocks).indexOf("# Our report\n\n**Organisation:** Acme  \n**Period:** November 2026  \n**Assessed on:** ") === 0, "its first lines as Markdown", page.toMarkdown(blocks).slice(0, 200)); t.ok(under("1. Inventory and boundary").some(b => b.text === "Deviations: None"), "deviations from the boundary");
+  t.same([bot, draft].map(u => row(tables("1. Inventory and boundary")[0], u.name)), [["Support bot", "Meter A", "Standard", "Own hardware", "Our grid (35 g CO₂e/kWh)", "My own facility (PUE 1.2)", "500 / 300", "10,000"], ["Drafting", "Benchmark B", "Heavy", "Rented cloud servers", "My own region (400 g CO₂e/kWh)", "My own facility (PUE 1.5)", "2,000 / 1,000, 50% of the input cached", "2,000"]], "inventory");
+  const per = tables("2. Intensity per request")[0]; t.same(head(per), ["Use case", "Energy, Wh", "Location-based carbon, mg CO₂e", "Market-based carbon, mg CO₂e", "Water, mL", "SCI score, mg CO₂e", "Evidence"], "one unit in each column");
+  t.same([bot, draft].map(u => row(per, u.name)), [["Support bot", "0.21 (0.168 to 0.277)", "7.35 (5.88 to 9.7)", "2.52 (2.02 to 3.33)", "0.385 (0.308 to 0.508)", "9.19 (7.35 to 12.1)", "T1"], ["Drafting", "1.65 (0.825 to 3.3)", "660 (330 to 1,320)", "not provided", "5.06 (2.53 to 10.1)", "858 (429 to 1,720)", "T3"]], "per request");
+  const [sums, scopes] = tables("3. Totals per month"); t.same(sums.rows, [["Energy", "3.33", "5.4", "9.37", "kWh", "64.8 kWh"], ["Operational carbon, location-based", "0.719", "1.39", "2.74", "kg CO₂e", "16.7 kg CO₂e"], ["Operational carbon, market-based", "–", "not provided for every use case", "–", "", "–"], ["Embodied carbon", "0.213", "0.414", "0.816", "kg CO₂e", "4.97 kg CO₂e"], ["Water", "8.14", "14", "25.3", "L", "168 L"]], "totals, and twelve times the month");
+  t.same(scopes.rows, D.deployments.map(d => [d.name, d.scope].concat({ api: ["0 kWh", "0 kg CO₂e"], cloud: ["3.3 kWh", "1.32 kg CO₂e"], own: ["2.1 kWh", "73.5 g CO₂e"] }[d.id])), "by deployment");
+  const advice = (grade, flag) => page.engine.guidance(grade, flag, D.guidance); t.same([bot, draft].map(u => row(tables("4. Grade and fit for purpose")[0], u.name)), [["Support bot", "A", "A", "F0", advice("A", "F0")], ["Drafting", "B", "A to C", "Not assessed", advice("B", "Not assessed")]], "judgement");
+  t.same(tables("5. Data quality")[0].rows, [["T1 Measured", "2", "38.9%"], ["T2 Disclosed", "0", "0%"], ["T3 Benchmarked", "1", "61.1%"], ["T4 Modelled", "1", "0%"]], "evidence by share of energy"); t.ok(under("5. Data quality").some(b => b.text === "Steps to better evidence: Drafting (ask the provider for a measured figure)."), "steps to better evidence");
+  t.same(tables("6. Commitments")[0].rows, [["Support bot", lever("output_length") + ": 300 → 150 output tokens per request", "−42.9%", "Ada", "2099-01-15"], ["Drafting", lever("batch"), "no direct saving", "–", "–"], ["Drafting", lever("disclosure"), "no direct saving", "–", "–"],
+    ["Night job", lever("clean_region") + ": " + global.region + " (" + page.sig(global.ci) + " g/kWh) → " + clean.region + " (" + page.sig(clean.ci) + " g/kWh)", "lower, size not known", "Bo", "–"], ["Idea", "No measure chosen yet", "–", "Cy", "–"]], "commitments");
+  const sources = tables("7. Sources and vintages")[0].rows, factor = (what, name) => sources.find(r => r[0] === what && r[1] === name), user = "Entered by the user", share = "Embodied carbon, share of operational carbon";
+  t.same([factor("Model energy, Wh per 1,000 output tokens", "Meter A"), factor("Grid, g CO₂e/kWh", "Our grid"), factor("Market-based factor, g CO₂e/kWh", "Support bot"), factor(share, "Drafting"), factor(share, "Default"), factor("Grid, g CO₂e/kWh", global.region)].map(r => r.slice(2)), [["0.5 (0.4 to 0.66)", "–", "Meter log, week 40"], ["35", "–", user], ["12", "–", user], ["30%", "–", user], ["25%", "–", D.constants.embodied_adder.source], [page.sig(global.ci), global.vintage, global.source]], "sources");
+  const alone = page.reportBlocks([page.evaluate(bot)], page.blankMeta()); t.same(tables("3. Totals per month", alone)[0].rows[2], ["Operational carbon, market-based", "20.2", "25.2", "33.3", "g CO₂e", "0.302 kg CO₂e"], "market-based carbon when every use case has it");
+  const own2 = page.reportBlocks([page.evaluate(Object.assign(page.copyUseCase(draft), { plan: { meter: true } }))], page.blankMeta()); t.ok(under("5. Data quality", own2).some(b => b.text === "Steps to better evidence: Drafting (meter the deployment)."), "a meter as the step");
+  const empty = page.reportBlocks([], page.blankMeta()), nothing = page.buildReport([], page.blankMeta()); t.ok(under("6. Commitments", empty).some(b => b.text === "None yet."), "no commitments"); t.same([tables("6. Commitments", empty).length, nothing.totals_per_month.carbon_market_kg, tables("5. Data quality", empty)[0].rows[0]], [0, null, ["T1 Measured", "0", "–"]], "a report without use cases");
+  t.same([page.evidenceWords({ tier: "T4", anchored: true }), page.evidenceWords({ tier: "T1" })], ["Modelled, placeholder", "Measured"], "the evidence in words");
+});
+
 test("The exports say what a reader needs", t => {
   const day = new Date().toISOString().slice(0, 10), e = run({ name: "Cached", cache: 0.4, adder: 0.3 }), doc = list => page.toMarkdown(page.reportBlocks(list, page.blankMeta()));
   t.ok(/\| 500 \/ 300, 40% of the input cached \|/.test(doc([e])), "the report names the cached share", doc([e]).slice(0, 1200));
@@ -328,6 +393,8 @@ test("The exports say what a reader needs", t => {
   // A viewer of Markdown shows a name and does not follow it.
   const text = doc([run({ name: "<img src=x> [click](https://example.org) \x60code\x60" })]);
   t.ok(text.indexOf("&lt;img src=x> \\[click](https://example.org) \\\x60code\\\x60") >= 0, "a name stays a name", text.split("\n").find(l => /img/.test(l)));
+  const line = name => doc([run({ name })]).split("\n").find(l => l[0] === "|" && /GPT|Standard/.test(l)).split(" | ")[0].slice(2);
+  [["snake_case __init__ *new* ~~old~~ $5", "snake\\_case \\_\\_init\\_\\_ \\*new\\* \\~\\~old\\~\\~ \\$5"], ["R&D &lt;b&gt; & more", "R&D &amp;lt;b&amp;gt; & more"], ["see https://example.org/a_b/~c?x=1&y=2 and a_b", "see https://example.org/a_b/~c?x=1&y=2 and a\\_b"]].forEach(([name, want]) => t.same(line(name), want, "no sign of a name is lost"));
   t.same(page.volumeWords(make({ requests: null })), "requests per month not entered", "a blank number of requests in words");
   t.same([page.reviewWords(make({ review: "2020-01-31" })), page.gapsOf([run({ review: "2020-01-31" })]).filter(x => /review/.test(x))], ["The review was due on 2020-01-31.", ["1 review date has passed."]], "a review date that has passed");
   // A meter figure of a model with closed weights keeps its reading, a class estimate keeps its class.
@@ -345,9 +412,18 @@ test("A plan has a joint effect, not a sum", t => {
   t.same(page.withPlan(make({ tokens_out: 9000 }), { reasoning_budget: 2000, output_length: 4500 }).tokens_out, 2000, "the tighter of two token limits counts");
   t.same(page.withPlan(make({ tokens_out: 9000 }), { reasoning_budget: 2000, output_length: 1500 }).tokens_out, 1500, "the tighter of two token limits counts, other way round");
   t.same(page.withPlan(base, { meter: true, batch: true }), base, "a measure without a setting changes nothing");
+  const effect = patch => { const e = run(Object.assign({}, base, patch)); return page.planEffect(e, page.leversFor(e)); }, here = { region: page.OWN, own_region: { label: "Our grid", ci: 400, ewif: 1 } }, both = effect(Object.assign({ plan }, here));
+  t.near(both.change.carbon, 0.0576 * page.REGION_ROW.Norway.ci / (0.126 * 400) - 1, "the plan as one change"); t.same([both.chosen.map(l => l.id).sort(), both.known("carbon"), effect({ plan }).known("carbon"), effect({ plan }).known("energy")], [Object.keys(plan).sort(), true, false, true], "whether its size is known");
+  t.same([effect({ plan: { batch: true } }).change, effect({}).change, effect({}).chosen], [null, null, []], "a plan without an effect to compute");
+  // In the report the single effects stand under each other, so the joint one has to follow them.
+  const part6 = uses => { const b = page.reportBlocks(uses.map(u => run(Object.assign({}, base, u))), page.blankMeta()), i = b.findIndex(x => x.text === "6. Commitments"); return [b[i + 1].rows.map(r => r.slice(0, 3)), b[i + 2].text]; }, all = "All measures of this use case together";
+  const [rows, note] = part6([Object.assign({ name: "Both", plan }, here), { name: "One", plan: { cache: 0.8, batch: true } }, { name: "Open", plan: { cache: 0.8, clean_region: "Norway" } }]);
+  t.same([rows.map(r => r[0]).join(), rows[3], rows.filter(r => r[1] === all).map(r => r[0])], ["Both,Both,Both,Both,One,One,Open,Open,Open", ["Both", all, page.pct(both.change.carbon)], ["Both", "Open"]], "a line for the measures of one use case together");
+  t.same([rows[8], note], [["Open", all, "lower, size not known"], "Single effects do not add up. The line for all measures calculates them together."], "its size is not known when that of one measure is not"); t.same(part6([{ plan: { cache: 0.8, batch: true } }])[1], "7. Sources and vintages", "nothing to add up");
   // A measure never makes the result worse than it is today.
   t.same([page.withPlan(make({ cache: 0.9 }), { cache: 0.5 }).cache, page.withPlan(make({ tokens_out: 100 }), { output_length: 400 }).tokens_out], [0.9, 100], "a target below today's cached share, a cap above today's length");
   ["", null, "abc", true, NaN].forEach(v => ["cache", "output_length", "reasoning_budget", "right_size", "clean_region"].forEach(id => t.same(page.cleanSetting(id, v), null, id + " set to " + say(v))));
+  t.same([page.cleanSetting("cache", 1), page.cleanSetting("cache", 0), page.cleanSetting("cache", 1.01), page.cleanSetting("output_length", 1), page.cleanSetting("output_length", 0.5)], [1, 0, null, 1, null], "the ends of a setting");
   t.same(page.cleanPlan({ right_size: "GPT-9", clean_region: "Atlantis", cache: 7, output_length: "abc", meter: 1, constructor: 1, nonsense: 1 }), { meter: true }, "unknown settings are dropped");
 });
 test("No suggested measure raises the footprint", t => {
@@ -360,6 +436,7 @@ test("No suggested measure raises the footprint", t => {
         t.ok(to.reasoning !== "always" || m.reasoning === "always", l.id + " leads to a model that always reasons", m.model + " to " + l.value);
         t.ok(to.openness !== "open" || m.openness === "open" || /someone has to host it/.test(l.note), l.id + " does not say that an open model needs a host", m.model + " to " + l.value);
         t.same(l.comparable, page.basisOf(m) === page.basisOf(to), l.id + " compares figures of the same kind only");
+        t.ok(l.change.energy < 0 && to.e_out < m.e_out, l.id + " names a model that saves nothing", m.model + " to " + l.value);
       }
       if (l.id === "clean_region" && l.change) t.same(l.comparable, region !== "Global average", "the size of a cleaner region is known only when the region is");
     });
@@ -370,119 +447,51 @@ test("No suggested measure raises the footprint", t => {
   t.same([cap.value, cap.text], [2000, "6,000 → 2,000 output tokens per request"], "the reasoning budget changes the output only"); t.near(cap.change.energy, 3200 / 7200 - 1, "its effect");
   t.same(page.leversFor(run({ tokens_in: 100, tokens_out: 100 })).find(l => l.id === "reasoning_budget").why, "This use case has no long reasoning output to cap.", "not offered for a short answer");
 });
-
-/* --------------------------------------------------------------- usage */
-const imported = (name, per) => { const f = page.readUsage(typeof name === "string" ? fixture(name) : name.text), s = page.summarise(f.rows, f.mapping); return { f, s, uses: s.lines.map(l => page.useFromLine(l, page.matchModel(l.model).model, s.days, per || 300)) }; };
-const lineOf = l => [l.model, l.group, l.input, l.cached, l.output, l.requests], useOf = u => [u.name, u.model, u.task, u.tokens_in, u.tokens_out, u.requests, Number(u.cache.toFixed(6))];
-test("Provider usage files are read as documented", t => {
-  const o = imported("openai-completions.json");
-  t.same([o.f.source, o.s.days], ["OpenAI", 2], "OpenAI: two daily buckets");
-  t.same(o.s.lines.map(lineOf), [["gpt-5.6-terra", "", 900000, 0, 2700000, 900], ["gpt-4o-mini-2024-07-18", "", 8000000, 5000000, 1600000, 8000]], "OpenAI: cached tokens are part of the input");
-  t.same(o.uses.map(useOf), [["gpt-5.6-terra", "GPT-5.6 Terra", "R", 1000, 3000, 13697, 0], ["gpt-4o-mini-2024-07-18", "GPT-4o mini", "S", 1000, 200, 121750, 0.625]], "OpenAI: scaled to a month of 30.4375 days");
-  const a = imported("anthropic-usage-report.json");
-  t.same([a.f.source, a.s.days], ["Anthropic", 2], "Anthropic usage report");
-  t.same(a.s.lines.map(lineOf), [["claude-opus-5", "", 2000000, 1200000, 400000, 0], ["claude-haiku-4-5-20251001", "", 1200000, 0, 90000, 0]], "Anthropic: cache reads and cache writes are added to the input");
-  t.same(a.uses.map(useOf), [["claude-opus-5", "Claude Opus 5", "S", 1500, 300, 20292, 0.6], ["claude-haiku-4-5-20251001", "Claude Haiku 4.5", "S", 4000, 300, 4566, 0]], "Anthropic: no request count, so 300 output tokens each");
-  const b = imported("anthropic-analytics.json");
-  t.same([b.f.source, b.s.days, b.s.skipped.no_output, b.s.lines.map(lineOf)], ["Anthropic", 2, 1, [["claude-sonnet-5", "", 8000000, 5500000, 1600000, 8000]]], "Anthropic analytics");
-  t.same(b.uses.map(useOf), [["claude-sonnet-5", "Claude Sonnet 5", "S", 1000, 200, 121750, 0.6875]], "Anthropic analytics, use case");
-  // Energy is linear in tokens, so the monthly total does not depend on how the requests are cut.
-  const monthly = [100, 300, 4000].map(per => page.evaluate(imported("anthropic-usage-report.json", per).uses[0]).result.energy_month_kwh);
-  monthly.forEach(x => t.near(x, monthly[0], "monthly energy without a request count", 2e-3));
-});
-test("Traces count every model call once", t => {
-  const o = imported("otlp-traces.json");
-  t.same([o.f.source, o.s.skipped], ["OpenTelemetry", { other_operations: 3, no_output: 1 }], "agent, tool and embedding spans are left out");
-  t.same(o.s.lines.map(lineOf), [["gpt-5.6-terra-2026-07-09", "support-bot", 2400, 1800, 700, 2], ["gpt-5.6-luna", "ticket-router", 720, 0, 100, 2]], "one line per service and model");
-  t.near(o.s.days, 2, "days", 1e-4); t.same(o.uses.map(u => u.name), ["support-bot (gpt-5.6-terra-2026-07-09)", "ticket-router (gpt-5.6-luna)"], "names");
-  const l = imported("otel-spans.jsonl");
-  t.same([l.f.source, l.s.days, l.s.skipped.other_operations, l.s.lines.map(lineOf)], ["OpenTelemetry", 11, 1, [["claude-opus-5", "report-writer", 10000, 3000, 4000, 2]]], "one span per line");
-});
-test("Plain tables are read", t => {
-  const s = imported("gateway-semicolons.csv");
-  t.same([s.f.source, s.s.days, s.s.lines.map(lineOf)], ["Table", 2, [["gpt-5.6-luna", "", 3000000, 1000000, 400000, 2000], ["mistral-small-4", "", 400000, 0, 80500, 1000]]], "semicolons, decimal commas and grouped thousands");
-  const d = imported("gateway-daily.csv");
-  t.same([d.s.days, d.uses.map(useOf)], [3, [["gpt-5.6-terra", "GPT-5.6 Terra", "S", 800, 400, 3044, 0]]], "a bare date stands for the whole day");
-  const table = (text, what, want) => { const x = imported({ text }).s; t.same([x.days, x.lines.map(lineOf)], want, what); }, luna = [["gpt-5.6-luna", "", 1875000, 0, 250000, 1250]];
-  table('month,model,requests,input_tokens,output_tokens\n2026-10,gpt-5.6-luna,"1,250","1,875,000","250,000"\n', "a bare month stands for the whole month", [31, luna]);
-  table("month\tmodel\trequests\tprompt tokens\tcompletion tokens\r\n2026-12\tgpt-5.6-luna\t1 250\t1 875 000\t250 000\r\n", "tabs, and December ends in the next year", [31, luna]);
-  table("model;requests;input_tokens;output_tokens\ngpt-5.6-luna;1.250;1.875.000;250.000\n", "1.875.000 shows that dots group thousands in this table", [null, luna]);
-  table("day;model;requests;input_tokens;output_tokens;cost\n02.11.2026;gpt-5.6-luna;625;937.500;125.000;1,25\n03.11.2026;gpt-5.6-luna;625;937.500;125.000;1,25\n", "02.11. and 03.11. are two days in November", [2, luna]);
-  const u = page.readUsage(fixture("unknown-table.csv"));
-  t.same([u.source, u.mapping.model, u.mapping.output, u.rows[0].service], ["Table", "", "", "Search, internal"], "columns that nobody can guess stay open");
-  const map = Object.assign({}, u.mapping, { model: "name", output: "completion", input: ["prompt"], requests: "count", start: "when", group: "service" }), x = page.summarise(u.rows, map);
-  t.same([x.days, x.lines.map(lineOf)], [2, [["Acme LM 7", "Search, internal", 200000, 0, 50000, 500], ["GPT-5.6 Terra", "Drafting", 50000, 0, 25000, 50]]], "a table with columns named by hand");
-});
-test("Several pages of a report count as one", t => {
-  const one = JSON.parse(fixture("openai-completions.json")), two = JSON.parse(JSON.stringify(one));
-  two.data.forEach(b => { b.start_time += 172800; b.end_time += 172800; });
-  const want = [4, [["gpt-5.6-terra", "", 1800000, 0, 5400000, 1800], ["gpt-4o-mini-2024-07-18", "", 16000000, 10000000, 3200000, 16000]]];
-  [["a list of pages", JSON.stringify([one, two])], ["one page per line", JSON.stringify(one) + "\n" + JSON.stringify(two)]].forEach(([what, text]) => { const x = imported({ text }).s; t.same([x.days, x.lines.map(lineOf)], want, what); });
-  one.data.forEach(b => { b.result = b.results; delete b.results; });
-  t.same(imported({ text: JSON.stringify(one) }).s.lines.length, 2, "the field is called result in the schema and results in the example");
-});
-test("Model names of providers find their row", t => {
-  page.MODELS.forEach(m => t.same(page.matchModel(m.model), { model: m.model, sure: true }, "its own name"));
-  const sure = { "gpt-4o-mini-2024-07-18": "GPT-4o mini", "openai/gpt-4o-mini": "GPT-4o mini", "gpt-5.6-terra-2026-07-09": "GPT-5.6 Terra", "o3-2025-04-16": "o3", "claude-opus-5": "Claude Opus 5", "claude-haiku-4-5-20251001": "Claude Haiku 4.5",
-    "anthropic.claude-sonnet-4-5-20250929-v1:0": "Claude Sonnet 4.5", "us.anthropic.claude-haiku-4-5-20251001-v1:0": "Claude Haiku 4.5", "claude-3-7-sonnet-latest": "Claude 3.7 Sonnet", "models/gemini-2.5-flash": "Gemini 2.5 Flash",
-    "meta-llama/Llama-3.3-70B-Instruct": "Llama 3.3 70B", "deepseek-ai/DeepSeek-R1": "DeepSeek-R1", "qwen3-32b-fp8": "Qwen3 32B" };
-  Object.keys(sure).forEach(k => t.same(page.matchModel(k), { model: sure[k], sure: true }, k));
-  // A relative of a listed model may be offered, but a person has to agree.
-  ["gpt-5-mini", "gpt-4-0613", "o3-mini", "o3-pro", "mistral-large-2411", "claude-opus-4-20250514", "gpt", "whisper-1", "text-embedding-3-small", ""].forEach(k => t.same(page.matchModel(k).sure, false, say(k)));
-});
-
-/* --------------------------------------------------------------- lists */
-test("The Inventory of the workbook, saved as CSV, is read", t => {
-  const want = [make({ name: "Support bot", model: "GPT-5.6 Terra", requests: 24000, region: "Germany", facility: "Hyperscale cloud (typical)" }),
-    make({ name: "Drafting", model: "Gemma 4 31B", task: "H", tokens_in: 1500, tokens_out: 812.5, requests: 1200, region: "France", facility: "On-premises (legacy)", cache: 0.25, adder: 0.1, market_ci: 41.5, frugality: [true, false, true], evidence: ["Minutes of 4 March", "", ""] }),
-    make({ name: "No requests yet", model: "Claude Opus 5", task: "L", tokens_in: 300, tokens_out: 80, requests: null })];
-  ["points", "commas"].forEach(kind => {
-    const text = fixture("workbook-inventory-" + kind + ".csv"), f = page.readUsage(text);
-    t.same([f.kind, f.notes, f.uses], ["list", [], want], "titles above the headings, an example, empty rows and a breakdown below, with decimal " + kind);
-    t.throws(() => page.readUsage(text.split("\n").filter(l => !/^(Support bot|Drafting|No requests yet)/.test(l)).join("\n")), "This table holds only the example row. Write your use cases below it.", "the sheet as it is delivered");
+test("Which model a measure names", t => {
+  const day = m => m.released, closed = m => m.openness !== "open";
+  page.CURRENT.forEach(m => {
+    const [right, sparse] = ["right_size", "sparse"].map(id => page.leversFor(run({ model: m.model })).find(l => l.id === id)), lower = D.classes[D.classes.indexOf(m.cls) + 1];
+    const pool = page.CURRENT.filter(x => x.cls === lower && closed(x) === closed(m) && (x.reasoning !== "always" || m.reasoning === "always")), mine = pool.filter(x => x.provider === m.provider);
+    if (!lower) t.same(right.why, m.model + " is already in the smallest capability class.", "the smallest class");
+    else if (right.why) t.ok(/^No saving here: /.test(right.why) && !right.change, "why there is no smaller model", m.model + ": " + right.why);
+    else {
+      const to = page.MODEL_ROW[right.value], less = pool.filter(x => x.e_out < to.e_out).length, more = pool.filter(x => x.e_out > to.e_out).length;
+      t.ok(pool.indexOf(to) >= 0, "one class smaller, with the same kind of weights", m.model + " to " + to.model);
+      if (mine.length) t.ok(mine.indexOf(to) >= 0 && mine.every(x => day(x) <= day(to)), "the newest one of the same provider", m.model + " to " + to.model);
+      else t.ok(less <= pool.length / 2 && more <= pool.length / 2, "or the middle one of the class", m.model + " to " + to.model + ", " + less + " below and " + more + " above of " + pool.length);
+    }
+    const rivals = page.CURRENT.filter(x => x.cls === m.cls && x.arch === "MoE" && x.e_out < m.e_out && (x.reasoning !== "always" || m.reasoning === "always"));
+    t.same(sparse.value ? page.MODEL_ROW[sparse.value].e_out : null, rivals.length ? Math.min(...rivals.map(x => x.e_out)) : null, "the sparse model with the least energy");
+    t.same(sparse.why, rivals.length ? "" : "No sparse model in the " + m.cls.toLowerCase() + " class uses less energy than this one.", "why there is none");
   });
+  const best = page.CLEANEST; t.ok(D.regions.every(r => r.ci > best.ci || (r.ci === best.ci && r.ewif >= best.ewif)), "the cleanest grid, and at a tie the one with less water");
 });
-test("A list that a person keeps means what its headings say", t => {
-  const list = text => page.readUsage(text), one = (head, cells) => list(head + "\n" + cells + "\n"), use = (head, cells) => one(head, cells).uses[0];
-  const base = "Use case,Model,Tokens in,Tokens out,", bot = "Bot,GPT-5.6 Terra,500,300,", month = 365.25 / 12;
-  [["Monthly requests", 1], ["Requests / month", 1], ["Requests per month", 1], ["Weekly requests", month / 7], ["Requests per day", month], ["Annual requests", 1 / 12], ["Requests (k) per month", 1000]].forEach(([head, by]) =>
-    t.near(use(base + head, bot + "1200").requests, 1200 * by, head, 5e-4));
-  const full = use("AI use case,Model used,Input tokens,Output tokens,Requests per month,Monthly active users,Start date,Created by", "Bot,gpt-5.6-terra,500,300,1200,420,2026-01-05,Ada");
-  t.same([full.name, full.model, full.users, full.owner], ["Bot", "GPT-5.6 Terra", 420, ""], "a start date is not a month of usage, and who created a row does not own the use case");
-  // The dates of a column decide together which number is the day.
-  [["15.01.2027", "2027-01-15"], ["3/31/2027", "2027-03-31"], ["31/3/2027", "2027-03-31"], ["2027-03-31", "2027-03-31"], ["31 March 2027", "2027-03-31"]].forEach(([typed, day]) => t.same(use(base + "Requests per month,Review date", bot + "10," + typed).review, day, "review date " + typed));
-  const lost = one(base + "Requests per month,Review date", bot + "10,2026-99-99"); t.same([lost.uses[0].review, lost.notes], ["", ["1 review date could not be read. Enter it on the Act page."]], "a date that does not exist");
-  // One cell that can only be a decimal number settles the others.
-  const mixed = list("Use case;Model;Tokens in;Tokens out;Requests per month;Cached share\nA;GPT-5.6 Terra;412.500;300;10;0.35\nB;GPT-5.6 Terra;500;80.25;10;0\n").uses;
-  t.same([mixed[0].tokens_in, mixed[0].cache, mixed[1].tokens_out], [412.5, 0.35, 80.25], "412.500 beside 0.35");
-  t.same(use("Use case\tModel\tTokens in\tTokens out\tRequests per month\tCached", "Bot\tGPT-5.6 Terra\t1.200\t300\t10.000\t20%"), make({ name: "Bot", model: "GPT-5.6 Terra", tokens_in: 1200, requests: 10000, cache: 0.2 }), "1.200 and 10.000 without such a cell");
-  // The empty first heading of a sheet stands above the names.
-  t.same(list("\tModel\tTokens in\tTokens out\tRequests per month\nBot\tGPT-5.6 Terra\t500\t300\t10\n").uses.map(u => [u.name, u.requests]), [["Bot", 10]], "a pasted sheet with an empty corner");
-  const sums = list(base + "Requests per month\n" + bot + "10\nTotal,,500,300,10\n"); t.same([sums.uses.length, sums.notes], [1, ["The row of totals is left out."]], "a row of totals");
-  const plan = one(base + "Requests per month,Measures", bot + "10,cache; output_length; batch"); t.same([plan.uses[0].plan, plan.notes], [{ batch: true }, ["2 measures left out: not a measure of GAIA, or without its setting, as in “cache=0.6”."]], "a measure without its setting is not 100% or one token");
-  const factors = one("name,model,task_class,tokens_in,tokens_out,requests_per_month,wh_per_1k_output_tokens,tier,ci_g_per_kwh", "Bot,Our model,Standard,500,300,10,0.4,T1,35");
-  t.same([factors.uses[0].own_model.e_out, factors.notes], [0.4, ["Not used: ci_g_per_kwh."]], "an own figure is used where the model is unknown, a grid factor without a region is not");
-  const odd = one(base + "Requests per month,Task class,Deployment,Necessity,Right sizing", bot + "10,Huge,Moon base,maybe,yes");
-  t.same([odd.uses[0].task, odd.uses[0].deployment, odd.uses[0].frugality], ["S", "api", [null, true, null]], "words that stand for nothing in GAIA");
-  t.same(odd.notes, ["1 task class not recognised. The output tokens decide instead.", "1 deployment not recognised. “" + D.deployments[0].name + "” stands in.", "1 answer other than yes or no. The question stays open."], "each of them is named");
-  [["Provider API", "api"], ["SaaS", "api"], ["Rented cloud", "cloud"], ["Own hardware", "own"], ["on-prem", "own"], ["Self-hosted", "own"], ["Unknown", "api"], ["not known", "api"]].forEach(([typed, want]) => t.same(use(base + "Requests per month,Deployment", bot + "10," + typed).deployment, want, "deployment " + typed));
-  ["[]", "[null]", "{}", "[[]]"].forEach(s => t.throws(() => list(s), "No rows found in this file.", s));
-});
-/* An object of the language answers to these names although nobody put them there. */
-test("A name such as constructor is a name like any other", t => {
-  ["constructor", "__proto__", "toString", "valueOf", "hasOwnProperty"].forEach(w => {
-    const f = page.readUsage("Use case,Model,Tokens in,Tokens out,Requests per month,Region,Data centre,Task class,Deployment,Necessity\n" + w + "," + w + ",500,300,10," + [w, w, w, w, w].join() + "\n"), u = f.uses[0];
-    t.same([u.name, u.model, u.region, u.facility, u.task, u.deployment, u.frugality[0]], [w, w, w, w, "S", "api", null], w + " in every cell of a list");
-    t.same([page.evaluate(u).result, page.problemsOf(u).map(p => p.field).sort()], [null, ["facility", "model", "region"]], w + " is in none of our tables");
-    // A cell under __proto__ is lost before anybody could name it.
-    if (w !== "__proto__") t.same(page.readUsage("Use case,Model,Tokens in,Tokens out,Requests per month," + w + "\nBot,GPT-5.6 Terra,500,300,10,x\n").notes, ["Not used: " + w + "."], w + " as a heading");
-    const x = imported({ text: "model,input_tokens,output_tokens,requests," + w + "\n" + w + ",1000,500,2,x\n" });
-    t.same([x.s.lines.map(lineOf), page.matchModel(w)], [[[w, "", 1000, 0, 500, 2]], { model: "", sure: false }], w + " as a model in a table of totals");
-  });
+test("What a measure says", t => {
+  const lever = (id, patch) => page.leversFor(run(patch)).find(l => l.id === id), closed = page.CURRENT.find(m => m.openness === "closed" && m.reasoning === "no") || page.CURRENT.find(m => m.openness === "closed"), open = page.CURRENT.find(m => m.openness === "open" && m.reasoning === "no"), always = page.CURRENT.find(m => m.reasoning === "always");
+  const disclosed = own("x", { tier: "T2", lo: 0.3, hi: 0.8 }), guess = { model: page.OWN, own_model: page.classEstimate("Mid") }, clean = page.CLEANEST, here = { region: page.OWN, own_region: { label: "Our grid", ci: 400, ewif: 1 } };
+  [["cache", { tokens_in: 0 }, "There is no input to cache."], ["cache", { cache: 0.8 }, "The cached share is already 80% or more."], ["output_length", { tokens_out: 1 }, "The output is already minimal."], ["reasoning_budget", { tokens_out: 2000, task: "R" }, "This use case has no long reasoning output to cap."], ["clean_region", { region: clean.region }, "This is already the cleanest grid in the table."],
+    ["right_size", own("x"), "Your own figure has no capability class. Look for a smaller model on the Compare page."], ["sparse", own("x"), "Your own figure has no capability class to search in."], ["meter", own("x"), "This figure is already a measurement."], ["disclosure", own("x"), "This figure is already a measurement."], ["disclosure", disclosed, "The provider already discloses this figure."],
+    ["meter", { model: closed.model }, "Closed weights: only the provider can meter this model (§4.8)."], ["meter", guess, "Find out first which model this is."], ["meter", disclosed, ""], ["meter", { model: open.model }, ""], ["disclosure", { model: closed.model }, ""], ["disclosure", guess, ""]]
+    .forEach(([id, patch, why]) => { const l = lever(id, Object.assign({ plan: page.SETTING[id] ? {} : { [id]: true } }, patch)), sets = !!page.SETTING[id]; t.same([l.why, l.chosen, !!l.narrows, l.change], [why, !why, !why && !sets, null], id + " for " + say(patch)); });
+  [["cache", { cache: 0.75 }, 0.8, "75% → 80% of the input served from the prompt cache"], ["output_length", { tokens_out: 301 }, 151, "301 → 151 output tokens per request"], ["output_length", { tokens_out: 2 }, 1, "2 → 1 output tokens per request"], ["reasoning_budget", { tokens_out: 2001, task: "R" }, 2000, "2,001 → 2,000 output tokens per request"],
+    ["clean_region", here, clean.region, "Our grid (400 g/kWh) → " + clean.region + " (" + page.sig(clean.ci) + " g/kWh)"]].forEach(([id, patch, value, text]) => { const l = lever(id, patch); t.same([l.value, l.text, l.why], [value, text, ""], id + " for " + say(patch)); });
+  // What stands beside a number, so that nobody reads more into it than there is.
+  t.same([lever("output_length", { plan: { output_length: 300 } }).note, lever("output_length", { plan: { output_length: 299 } }).note, lever("cache", { cache: 0.5, plan: { cache: 0.5 } }).note, lever("cache", { cache: 0.5, plan: { cache: 0.6 } }).note], ["This is not below today's 300 output tokens, so it changes nothing.", "", "This is not above today's share, so it saves nothing.", ""], "a target that changes nothing");
+  t.same([always, open].map(m => lever("reasoning_budget", { model: m.model, task: "R", tokens_out: 4000 }).note), ["This model always reasons. Its budget can be limited, not switched off.", ""], "a model that always reasons");
+  const check = { api: "Possible only where your provider offers this model in that region.", cloud: "Check first where your data may be processed.", own: "Possible with new hardware, or when the work moves to a hosted service." }, unknown = "Your region is not known, so the size of this change is not known either. Find out first where the model runs. ";
+  Object.keys(check).forEach(deployment => t.same([lever("clean_region", Object.assign({ deployment }, here)), lever("clean_region", { deployment })].map(l => [l.note, l.comparable]), [[check[deployment], true], [unknown + check[deployment], false]], "a cleaner region, deployment " + deployment));
+  // A better source narrows the interval to that of the same figure with the better band.
+  const wide = lever("disclosure", guess), e = run(guess), same = tier => { const u = page.engine.uncertainty("energy", run(Object.assign(own("x", page.fromFigure(e.config.model.e_out, tier)))).config); return Math.sqrt(u.high / u.low); };
+  t.same(wide.narrows.tier, "T2", "a disclosure leads to T2"); t.near(wide.narrows.to, same("T2"), "the interval with a disclosed figure"); t.near(wide.narrows.from, same("T4"), "the interval of today"); t.near(lever("meter", { model: open.model }).narrows.to, lever("meter", Object.assign({}, disclosed)).narrows.to, "a meter gives every model the same interval", 1e-6);
+  // From zero to anything is more, and no percentage says how much.
+  const grid = ci => run({ region: page.OWN, own_region: { label: "", ci, ewif: 0 } }), change = (a, b) => page.changeOf(grid(a), grid(b)).carbon;
+  t.same([change(0, 400), change(0, 0), change(400, 0), page.changeText(change(0, 400), true)], [Infinity, 0, -1, "higher"], "a carbon-free grid before or after");
+  const top = page.topLevers(run(here), 9); t.ok(top.length > 2, "savings to order"); t.same(page.topLevers(run(here), 2).map(l => l.id), top.slice(0, 2).map(l => l.id), "the first two savings");
+  const list = page.opportunities([run(here), run({ requests: 0 }), run({ tokens_out: 0 }), run(Object.assign({}, here, { requests: 5 }))]); t.ok(list.length > 3 && list.every(o => o.saves > 0 && (o.index === 0 || o.index === 3)), "savings of a portfolio come from use cases with a result and requests");
+  t.ok(list.every((o, i) => !i || list[i - 1].lever.comparable > o.lever.comparable || (list[i - 1].lever.comparable === o.lever.comparable && list[i - 1].saves >= o.saves)), "and the largest one comes first");
+  const ask = patch => page.disclosureRequest(run(patch)).split("\n"), last = patch => ask(patch).pop();
+  t.same([ask(guess)[0], ask(own("Our model"))[0]], ["Request for environmental data: the model behind your service", "Request for environmental data: Our model"], "who is asked for what");
+  t.same([last(own("x", { lo: 0.4123, hi: 0.6123 })), last(own("x", { source: "" })), last(guess)], ["Today our assessment uses 0.5 Wh per 1,000 output tokens (0.41 to 0.61). Source: Meter log.", "Today our assessment uses 0.5 Wh per 1,000 output tokens (0.4 to 0.6).", "Today our assessment has to use a placeholder with bounds from one third to three times the central value, because no figure has been published."], "what the assessment uses today");
 });
 
-/* ------------------------------------------------------------- summary */
-if (checks < 30000) failures.push("Only " + checks + " checks ran. A loop may have been empty.");
-failures.forEach(f => console.log("FAIL " + f));
-console.log((failures.length ? "FAILED" : "ok") + ": page logic, " + checks.toLocaleString("en-US") + " checks in " + groups + " groups, " + failures.length + " failure lines, " + ((Date.now() - started) / 1000).toFixed(1) + " s");
-process.exit(failures.length ? 1 : 0);
+finish("page logic", 30000);

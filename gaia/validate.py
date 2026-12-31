@@ -66,7 +66,13 @@ def figures(x, mode=round, n=2):
     return mode(round(x * place, 9)) / place
 
 
-def day(text):
+def newest(today=None):
+    """The last day that a date in the tables may name: that of this version, or of today when that is
+    later, so that a new model does not have to wait for a release. A day more is for the time zones."""
+    return max(tables.VERSION_DATE, ((today or datetime.date.today()) + datetime.timedelta(1)).isoformat())
+
+
+def day(text, today=None):
     """What is wrong with a date in models.csv, or None. A year or a month alone is precise enough."""
     try:
         if not re.fullmatch(r"\d{4}(-\d\d){0,2}", text, re.ASCII):
@@ -74,9 +80,7 @@ def day(text):
         datetime.date.fromisoformat(text + "-01" * (2 - text.count("-")))
     except ValueError:
         return "must be a date such as 2026, 2026-09 or 2026-09-03, not %r" % text
-    if text > tables.VERSION_DATE[:len(text)]:
-        return "%s lies after the date of this version, %s" % (text, tables.VERSION_DATE)
-    return None
+    return "%s lies in the future" % text if text > newest(today)[:len(text)] else None
 
 
 def converted(basis):
@@ -198,9 +202,8 @@ def _regions(out, t):
             out.append("%s: factors must be positive" % where)
         if age(r["vintage"]) is None:
             out.append("%s: the vintage must start with a year, not %r" % (where, r["vintage"]))
-        elif r["vintage"][:4] > tables.VERSION_DATE[:4]:
-            out.append("%s: vintage %s lies after the date of this version, %s"
-                       % (where, r["vintage"], tables.VERSION_DATE))
+        elif r["vintage"][:4] > newest()[:4]:
+            out.append("%s: vintage %s lies in the future" % (where, r["vintage"]))
         elif age(r["vintage"]) > STALE_STOP:
             out.append("%s: the factor is %d months old, and the limit is %d (ROADMAP.md step 1.1)"
                        % (where, age(r["vintage"]), STALE_STOP))

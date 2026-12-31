@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const { assert, check, fixture, logic, make, says, stored } = require("./lib.js");
 
 /* The line that is read out. The preview below it is not. */
-const STATUS = "dialog [role=status]:not(#toasts)", said = tab => tab.text(STATUS);
+const STATUS = "dialog [role=status]:not(.toasts)", said = tab => tab.text(STATUS);
 const spoken = tab => tab.page.locator(STATUS).filter({ hasText: /\w/ }).waitFor();
 /* Opens the sheet and gives it a file, or a text to paste. */
 async function load(tab, file, pasted) {
@@ -83,7 +83,7 @@ check("a table with unknown columns can be mapped by hand", {}, async tab => {
   await modelOf(tab, 0).click(); await page.keyboard.type("Mistral Small 4"); await page.keyboard.press("Enter");
   lines = await preview(tab); assert.equal(lines[0][1], "Mistral Small 4"); says(await tab.focused(), /^model-Acme LM 7/, "the focus returns to the line");
   await press("add");
-  assert.deepEqual((await tab.rows()).map(summary), [["Search, internal (Acme LM 7)", "Mistral Small 4", "S", 400, 100, 7609, 0], ["Drafting (GPT-5.6 Terra)", "GPT-5.6 Terra", "H", 1000, 500, 761, 0]]);
+  assert.deepEqual((await tab.rows()).map(summary), [["Search, internal (Acme LM 7)", "Mistral Small 4", "L", 400, 100, 7609, 0], ["Drafting (GPT-5.6 Terra)", "GPT-5.6 Terra", "S", 1000, 500, 761, 0]]);
 });
 
 check("a model chosen by hand stays with its line when the columns change", {}, async tab => {
@@ -197,4 +197,15 @@ check("files of spreadsheet programs are read in every encoding, and a workbook 
   }
   await load(tab, { name: "list.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from([0x50, 0x4b, 3, 4, 20, 0]) });
   assert.equal(await said(tab), "This is an Excel workbook. Save the sheet as CSV first and choose that file, or copy its rows and paste them here.");
+});
+
+check("a portfolio takes 2,000 use cases, and a longer table is no list of them", {}, async tab => {
+  const { page, at, press } = tab, line = "Bot," + logic.CURRENT[0].model + ",S,500,300,10\n";
+  const list = n => ({ name: "list.csv", mimeType: "text/csv", buffer: Buffer.from("name,model,task_class,tokens_in,tokens_out,requests_per_month\n" + line.repeat(n)) });
+  await load(tab, list(2001));
+  assert.equal(await said(tab), "These are 2,001 rows, and a portfolio holds up to 2,000 use cases. If one row is a request or a day, choose “The use of a model in a period”."); assert.ok(await at("add").isDisabled());
+  await at("kind-usage").check(); await tab.soon(async () => says(await said(tab), /^1 line found\./));
+  await page.locator("#import-file").setInputFiles(list(2000)); await tab.soon(async () => assert.equal(await said(tab), "2,000 use cases found."));
+  await press("add"); const names = (await tab.rows()).map(u => u.name); assert.deepEqual([names.length, new Set(names).size, names[0], names[1999]], [2000, 2000, "Bot", "Bot (2000)"]);
+  await load(tab, list(1)); assert.deepEqual([await at("add").isDisabled(), await at("replace").isEnabled(), await tab.text("dialog .sheet-foot .hint")], [true, true, "A portfolio holds up to 2,000 use cases, and yours has 2,000."]);
 });

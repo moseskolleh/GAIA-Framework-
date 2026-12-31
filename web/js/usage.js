@@ -40,7 +40,7 @@ function parseCSV(text, isHead) {
   const src = text.replace(/^\uFEFF/, ""), first = src.split(/\r?\n/, 1)[0], top = src.slice(0, 2e4);
   const seps = [",", ";", "\t", "|"].map(s => [s, first.split(s).length]).sort((a, b) => b[1] - a[1]).map(x => [x[0], isHead ? cellsOf(top, x[0]).slice(0, 8).findIndex(isHead) : -1]);
   const found = seps.find(x => x[1] >= 0) || [seps[0][0], 0], rows = cellsOf(src, found[0]).slice(found[1]);
-  const names = (rows.shift() || []).map(h => h.trim());
+  const names = (rows.shift() || []).map(h => h.trim().slice(0, 200));
   return rows.filter(r => r.some(c => c.trim() !== "")).map(r => {
     const o = {};
     names.forEach((n, i) => { const v = (r[i] || "").trim().replace(/^'(?=[=+\-@])/, ""); if (n || v) o[n || "Column " + (i + 1)] = v; });
@@ -100,7 +100,7 @@ const columnsOf = rows => Object.keys(rows.reduce((o, r) => { Object.keys(r).for
 function sourceOf(columns) {
   const has = c => columns.indexOf(c) >= 0;
   if (columns.some(c => c.indexOf("gen_ai.") === 0)) return "OpenTelemetry";
-  if (has("usage.uncached_input_tokens") || has("uncached_input_tokens")) return "Anthropic";
+  if (has("usage.uncached_input_tokens") || (has("uncached_input_tokens") && has("starting_at"))) return "Anthropic";
   if (has("num_model_requests") || has("input_cached_tokens")) return "OpenAI";
   return "Table";
 }
@@ -145,14 +145,16 @@ function mappingFor(columns, source) {
   const like = (re, not) => columns.find(c => re.test(c) && !(not && not.test(c))) || "";
   const isInput = /(input|prompt|context).*token|tokens?.*(in|input|prompt)$/i, price = /cost|price/i;
   const input = columns.find(c => isInput.test(c) && !price.test(c) && (!/cach/i.test(c) || FRESH.test(c))) || "";
-  // In the usage object of the Anthropic API, input_tokens leaves out both the
-  // tokens read from the cache and those written to it.
-  const written = first(["cache_creation_input_tokens", "usage.cache_creation_input_tokens"]);
+  // Tokens written to the cache are input as well. An input column that leaves
+  // out the cached ones leaves these out too, and so does input_tokens in the
+  // usage object of the Anthropic API.
+  const sum = columns.filter(c => /^(usage\.)?cache_creation_input_tokens$/.test(c)).slice(0, 1);
+  const written = sum.length || !FRESH.test(input) ? sum : columns.filter(c => /cach.*(creat|writ)/i.test(c) && !price.test(c));
   return {
-    model: like(/model|\bllm\b|engine/i, /request|count|cost|price|version$/i),
-    input: [input, written].filter(Boolean),
+    model: like(/model|\bllm\b|engine/i, /request|count|cost|price|version$/i) || like(/model.?version$/i),
+    input: [input].concat(written).filter(Boolean),
     cached: columns.find(c => /cach.*(read|hit|token|input)|cached/i.test(c) && !/cost|price|creat|write/i.test(c) && !FRESH.test(c)) || "",
-    cached_inside: !written && !FRESH.test(input),
+    cached_inside: !written.length && !FRESH.test(input),
     output: like(/(output|completion|generated).*token|tokens?.*(out|output|completion)$/i, /reason|cost|price/i),
     requests: like(/^(num(ber of)?|total|n|api|#)?[ _]*(model[ _])?(requests?|calls|queries|invocations)([ _](count|total))?$|request.*count|count.*request/i), each_row: false,
     // "Created by" and "Monthly requests" are no dates.
@@ -217,7 +219,7 @@ const MODEL_BY_KEY = MODELS.reduce((o, m) => { o[modelKey(m.model)] = m.model; r
    of "gpt-5-mini" is another model, so it is no guess for GPT-5. */
 const SAYS_NOTHING = /^((preview|exp|experimental|beta|latest|ga|online|free|extended)\d*|\d{4,8})+$/;
 function matchModel(name) {
-  const key = modelKey(String(name));
+  const key = modelKey(String(name).slice(0, 200));
   if (!key) return { model: "", sure: false };
   if (MODEL_BY_KEY[key]) return { model: MODEL_BY_KEY[key], sure: true };
   const rest = k => key.indexOf(k) === 0 ? key.slice(k.length) : k.indexOf(key) === 0 ? k.slice(key.length) : "";

@@ -78,6 +78,12 @@
 .prow[aria-current] { background: var(--wash-2); }
 .prow b, .prow small { display: block; }
 .prow .v { text-align: right; font-variant-numeric: tabular-nums; }
+/* On a phone the name has the whole width, and the figure stands below it. */
+@media (max-width: 30em) {
+  .prow { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .prow > :first-child { grid-column: 1 / -1; }
+  .prow .v { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .4rem; }
+}
 .sheet .tierline { gap: 2px var(--s4); font-size: .8125rem; }
 .preview { display: grid; gap: var(--s4); min-width: 0; }
 .outcome { padding: 12px 14px; border-radius: var(--r2); background: var(--wash); }

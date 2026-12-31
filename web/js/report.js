@@ -311,14 +311,20 @@ function reportBlocks(evaluated, meta) {
   add("p", steps.length ? "Steps to better evidence: " + steps.join(", ") + "." : "No step to better evidence has been chosen yet.");
 
   add("h2", "6. Commitments");
+  let joint = 0;
   const plans = ok.flatMap(e => {
-    const who = [e.use.owner || "–", e.use.review || "–"], chosen = leversFor(e).filter(l => l.chosen);
-    return chosen.length ? chosen.map(l => [name(e), l.row.lever + (l.text ? ": " + l.text : ""),
-      !l.change ? "no direct saving" : changeText(l.change.carbon, l.comparable) + (l.comparable || changeWord(l.change.carbon) === "no change" ? "" : ", size not known")].concat(who))
-      : e.use.owner || e.use.review ? [[name(e), "No measure chosen yet", "–"].concat(who)] : [];
+    const who = [e.use.owner || "–", e.use.review || "–"], plan = planEffect(e, leversFor(e)), several = plan.chosen.filter(l => l.change).length > 1;
+    const size = (d, sure) => changeText(d, sure) + (sure || changeWord(d) === "no change" ? "" : ", size not known");
+    const row = (measure, change) => [name(e), measure, change].concat(who);
+    if (!plan.chosen.length) return who.join("") === "––" ? [] : [row("No measure chosen yet", "–")];
+    const rows = plan.chosen.map(l => row(l.row.lever + (l.text ? ": " + l.text : ""), l.change ? size(l.change.carbon, l.comparable) : "no direct saving"));
+    if (!several) return rows;
+    joint++;
+    return rows.concat([row("All measures of this use case together", size(plan.change.carbon, plan.known("carbon")))]);
   });
   if (!plans.length) add("p", "None yet.");
   else add("table", ["Use case", "Measure", num("Expected change in carbon"), "Owner", "Review"], plans);
+  if (joint) add("p", "Single effects do not add up. The line for all measures calculates them together.");
 
   add("h2", "7. Sources and vintages");
   const seen = {}, source = (what, row, value, text, vintage) => { seen[[what, row, value, text].join("|")] = [what, row, value, vintage || "–", text]; };
@@ -336,10 +342,13 @@ function reportBlocks(evaluated, meta) {
   return out;
 }
 
-const TIER_NAME = { T1: "Measured", T2: "Disclosed", T3: "Benchmarked", T4: "Modelled" }, evidenceWords = m => TIER_NAME[m.tier] + (m.anchored ? ", placeholder" : "");
-/* A name stays text, also where a viewer would read a tag or a link in it. */
+const TIER_NAME = { T1: "Measured", T2: "Disclosed", T3: "Benchmarked", T4: "Modelled" };
+const evidenceWords = m => TIER_NAME[m.tier] + (m.anchored ? ", placeholder" : "");
+/* A name stays text, also where a viewer would read a tag, a link or a style
+   in it. An address stays an address. */
 function toMarkdown(blocks) {
-  const text = v => String(v).replace(/\s*[\r\n]\s*/g, " ").replace(/[\\[|\x60]/g, "\\$&").replace(/</g, "&lt;");
+  const plain = t => t.replace(/[\\[|*_~$\x60]/g, "\\$&").replace(/&(?=#?\w+;)/g, "&amp;").replace(/</g, "&lt;");
+  const text = v => String(v).replace(/\s*[\r\n]\s*/g, " ").split(/(https?:\/\/[^\s|<>[\\\x60]+)/).map((t, i) => i % 2 ? t : plain(t)).join("");
   const line = cells => "| " + cells.join(" | ") + " |";
   return blocks.map(b => {
     if (b.type === "title") return "# " + text(b.text);

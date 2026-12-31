@@ -13,11 +13,13 @@ const monthStart = (t, more) => { const d = new Date(t); return Date.UTC(d.getUT
 
 /* { at, to }: the moment a cell names and the end of what it stands for. A bare
    date stands for a day, "2026-11" for a month and a time for that moment.
-   null when the cell is empty or no date. */
+   null when the cell is empty or no date. No date is longer than 80 characters,
+   and MOMENT would need seconds for a cell with thousands of them. */
 function readDate(cell, dayFirst) {
   const s = String(cell === null || cell === undefined ? "" : cell).trim(), n = Number(s);
-  if (!s) return null;
-  if (isFinite(n) && !/^(19|20)(\d{4}|\d{6})$/.test(s)) {
+  if (!s || s.length > 80) return null;
+  // 202611, 20261103, 2026.11 and 11.2026 are a month or a day, and no count.
+  if (isFinite(n) && !/^(19|20)\d\d\.?(\d\d|\d{4})$|^\d{1,2}\.(19|20)\d\d$/.test(s)) {
     // A spreadsheet counts days from 1899-12-30. APIs count seconds or less.
     if (n >= 20000 && n < 80000) { const t = Math.round((n - 25569) * DAY); return { at: t, to: n % 1 ? t : t + DAY }; }
     const t = n < 1e11 ? n * 1e3 : n < 1e14 ? n : n < 1e17 ? n / 1e3 : n / 1e6;
@@ -27,13 +29,15 @@ function readDate(cell, dayFirst) {
   if (!m) return null;
   const day = calendarDay(m[1].trim().toLowerCase(), dayFirst);
   if (!day || m[2] === undefined) return day;
-  const hour = (+m[2] % (m[5] ? 12 : 24)) + (/pm/i.test(m[5]) ? 12 : 0), zone = m[7] ? (m[7] + 1) * (+m[8] * 60 + +m[9]) : 0;
+  // 24:00 is the end of the day, and so the start of the next one.
+  const hour = m[5] ? +m[2] % 12 + (/pm/i.test(m[5]) ? 12 : 0) : +m[2], zone = m[7] ? (m[7] + 1) * (+m[8] * 60 + +m[9]) : 0;
+  if (hour > 24 || +m[3] > 59) return null;
   const at = day.at + hour * HOUR + (+m[3] - zone) * 6e4 + (+m[4] || 0) * 1e3;
   return { at, to: at };
 }
 function calendarDay(s, dayFirst) {
   const year = y => +y < 100 ? 2000 + +y : +y;
-  const named = x => MONTH_NAMES.reduce((k, all) => k || (all.indexOf(x.slice(0, 3)) % 3 === 0 ? all.indexOf(x.slice(0, 3)) / 3 + 1 : 0), 0);
+  const named = x => MONTH_NAMES.reduce((k, all) => { const at = all.indexOf(x.replace(/^(mrz|mae)/, "mar").slice(0, 3)); return k || (at % 3 === 0 ? at / 3 + 1 : 0); }, 0);
   const day = (y, mo, d) => {
     const at = Date.UTC(year(y), mo - 1, +d), real = new Date(at);
     return mo >= 1 && real.getUTCMonth() === mo - 1 && real.getUTCDate() === +d ? { at, to: at + DAY } : null;
@@ -46,7 +50,7 @@ function calendarDay(s, dayFirst) {
   if ((m = /^(\d{1,2})[-/.](\d{4})$/.exec(s))) return month(m[2], +m[1]);
   if ((m = /^(\d{1,2})([-/.])(\d{1,2})\2(\d{4}|\d{2})$/.exec(s))) return dayFirst ? day(m[4], +m[3], m[1]) : day(m[4], +m[1], m[3]);
   if ((m = /^(?:[a-zä]+\.?,?\s+)?(\d{1,2})(?:st|nd|rd|th|\.)?[\s-]+([a-zä]{3,9})\.?,?[\s-]+(\d{4}|\d{2})$/.exec(s))) return day(m[3], named(m[2]), m[1]);
-  if ((m = /^(?:[a-z]+day,?\s+)?([a-zä]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/.exec(s))) return day(m[3], named(m[1]), m[2]);
+  if ((m = /^(?:[a-zä]+\.?,?\s+)?([a-zä]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/.exec(s))) return day(m[3], named(m[1]), m[2]);
   if ((m = /^([a-zä]{3,9})\.?[\s-]+(\d{4})$/.exec(s))) return month(m[2], named(m[1]));
   return null;
 }

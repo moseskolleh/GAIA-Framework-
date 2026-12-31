@@ -2,7 +2,7 @@
    importer.js: from a file or pasted text to use cases, with a preview.
    The file is read in the page and never leaves it.
    ========================================================================== */
-const DEFAULT_OUTPUT = TASK_ROW[DEFAULTS.task].tout, MOST_BYTES = 25e6, MOST_LINES = 60, MOST_SHOWN = 100;
+const DEFAULT_OUTPUT = TASK_ROW[DEFAULTS.task].tout, MOST_BYTES = 25e6, MOST_LINES = 60, MOST_SHOWN = 100, MOST_USES = 2000;
 
 /* Spreadsheet programs also write UTF-16 and the old Windows letters. */
 async function textOf(file) {
@@ -43,13 +43,19 @@ function preview(job, out, view) {
   const box = h("div.preview");
   redraw(out, kind && kind.node, job.more && callout("warn", "This is one page of a longer answer. Without the other pages the totals are too low."), box);
   if (kind) kind.sync();
-  if (job.kind === "usage") previewUsage(job, box, view); else previewList(job.uses, job.notes || [], box, view);
+  if (job.kind === "usage") previewUsage(job, box, view);
+  // A log with one row per request can look like a list. No page can show that many use cases.
+  else if (job.uses.length > MOST_USES) {
+    view.say(callout("warn", "These are " + count(job.uses.length) + " rows, and a portfolio holds up to " + count(MOST_USES) + " use cases. " +
+      (kind ? "If one row is a request or a day, choose “The use of a model in a period”." : "Import the file in parts, or add rows up first.")));
+    finish(view, []);
+  } else previewList(job.uses, job.notes || [], box, view);
 }
 function finish(view, uses) {
-  const done = () => { view.close(); location.hash = "#portfolio"; };
-  redraw(view.foot, button("Add " + plural(uses.length, "use case"), () => { done(); addUses(uses, plural(uses.length, "use case") + " added."); }, { key: "add", kind: "primary", icon: "plus", disabled: !uses.length }),
+  const done = () => { view.close(); location.hash = "#portfolio"; }, full = state.rows.length + uses.length > MOST_USES;
+  redraw(view.foot, button("Add " + plural(uses.length, "use case"), () => { done(); addUses(uses, plural(uses.length, "use case") + " added."); }, { key: "add", kind: "primary", icon: "plus", disabled: !uses.length || full }),
     state.rows.length > 0 && uses.length > 0 && button("Replace the portfolio", () => { if (!mayLeave()) return; done(); changeRows(() => withUses([], uses), "Portfolio replaced by " + plural(uses.length, "use case") + "."); }, { key: "replace" }),
-    button("Cancel", view.close, { key: "cancel" }));
+    button("Cancel", view.close, { key: "cancel" }), full && h("p.hint", null, "A portfolio holds up to " + count(MOST_USES) + " use cases, and yours has " + count(state.rows.length) + "."));
 }
 function previewList(uses, notes, box, view) {
   const checked = uses.map(u => ({ u, bad: problemsOf(u) })), wrong = checked.filter(x => x.bad.length).length;

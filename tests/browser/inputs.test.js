@@ -31,6 +31,13 @@ check("every model that always reasons brings its own class when the counts are 
   }
 });
 
+check("a text field that is full says so", {}, async tab => {
+  const note = '#estimate-form .field:has([data-key="name"]) .hint[role=status]', hint = () => tab.page.locator(note);
+  await tab.type("name", "x".repeat(119)); assert.ok(await hint().isHidden());
+  await tab.at("name").press("End"); await tab.page.keyboard.insertText("yz"); assert.equal(await tab.value("name"), "x".repeat(119) + "y", "the browser cuts the rest");
+  assert.equal(await tab.text(note), "This field holds up to 120 characters."); await tab.type("name", "Bot"); assert.ok(await hint().isHidden());
+});
+
 check("Undo takes the model and the class back", {}, async tab => {
   await choose(tab, "GPT-6 Astra"); await tab.undo();
   assert.deepEqual([await tab.at("task-S").isChecked(), await counts(tab)], [true, ["500", "300"]]);

@@ -199,7 +199,7 @@ function drawResult(e) {
 }
 /* The form stays off the paper, so the result says there what it is for. */
 const inputsText = u => (u.name ? u.name + ": " : "") + modelName(u) + ", " + count(u.tokens_in) + " tokens in and " + count(u.tokens_out) + " out per request" +
-  (u.cache ? ", " + sig(u.cache * 100) + "% of the input cached" : "") + ", " + volumeWords(u) + ". " + DEPLOYMENT_ROW[u.deployment].name + ", " + regionWords(u) + ". Data centre: " + facilityWords(u) + ".";
+  (u.cache ? ", " + sig(u.cache * 100) + "% of the input cached" : "") + ", " + volumeWords(u) + ". " + DEPLOYMENT_ROW[u.deployment].name + ", " + regionWords(u) + ", " + facilityWords(u) + ".";
 const summaryText = e => [
   (e.use.name || "AI use case") + ": " + modelName(e.use) + ", " + volumeWords(e.use) + ", " + regionWords(e.use),
   "Energy " + spanWords("wh", e.low(e.result.energy_wh), e.result.energy_wh, e.high(e.result.energy_wh)) + " per request. Grade " + e.result.grade + " (" + gradeSpan(e) + "), fit for purpose: " + e.flag + ".",
@@ -210,8 +210,8 @@ const linkTo = (view, params) => location.href.split("#")[0] + "#" + view + (par
 function saveBar(row, e) {
   const u = state.use, ok = !!e.result;
   return h("div.savebar", null,
-    row ? [button("Save changes", saveEdited, { kind: "primary", disabled: !unsaved(), icon: "check" }), button("Save as new", addCurrent)]
-      : button("Add to portfolio", addCurrent, { kind: "primary", icon: "plus", disabled: !ok }),
+    row ? [button("Save changes", saveEdited, { kind: "primary", idle: !unsaved(), icon: "check", twin: "save" }), button("Save as new", addCurrent)]
+      : button("Add to portfolio", addCurrent, { kind: "primary", icon: "plus", disabled: !ok, twin: "save" }),
     button("Compare", () => { location.hash = "#compare"; }, { disabled: !ok }),
     h("details.menu", { "data-key": "export" }, h("summary.btn", null, "Share", icon("chevron")), h("div", null,
       button("Copy link", () => copyText(linkTo("estimate", encodeUseCase(u)), "Link copied. It contains the inputs, so share it with care.")),
@@ -281,10 +281,13 @@ function everyday(e) {
   }).filter(Boolean);
   return items.length > 0 && h("section.card.pad", null, h("h2", null, "In everyday terms"), h("p.hint", null, "The central result " + PERIOD[state.period].per + " is about the same as:"), h("ul.everyday", null, items));
 }
+let resultOf = "";
 function drawEstimate() {
   if (!form) buildForm();
   form.sync();
   const e = evaluate(state.use), x = e.result ? e : e.partial;
+  // In a low window the card scrolls. Another use case begins at its top.
+  if (resultOf !== state.opened) { resultOf = state.opened; byId("estimate-result").scrollTop = 0; }
   drawResult(e);
   redraw(byId("estimate-more"), x && h("div.cols.two.details", null, savings(x), e.result && breakdown(e), howSure(x), unitTable(x), e.result && everyday(e), provenance(x)));
   minibar(byId("estimate-result"), x && [gradeChip(x.result.grade), h("span", null, h("b", null, show("wh", x.result.energy_wh)), " per request", e.result && [", ", h("b", null, show("kg", inPeriod(e.result.carbon_kg))), " " + PERIOD[state.period].per])], "See result");

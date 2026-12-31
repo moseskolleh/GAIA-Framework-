@@ -1,7 +1,7 @@
 /* Links: a permalink restores every input, old links still open, and a
    damaged link says what is wrong. */
 "use strict";
-const { ADDRESS, START, assert, check, linkOf, literally, logic, make, sameAmount, says, stored } = require("./lib.js");
+const { ADDRESS, SMALLER, START, assert, check, linkOf, literally, logic, make, sameAmount, says, stored } = require("./lib.js");
 const { generator } = require("../fixtures/random.js");
 
 const FULL = make({
@@ -91,7 +91,7 @@ check("what was changed on another view is still there after Back", { hash: "#es
   says(await page.locator('[data-key="model"]').innerText(), new RegExp(literally(other)), "the model chosen on the Models page");
 });
 
-const PLAIN = "&f=Unknown+%28API+default%29&r=Global+average&a=25&c=0";
+const PLAIN = "&f=Unknown+%28API+default%29&r=Global+average&a=25&c=0&fr=---";
 check("links of 2.2 open with the same inputs", {}, async ({ page, visit, inputs, text, table, at, notice }) => {
   await visit("#m=GPT-5.6+Terra&t=S&ti=500&to=300&q=10000" + PLAIN);
   assert.deepEqual(await inputs(), make({ model: "GPT-5.6 Terra" }));
@@ -142,9 +142,9 @@ check("a damaged link names the problem and shows no result", {}, async ({ page,
 
 check("a link with an unknown name says what stands in for it", {}, async ({ page, visit, text, notice: said }) => {
   const swap = (what, was, now) => "The link names the " + what + " “" + was + "”, which is not in this version. “" + now + "” is used instead.";
-  const cases = [["m=GPT-9", swap("model", "GPT-9", START)], ["r=Atlantis", swap("region", "Atlantis", "Global average")], ["f=Shed", swap("facility profile", "Shed", "Unknown (API default)")],
+  const cases = [["m=GPT-9&fr=---", swap("model", "GPT-9", START)], ["r=Atlantis", swap("region", "Atlantis", "Global average")], ["f=Shed", swap("facility profile", "Shed", "Unknown (API default)")],
     ["t=Z", "The link names the task class “Z”, which does not exist. Standard is used instead."], ["v=2.2.0", "This link was made with GAIA 2.2.0. The result can differ, because this is version " + logic.D.version + "."],
-    ["m=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E", swap("model", "<img src=x onerror=alert(1)>", START)]];
+    ["m=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E&fr=---", swap("model", "<img src=x onerror=alert(1)>", START)]];
   for (const [link, notice] of cases) {
     await visit("#estimate&" + link);
     await page.waitForFunction(t => Array.from(document.querySelectorAll("#view-estimate .notices p"), n => n.innerText).join(" ") === t, notice).catch(async () => assert.equal(await said(), notice, link));
@@ -152,6 +152,23 @@ check("a link with an unknown name says what stands in for it", {}, async ({ pag
   }
   await visit(linkOf(make({ requests: 5 })));
   await page.waitForFunction(() => !document.querySelector("#view-estimate .notices").innerText.trim());
+});
+
+check("a link that a mail program has changed still opens, and one that was cut off says so", {}, async ({ page, visit, inputs, notices, settled }) => {
+  const use = make({ name: "Search & find 5%", model: SMALLER, requests: 250000, facility: "Hyperscale cloud (typical)", region: "Sweden" }), link = linkOf(use).slice(1);
+  for (const [what, hash] of [["with &amp;", link.replace(/&/g, "&amp;")], ["encoded once more", encodeURIComponent(link)], ["its values encoded once more", link.replace(/%/g, "%25")]]) {
+    await visit("#data"); await page.locator("#view-data").waitFor(); await visit("#" + hash); await page.locator("#view-estimate").waitFor(); await settled();
+    assert.deepEqual([await inputs(), await notices()], [use, []], what);
+  }
+  await visit("#" + link.slice(0, link.indexOf("&q=") + 5)); await settled();
+  await page.waitForFunction(() => /The end of this link is missing/.test(document.querySelector("#view-estimate .notices").innerText));
+  assert.equal((await inputs()).requests, 25);
+});
+
+check("a comparison link with more alternatives than fit speaks only of those it shows", { hash: "#compare&" + Array.from({ length: 3000 }, (_, i) => "s=m%3DNobody" + i + "%26fr%3D---").join("&") }, async ({ page, notices }) => {
+  await page.locator(".matrix").waitFor();
+  const said = await notices();
+  assert.equal(said.length, 6); says(said[5], /^The link holds 2999 alternatives\. Only the first 4 are shown\.$/);
 });
 
 check("a comparison link carries the estimate and every option", {}, async tab => {

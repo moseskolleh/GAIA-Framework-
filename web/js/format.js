@@ -28,7 +28,7 @@ const SUFFIX = { "": 1, k: 1e3, tsd: 1e3, thousand: 1e3, m: 1e6, mn: 1e6, mio: 1
 const UNIT_WORDS = /(tokens?|requests?|calls?|users?|people|days?)?((per|a|\/)(request|month))?$/i;
 function parseNumber(text, whole, most) {
   const m = /^([+-]?)([\d.,]+)(e[+-]?\d+)?(k|tsd|thousand|million|mio|mn|m|billion|mrd|bn|b|trillion|tn)?\.?$/i
-    .exec(String(text).trim().replace(/[\s\u00a0\u202f'’_]/g, "").replace(/%$/, "").replace(UNIT_WORDS, ""));
+    .exec(String(text).slice(0, 200).trim().replace(/[\s\u00a0\u202f'’_]/g, "").replace(/%$/, "").replace(UNIT_WORDS, ""));
   if (!m || !/\d/.test(m[2])) return null;
   let d = m[2];
   const suffix = (m[4] || "").toLowerCase(), dots = d.split(".").length - 1, commas = d.split(",").length - 1;
@@ -63,10 +63,20 @@ function scaleFor(kind, value) {
   if (!value) return [0, PLAIN_UNIT[kind], 1];
   return SCALES[kind].find(s => Math.abs(value) >= s[0] * 0.9995);
 }
+/* A value in the unit of a scale. In Wh it gets more digits where the usual ones
+   would put it on the limit of a grade that it is above: 0.3002, not 0.3. */
+const GRADE_LIMITS = D.grading.flatMap(g => [g.a, g.b, g.c, g.d]);
+function inScale(scale, value, digits) {
+  if (value === null || value === undefined) return "–";
+  const x = value / scale[2];
+  let d = digits || 3;
+  while (scale[1] === "Wh" && d < 7 && GRADE_LIMITS.some(limit => x > limit && Number(x.toPrecision(d)) <= limit)) d++;
+  return sig(x, d);
+}
 function measure(kind, value) {
   if (value === null || value === undefined || !isFinite(value)) return { n: "–", u: "" };
   const s = scaleFor(kind, value);
-  return { n: sig(value / s[2]), u: s[1] };
+  return { n: inScale(s, value), u: s[1] };
 }
 function show(kind, value) {
   const m = measure(kind, value);
@@ -84,7 +94,6 @@ function commonScale(kind, values) {
 }
 /* The common unit, or the own unit of a value that is far below all others. */
 const fitScale = (scale, kind, value) => !value || Math.abs(value) / scale[2] >= 0.001 ? scale : scaleFor(kind, value);
-function inScale(scale, value, digits) { return value === null || value === undefined ? "–" : sig(value / scale[2], digits); }
 /* Writes each of these values in the unit they share, with its bounds if given. */
 function inOneUnit(kind, values) {
   const common = commonScale(kind, values);
@@ -98,7 +107,7 @@ function inOneUnit(kind, values) {
 function range(kind, low, central, high) {
   if (!isFinite(low) || !isFinite(high)) return "–";
   const s = scaleFor(kind, central);
-  return sig(low / s[2], 2) + " to " + sig(high / s[2], 2) + " " + s[1];
+  return inScale(s, low, 2) + " to " + inScale(s, high, 2) + " " + s[1];
 }
 
 /* A signed change. 99.86% never becomes "100%", which would read as "gone". */
@@ -112,14 +121,13 @@ function pct(x) {
 /* A probability in words a reader can act on: never 0% or 100%. */
 function chance(p) {
   if (p === null || p === undefined) return "–";
-  if (p > 0.995) return "over 99%";
+  if (p >= 0.995) return "over 99%";
   if (p < 0.005) return "under 1%";
   return Math.round(p * 100) + "%";
 }
 /* A change in words where its size is not known, or where it starts at zero. */
 function changeWord(d) { return Math.abs(d) < 0.0005 ? "no change" : d < 0 ? "lower" : "higher"; }
 const changeText = (d, comparable) => comparable && isFinite(d) && Math.abs(d) >= 0.0005 ? pct(d) : changeWord(d);
-function band(x) { return "×/÷ " + sig(x, 3); }
 
 function plural(n, one, many) { return count(n) + " " + (n === 1 ? one : many || one + "s"); }
 

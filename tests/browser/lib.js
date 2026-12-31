@@ -84,8 +84,8 @@ async function openTab(context, o) {
   tab.value = key => at(key).inputValue();
   tab.text = async selector => clean(await page.locator(selector).first().innerText());
   tab.texts = async selector => (await page.locator(selector).allInnerTexts()).map(clean);
-  tab.toast = () => tab.text("#toasts span");
-  tab.undo = () => page.locator("#toasts").getByRole("button", { name: "Undo" }).click();
+  tab.toast = () => tab.text(".toasts span");
+  tab.undo = () => page.locator(".toasts").getByRole("button", { name: "Undo" }).click();
   tab.messages = async () => (await page.locator("p.bad:visible").allInnerTexts()).map(clean);
   tab.focused = () => page.evaluate(() => { const n = document.activeElement; return n.getAttribute("data-key") || n.id || n.getAttribute("aria-label") || n.tagName.toLowerCase(); });
   tab.stored = key => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);

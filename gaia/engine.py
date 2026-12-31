@@ -286,6 +286,9 @@ def compare(quantity, base, other, constants=CONSTANTS):
     so its error cancels. Two different model rows are treated as independent.
     That overstates the doubt between two rows of the same physics model until
     ROADMAP.md step 3.5 splits their common error out.
+
+    Zero is exact, for example on a grid of 0 g/kWh. Nothing is lower than it,
+    two zeros do not differ, and there is no ratio to it.
     """
     sides = []
     spread = {}
@@ -304,10 +307,13 @@ def compare(quantity, base, other, constants=CONSTANTS):
         b = fb({k: v[i] for k, i in nb.items()})
         return fo({k: v[i] for k, i in no.items()}) / b if b > 0 else 0.0
 
+    from_zero, to_zero = (not f({k: spread[i][1] for k, i in names.items()}) > 0 for f, names in sides)
+    if from_zero:
+        return {"ratio": None, "low": None, "high": None, "lower": None if to_zero else 0.0}
     r = propagate(ratio, spread)
-    if not r["central"] > 0:
-        return {"ratio": r["central"], "low": r["low"], "high": r["high"], "lower": None}
-    if r["central"] == float("inf"):
+    if to_zero:
+        lower = 1.0
+    elif r["central"] == float("inf"):
         lower = 0.0  # beyond any number, and still higher
     elif abs(log(r["central"])) < 1e-12:
         lower = 0.5

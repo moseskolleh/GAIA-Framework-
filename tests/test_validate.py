@@ -14,6 +14,7 @@
 
 import ast
 import concurrent.futures
+import datetime
 import inspect
 import os
 import re
@@ -93,6 +94,14 @@ def ages(checks):
                                  ("2024 (national inventory)", "2026-06-01", 18), ("Ember 2024", "2026-06-01", None)):
         got = validate.age(vintage, today)
         checks("%r is %s months old on %s" % (vintage, want, today), got == want, repr(got))
+    # A model may be newer than the version. Otherwise nobody could add one between two releases.
+    release = datetime.date.fromisoformat(tables.VERSION_DATE)
+    for now, then, fits in ((0, 0, True), (0, 1, True), (0, 2, False), (400, 1, True), (400, 401, True),
+                            (400, 402, False), (-30, 0, True), (-30, 1, False)):
+        today, date = release + datetime.timedelta(now), release + datetime.timedelta(then)
+        got = validate.day(date.isoformat(), today)
+        checks("%s %s on %s" % (date, "may stand in the table" if fits else "lies in the future", today),
+               (got is None) == fits, repr(got))
 
 
 def notes(checks, copy):
@@ -194,7 +203,7 @@ def cells_of(checks, copy, table):
         copy.edit(table, in_first_row(**{column: text}))
         said = verdict()
         copy.restore(table)
-        label = "line 2" if column == NAME.get(table, list(row)[0]) else name
+        label = name if column != NAME.get(table, list(row)[0]) else repr(text) if re.search(r"\w", text) else "line 2"
         checks("%s.csv, %s = %r is refused by name" % (table, column, text),
                named(said, table + ".csv", column, label, *words), str(said))
 
@@ -215,6 +224,10 @@ def cells_of(checks, copy, table):
         elif column not in ("context_window", "license", "released"):
             for text in ("-", "–", "...", "?"):
                 refused(column, text, "says nothing", repr(text))
+        # The workbook would show 2 for the first one, and could not be opened or built with the others.
+        refused(column, "=1+1", "begins with =")
+        for sign in "\x01\x0b\x7f\ufffe\uffff":
+            refused(column, "a%sb" % sign, "cannot be shown", repr("a%sb" % sign))
 
 
 def names_of(checks, copy, table):

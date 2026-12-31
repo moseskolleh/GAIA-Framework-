@@ -283,7 +283,10 @@ SAMPLES = 100000
 # errors were: a bound 9% off with a known region and 17% with the global
 # average, whose range runs from 1/16 to 1.5 times the central value; a chance
 # 0.05 off for the grade, 0.08 for a comparison, 0.12 with the global average.
-BOUND, BOUND_UNKNOWN = 0.10, 0.20
+#
+# An embodied share that a person enters far above its usual range leaves room
+# only below it. The largest error of a bound was then 25%.
+BOUND, BOUND_UNKNOWN, BOUND_SHARE = 0.10, 0.20, 0.25
 CHANCE, CHANCE_UNKNOWN = 0.08, 0.13
 
 
@@ -318,6 +321,8 @@ def scenarios():
     yield "default", base, dict(base, region=r["France"])
     known = one(start, unknown, r["Germany"], 500, 300)
     yield "known region", known, dict(known, tokens_out=280)
+    share = one(start, f["colocation"], r["Germany"], 500, 300, adder=1.0)
+    yield "embodied share of 100%", share, dict(share, tokens_out=280)
     long_input = one(start, f["cloud"], r["Poland"], 100000, 500)
     yield "long input", long_input, dict(long_input, model=m["Small"], tokens_out=5000)
     yield "own meter", one(metered, f["old"], r["Brazil"], 2000, 1000, 0.3), \
@@ -359,9 +364,9 @@ def simulate(job):
         i = engine.uncertainty(q, **base)
         xs = sorted(drawn[0][q])
         wide = q != "energy" and base["region"]["region"] == tables.DEFAULTS["region"]
+        allowed = BOUND_SHARE if q == "carbon_total" and base["adder"] else BOUND_UNKNOWN if wide else BOUND
         for end, at in (("low", 0.05), ("high", 0.95)):
-            out.append(("%s: %s of %s" % (name, end, q), i[end], xs[int(at * SAMPLES)],
-                        BOUND_UNKNOWN if wide else BOUND, True))
+            out.append(("%s: %s of %s" % (name, end, q), i[end], xs[int(at * SAMPLES)], allowed, True))
         if q == "energy":
             odds = engine.grade_odds(i, bands)
             for letter in engine.GRADES:

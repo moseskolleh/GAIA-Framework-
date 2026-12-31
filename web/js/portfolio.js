@@ -34,7 +34,7 @@ function rowCard(e) {
         if (e.id === state.editing && !mayLeave()) return;
         const li = ev.currentTarget.closest("li"), near = li.nextElementSibling || li.previousElementSibling, next = near && near.querySelector("[data-key]");
         changeRows(rows => rows.filter(x => x.id !== e.id), "Deleted “" + nameOf(u) + "”.");
-        if (next) focusAgain(next);
+        if (next) focusAgain([next]);
       }, { key: "del-" + e.id, name: "Delete " + nameOf(u), icon: "bin", bare: true, title: "Delete" })));
 }
 function totals(ok) {
@@ -76,7 +76,7 @@ function drawPortfolio() {
     button("Import", importSheet, { icon: "up" }),
     all.length > 0 && h("details.menu", { "data-key": "all" }, h("summary.btn", null, "Export", icon("chevron")), h("div", null, csvButtons(fileName("portfolio", "csv"), commas => recordsCSV(evaluated(), commas)), button("Download JSON", exportAll.json),
       button("Delete all", () => { if (mayLeave()) changeRows(() => [], "Deleted " + plural(all.length, "use case") + "."); }))));
-  const warn = [state.memoryOnly && callout("warn", "This browser does not let the page store data. Your portfolio is lost when you close the tab. Export it first."),
+  const warn = [state.memoryOnly && callout("warn", "This browser could not store your portfolio. It is lost when you close the tab, so export it first."),
     location.protocol === "file:" && callout("", "You opened this page as a file. A browser does not always keep what a file stores. If use cases are missing, reload the page. Export a copy when you finish."),
     lost && callout("warn", h("p", null, "The stored portfolio could not be read. Its text is set aside in this browser."),
       h("p.links", null, textLink("Download the text", () => download("gaia-unreadable.txt", lost, "text/plain")), textLink("Remove it", () => { keep(KEYS.lost, ""); drawPortfolio(); })))];

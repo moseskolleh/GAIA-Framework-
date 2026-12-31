@@ -85,6 +85,56 @@ check("an example in an empty field can be read to its end on a small phone", { 
   }
 });
 
+check("a closed list shows its whole choice, also the longest one, and follows the arrow keys", { store: STORE }, async ({ page, visit, settled }) => {
+  /* Chooses every option in turn, without telling the page to keep it. */
+  const cut = () => Array.from(document.querySelectorAll(".view:not([hidden]) select")).filter(n => n.checkVisibility()).flatMap(n => {
+    const face = n.parentNode.querySelector(".face"), before = n.selectedIndex, wrong = [];
+    for (const i of Array.from(n.options, (_, j) => j).concat(before)) {
+      n.selectedIndex = i; n.dispatchEvent(new Event("input", { bubbles: true }));
+      const box = face.getBoundingClientRect(), all = n.getBoundingClientRect();
+      if (face.textContent !== n.options[i].text || face.scrollWidth > face.clientWidth || face.scrollHeight > face.clientHeight || box.height > all.height + 1 || box.width > all.width + 1) wrong.push(n.dataset.key + ": " + n.options[i].text + " shows " + face.textContent);
+    }
+    return wrong.concat(n.options.length > 1 ? [] : ["no choice in " + n.dataset.key]);
+  });
+  let lists = 0;
+  for (const width of [320, 390, 768, 1024, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const view of VIEWS) {
+      await visit("#" + view); await page.locator("#view-" + view).waitFor(); await settled();
+      assert.deepEqual(await page.evaluate(cut), [], view + " at " + width + " px");
+      lists += await page.locator("select:visible").count();
+    }
+  }
+  assert.ok(lists > 30, "lists: " + lists);
+  await visit("#estimate");
+  const region = page.locator('[data-key="region"]');
+  for (const key of ["ArrowDown", "ArrowDown", "End", "Home"]) {
+    await region.press(key); await settled();
+    assert.equal(await page.locator(".select:has([data-key=region]) .face").textContent(), await region.evaluate(n => n.selectedOptions[0].text));
+  }
+});
+
+check("in a low window the way to an own figure stays in sight, and never covers what has the focus", {}, async ({ page, press }) => {
+  for (const [width, height] of [[640, 360], [844, 390], [320, 460]]) {
+    await page.setViewportSize({ width, height }); await press("model");
+    const seen = () => page.evaluate(() => { const box = n => n.getBoundingClientRect(), foot = box(document.querySelector("dialog[open] .sheet-foot")), at = box(document.activeElement); return { foot: foot.bottom <= innerHeight && foot.top > 0, focus: at.bottom <= foot.top + 1 && at.top >= -1 }; });
+    for (let i = 0; i < 25; i++) { assert.deepEqual(await seen(), { foot: true, focus: true }, width + " x " + height + ", step " + i); await page.keyboard.press("ArrowDown"); }
+    await page.keyboard.press("Escape");
+  }
+});
+
+check("on a phone a model name in the list has the whole width", { size: [320, 640] }, async ({ page, press }) => {
+  await press("model");
+  const [row, names, tallest] = await page.evaluate(() => [document.querySelector(".prow").clientWidth, Array.from(document.querySelectorAll(".prow b")).map(n => n.clientWidth), Math.max(...Array.from(document.querySelectorAll(".prow")).map(n => n.offsetHeight))]);
+  assert.ok(Math.min(...names) > 0.85 * row, "narrowest name: " + Math.min(...names) + " of " + row + " px"); assert.ok(tallest < 200, "tallest row: " + tallest + " px");
+});
+
+check("the notice on Act keeps its distance from the cards", { hash: linkOf(make({ task: "L", tokens_out: 212 })) }, async ({ page, go }) => {
+  await go("act");
+  const gap = await page.evaluate(() => document.querySelector("#act-body .bench").getBoundingClientRect().top - document.querySelector("#act-body .callout.warn").getBoundingClientRect().bottom);
+  assert.ok(gap >= 12, "gap: " + gap);
+});
+
 check("the header keeps its height, and what stays below it knows it", { store: STORE }, async ({ page, settled }) => {
   for (const width of [1360, 1000, 700, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -113,11 +163,19 @@ check("paper keeps the names, leaves out what can only be pressed, and says wher
   assert.deepEqual(await page.locator("#portfolio-body .link.name:visible").allInnerTexts(), names, "Needs a decision and Largest savings name the use cases");
   for (const view of VIEWS) {
     await page.emulateMedia({ media: "screen" }); await go(view); await page.evaluate(() => dispatchEvent(new Event("beforeprint"))); await page.emulateMedia({ media: "print" }); await settled();
-    assert.deepEqual(await page.locator("main .btn:visible, main .x:visible, header.site:visible, #minibar:visible, #toasts:visible").allInnerTexts(), [], view + " prints no control");
+    assert.deepEqual(await page.locator("main .btn:visible, main .x:visible, header.site:visible, #minibar:visible, .toasts:visible").allInnerTexts(), [], view + " prints no control");
     says(await text("#imprint"), new RegExp("^GAIA " + logic.D.version.replace(/\./g, "\\.") + " of " + logic.D.version_date + "\\. Printed on \\d{4}-\\d\\d-\\d\\d\\. " + ADDRESS + "#" + view + (view === "compare" ? "&s=.*&s=" : view === "estimate" ? "&m=" : "$")));
     assert.equal(await page.locator("main details:not(.menu):not([open]):visible").count(), 0, view + " prints what a detail holds");
     await page.evaluate(() => dispatchEvent(new Event("afterprint")));
   }
+});
+
+/* A table that has to stay in one piece moves to the next page, and leaves the
+   page of its heading empty. That made 13 pages of these 40 use cases. */
+check("a long table of the report begins on the page of its heading", { hash: "#report", store: stored(Array.from({ length: 40 }, (_, i) => make({ name: "Use case number " + (i + 1) }))) }, async ({ page, settled }) => {
+  await page.locator("#report-body .document table").first().waitFor(); await settled();
+  const pdf = (await page.pdf({ preferCSSPageSize: true, format: "A4" })).toString("latin1"), pages = (pdf.match(/\/Type\s*\/Page\b/g) || []).length;
+  assert.ok(pages > 4 && pages < 12, pages + " pages");
 });
 
 check("on a phone a wide table becomes a list with a label for every value", { size: PHONE, touch: true, store: STORE }, async ({ page, go }) => {

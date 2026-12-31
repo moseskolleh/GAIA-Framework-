@@ -51,6 +51,9 @@ function blankUseCase() {
   };
 }
 function copyUseCase(u) { return JSON.parse(JSON.stringify(u)); }
+/* From a file or a store. An object with a field of one of these names cannot
+   be turned into a text, and the page would stop there. */
+const parseJSON = text => JSON.parse(text, (k, v) => k === "toString" || k === "valueOf" ? undefined : v);
 
 /* ------------------------------------------------------------- validation */
 const isNum = x => typeof x === "number" && isFinite(x);
@@ -192,11 +195,9 @@ function evaluate(u) {
   };
 }
 
-/* The class whose typical output length (§5.1) fits, or null at a tie. */
-function classFor(tokensOut) {
-  const hits = D.grading.filter(g => tokensOut >= g.out_min && (g.out_max === null || tokensOut <= g.out_max));
-  return hits.length ? hits[hits.length - 1] : null;
-}
+/* The class whose typical output length (§5.1) fits, or null without a count. At
+   a limit that two classes share it is the lighter one, whose grades are stricter. */
+const classFor = tokensOut => D.grading.find(g => tokensOut >= g.out_min && (g.out_max === null || tokensOut <= g.out_max)) || null;
 
 /* Low, central and high of a sum over several use cases. Each keeps its own
    band, and the bounds add up as if every row erred the same way. That is the
@@ -283,14 +284,23 @@ function encodeUseCase(u) {
 /* The same inputs, however the object was put together. */
 const sameUse = (a, b) => encodeUseCase(a) === encodeUseCase(b);
 
+/* Some programs write &amp; for & or encode a link once more. A whole link has
+   neither: every & in a text of it is %26, and its = stand as they are. */
+function repairLink(text) {
+  const t = text.replace(/&amp;/g, "&"), again = t.indexOf("=") < 0 ? /%3D/i.test(t) : /%25[0-9a-f]{2}/i.test(t) && !/%(?!25)[0-9a-f]{2}/i.test(t);
+  try { return again ? decodeURIComponent(t) : t; } catch (e) { return t; }
+}
+
 /* Returns { use, notices }. A value that no longer exists is replaced by the
    default and named in a notice. It is never swapped silently. */
 function decodeUseCase(text) {
-  const p = new URLSearchParams(text), notices = [];
-  const raw = {}, short = v => v.slice(0, 80), made = p.get("v");
-  if (made && made !== D.version && /^\d+\.\d+\.\d+$/.test(made)) {
+  const p = new URLSearchParams(repairLink(text)), notices = [];
+  const raw = {}, short = v => v.slice(0, 80), made = p.get("v"), fr = /^[01-]{3}$/.test(p.get("fr") || "") ? p.get("fr") : "";
+  if (made && made !== D.version && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(made)) {
     notices.push("This link was made with GAIA " + made + ". The result can differ, because this is version " + D.version + ".");
   }
+  // Every link of GAIA names a model and ends in the version, or in 2.2 in the answers.
+  if (p.has("m") && !made && !fr) notices.push("The end of this link is missing. A message may have cut it off. What is missing has its usual starting value.");
   const take = (k, field) => { if (p.get(k) || p.has(k) && field in EMPTY_MEANS_EMPTY) raw[field] = p.get(k); };
   take("n", "name"); take("t", "task"); take("m", "model"); take("f", "facility"); take("r", "region");
   take("ti", "tokens_in"); take("to", "tokens_out"); take("q", "requests"); take("d", "deployment");
@@ -320,8 +330,7 @@ function decodeUseCase(text) {
   raw.own_region = { label: p.get("rn"), ci: p.get("ci"), ewif: p.get("ew") };
   // Before 2.3 the three questions were ticked from the start, so a tick in an
   // older link does not say that anybody answered.
-  const fr = p.get("fr");
-  if (fr && /^[01-]{3}$/.test(fr)) {
+  if (fr) {
     raw.frugality = fr.split("").map(c => c === "1" && made ? true : c === "0" ? false : null);
     if (!made && fr.indexOf("1") >= 0) notices.push("This link comes from an older version, where the three fit-for-purpose questions were ticked from the start. A tick in it is not taken as an answer.");
   }

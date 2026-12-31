@@ -270,13 +270,16 @@ class Result:
         self.done[key] = out
         return out
 
+    def content(self, key):
+        """What a formula reads in a cell: blank and error values as its functions know them."""
+        value = self.value(key)
+        return EMPTY if value is None else ERROR[value] if isinstance(value, CellError) else value
+
     def argument(self, ref):
         """(a hashable name of the content or None, the array)."""
         sheet, r1, c1, r2, c2 = ref
         if r1 == r2 and c1 == c2:
-            value = self.value((sheet, r1, c1))
-            if value is None:
-                value = EMPTY
+            value = self.content((sheet, r1, c1))
             cell = np.empty((1, 1), object)
             cell[0, 0] = value
             return ("empty" if value is EMPTY else (type(value).__name__, value)), cell
@@ -287,8 +290,7 @@ class Result:
         for r in range(r1, r2 + 1):
             for c in range(c1, c2 + 1):
                 key = (sheet, r, c)
-                value = self.value(key)
-                block[r - r1, c - c1] = EMPTY if value is None else value
+                block[r - r1, c - c1] = self.content(key)
                 fixed = fixed and key not in self.formulas and key not in self.touched
         # Only a block nobody can have changed may be recognised by its address.
         self.arrays[ref] = (ref if fixed else None, block)

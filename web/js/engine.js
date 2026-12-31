@@ -218,12 +218,17 @@ function createEngine(K) {
       Object.keys(s.ident).forEach(k => { own[k] = v[s.ident[k]]; });
       return s.f(own);
     };
+    // Zero is exact, for example on a grid of 0 g/kWh. Nothing is lower than
+    // it, two zeros do not differ, and there is no ratio to it.
+    const central = Object.keys(spread).reduce((o, i) => { o[i] = spread[i][1]; return o; }, {});
+    const [fromZero, toZero] = sides.map(s => !(at(s, central) > 0));
+    if (fromZero) return { ratio: null, low: null, high: null, lower: toZero ? null : 0 };
     const r = propagate(v => {
       const b = at(sides[0], v);
       return b > 0 ? at(sides[1], v) / b : 0;
     }, spread);
     // A ratio beyond any number still says which of the two is higher.
-    const lower = !(r.central > 0) ? null : r.central === Infinity ? 0
+    const lower = toZero ? 1 : r.central === Infinity ? 0
       : Math.abs(Math.log(r.central)) < 1e-12 ? 0.5 : probabilityBelow(1, r);
     return { ratio: r.central, low: r.low, high: r.high, lower };
   }

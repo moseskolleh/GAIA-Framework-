@@ -18,8 +18,8 @@ import time
 from common import HERE, ROOT
 
 # Named here as well, so that a deleted or renamed file is a failure.
-EXPECTED = ("test_docs.py", "test_engine.py", "test_page_data.py", "test_page_logic.js",
-            "test_properties.py", "test_validate.py", "test_workbook.py")
+EXPECTED = ("test_docs.py", "test_engine.py", "test_page_data.py", "test_page_import.js",
+            "test_page_logic.js", "test_properties.py", "test_validate.py", "test_workbook.py")
 TIMEOUT = 300       # seconds. The slowest file should need about 60
 
 

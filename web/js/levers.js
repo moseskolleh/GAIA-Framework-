@@ -204,6 +204,15 @@ function leversFor(e) {
   });
 }
 
+/* The chosen measures calculated together. Their joint effect can be less than
+   the sum of the single ones: fewer tokens on a cleaner grid save less carbon.
+   known(what): the size of the change is known, and not only its direction. */
+function planEffect(e, list) {
+  const chosen = list.filter(l => l.chosen), after = evaluate(withPlan(e.use, chosen.reduce((o, l) => { o[l.id] = l.value === undefined ? true : l.value; return o; }, {})));
+  const known = what => chosen.every(l => !l.change || !l.change[what] || l.comparable);
+  return { chosen, after, known, change: after.result && chosen.some(l => l.change) ? changeOf(e, after) : null };
+}
+
 /* The savings to put first: what the user controls, comparable figures before
    direction-only ones, then the largest cut in carbon. */
 function topLevers(e, n) {

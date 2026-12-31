@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+/G8iGGV3uZ5txLGV6KigCkax4VH++0eMCa72OQZkY8=' 'sha256-r40gPzMi7BHlm2PvChIkUiRweLH7RDK2qkJyiZWkYMM=' 'sha256-TLRPSQEID6Qetmc93xzylB+id4GicYeJvOx25cVB7FQ='; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+/G8iGGV3uZ5txLGV6KigCkax4VH++0eMCa72OQZkY8=' 'sha256-r40gPzMi7BHlm2PvChIkUiRweLH7RDK2qkJyiZWkYMM=' 'sha256-1C4bovy0fq8lvL0rMSW7QhuyW5ilAQLAezaBYW8LjKU='; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GAIA: Green AI Assessment</title>
 <meta name="description" content="Estimate the energy, carbon and water of AI use. GAIA covers 118 models with low and high bounds, a source for every factor and a plan to reduce the footprint. Free, open and private: nothing leaves your browser.">
@@ -73,7 +73,7 @@ td small,th small{display:block}
 td.num,td.date{white-space:nowrap}
 .long{overflow-wrap:anywhere}
 thead td{border-bottom-color:var(--line-2)}
-@media (hover:none),(max-width:43.75em){input,select,textarea{font-size:max(1rem,16px)}
+@media (hover:none),(max-width:43.75em){input,select,textarea,.face{font-size:max(1rem,16px)}
 }
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}
 .btn,.chip,.views a,.choice,.prow,.iconbtn{transition:background-color .12s,border-color .12s,color .12s}
@@ -99,7 +99,7 @@ header.site{position:sticky;top:0;z-index:30;border-bottom:1px solid var(--line)
 .view > h2{margin:var(--s7) 0 var(--s3);font-size:1.5rem}
 .view > .prose{margin-bottom:var(--s4)}
 .view > .note{margin-top:var(--s3);max-width:76ch}
-.notices > .callout{margin:0 0 var(--s4)}
+.notices > .callout,#act-body > div > .callout{margin:0 0 var(--s4)}
 .links{display:flex;flex-wrap:wrap;gap:4px var(--s5)}
 .intro,.viewhead{display:flex;justify-content:space-between;align-items:end;gap:var(--s5) var(--s7);margin-bottom:var(--s5)}
 .intro > div,.viewhead > div:first-child{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);max-width:46rem}
@@ -161,7 +161,7 @@ html{scroll-padding-top:12px}
 .btn:hover{background:var(--surface-2);border-color:var(--ink-2)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-fill)}
 .btn.primary:hover{background:var(--accent-2);border-color:var(--accent-2)}
-.btn:disabled,.btn:disabled:hover{background:var(--sunken);border-color:var(--line-2);color:var(--ink-3)}
+.btn:is(:disabled,[aria-disabled]),.btn:is(:disabled,[aria-disabled]):hover{background:var(--sunken);border-color:var(--line-2);color:var(--ink-3);cursor:not-allowed}
 .link,.term{display:inline;padding:0;border:0;background:none;color:var(--accent-2);text-align:left;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 .link:hover{text-decoration-thickness:2px}
 .term{text-decoration-style:dotted;text-decoration-thickness:2px}
@@ -205,7 +205,10 @@ textarea{resize:vertical;line-height:1.45}
 .input input{font-variant-numeric:tabular-nums}
 .input .unit{position:absolute;right:12px;color:var(--ink-3);font-size:.875rem;pointer-events:none}
 .input:has(.unit) input{padding-right:7.2rem}
-select{appearance:none;padding-right:34px;text-overflow:ellipsis}
+.select select{position:absolute;inset:0;z-index:1;height:100%;opacity:0;cursor:pointer}
+.face{flex:1;min-width:0;min-height:42px;padding:9px 34px 9px 12px;border:1px solid var(--field);border-radius:var(--r2);background:var(--surface);line-height:1.4}
+.select select:focus-visible ~ .face{outline:3px solid var(--accent);outline-offset:2px}
+.select [aria-invalid="true"] ~ .face{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
 .select .icon{position:absolute;right:10px;pointer-events:none;color:var(--ink-3)}
 input::placeholder,textarea::placeholder{color:var(--ink-3);opacity:1}
 [aria-invalid="true"],[data-bad]{border-color:var(--bad) !important;box-shadow:0 0 0 1px var(--bad)}
@@ -269,6 +272,9 @@ details > summary{cursor:pointer}
 .toast .x:hover{background:rgba(128,128,128,.35);color:inherit}
 .toast :focus-visible{outline-color:currentColor}
 .has-minibar .toasts{bottom:84px}
+.sheet > .messages{position:sticky;bottom:0;z-index:1;flex:none}
+.sheet .toasts{position:static;width:auto;max-width:none;transform:none}
+.sheet .toast{justify-content:space-between;border-radius:0;box-shadow:none}
 .p1{background:var(--p-1)}
 .p2{background:var(--p-2)}
 .p3{background:var(--p-3)}
@@ -325,7 +331,11 @@ details > summary{cursor:pointer}
 @media (max-height:30em){.sheet[open]{display:block;overflow-y:auto}
 .sheet .sheet-body{overflow:visible}
 }
+@media (min-height:18em) and (max-height:30em){.sheet:not(:has(.toast)){scroll-padding-bottom:7.5rem}
+.sheet:not(:has(.toast)) > .sheet-foot{position:sticky;bottom:0;z-index:1}
+}
 @media (forced-colors:active){.grade,.bands span,.odds span,.views a[aria-current],.choices input:checked + .choice,.toast{border:2px solid}
+.btn[aria-disabled]{color:GrayText;border-color:GrayText}
 .whisker,.rail i,.bar i,.dot:not(.base),.mdot:not(.closed,.shared),.meter i.on,.gridline{background:CanvasText !important;forced-color-adjust:none}
 }
 .form{display:grid;gap:var(--s4)}
@@ -400,6 +410,10 @@ details > summary{cursor:pointer}
 .prow[aria-current]{background:var(--wash-2)}
 .prow b,.prow small{display:block}
 .prow .v{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:30em){.prow{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+.prow > :first-child{grid-column:1 / -1}
+.prow .v{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .4rem}
+}
 .sheet .tierline{gap:2px var(--s4);font-size:.8125rem}
 .preview{display:grid;gap:var(--s4);min-width:0}
 .outcome{padding:12px 14px;border-radius:var(--r2);background:var(--wash)}
@@ -626,7 +640,8 @@ header.site,footer.site,.noprint,.notices,.actions,.toasts,.minibar,.skip,.saveb
 .document{display:block;padding:0;border:0}
 .document > * + *{margin-top:9pt}
 .document :is(th,td){white-space:normal}
-tr,li,.card.tile,.savings,#estimate-more .card,.document .scroll{break-inside:avoid}
+tr,li,.card.tile,.savings,#estimate-more .card,.document .scroll:not(:has(tr:nth-child(9))){break-inside:avoid}
+tbody tr:is(:nth-child(-n + 2),:last-child){break-before:avoid}
 h2,h3,.band,.document p:has(+ .scroll){break-after:avoid}
 thead{display:table-header-group}
 .scroll{overflow:visible}
@@ -875,9 +890,9 @@ a{color:inherit}
 </footer>
 
 <section class="minibar" id="minibar" aria-label="Result at a glance" hidden></section>
-<div id="messages">
-  <div class="toasts" id="toasts" role="status"></div>
-  <p class="sr" id="live" aria-live="polite"></p>
+<div class="messages">
+  <div class="toasts" role="status"></div>
+  <p class="sr live" aria-live="polite"></p>
 </div>
 
 <script>
@@ -982,9 +997,12 @@ return{f:quantity(name,c),ident};});
 const at=(s,v)=>{const own={};
 Object.keys(s.ident).forEach(k=>{own[k]=v[s.ident[k]];});
 return s.f(own);};
+const central=Object.keys(spread).reduce((o,i)=>{o[i]=spread[i][1];return o;},{});
+const[fromZero,toZero]=sides.map(s=>!(at(s,central)>0));
+if(fromZero)return{ratio:null,low:null,high:null,lower:toZero?null:0};
 const r=propagate(v=>{const b=at(sides[0],v);
 return b>0?at(sides[1],v)/b:0;},spread);
-const lower=!(r.central>0)?null:r.central===Infinity?0:Math.abs(Math.log(r.central))<1e-12?0.5:probabilityBelow(1,r);
+const lower=toZero?1:r.central===Infinity?0:Math.abs(Math.log(r.central))<1e-12?0.5:probabilityBelow(1,r);
 return{ratio:r.central,low:r.low,high:r.high,lower};}
 function normalCdf(x){if(x<-8)return 0;
 if(x>8)return 1;
@@ -1004,7 +1022,7 @@ return x.toLocaleString("en-US",{maximumFractionDigits:Math.min(Math.max(0,d-1-m
 function count(x){return x===null||x===undefined||!isFinite(x)?"–":x.toLocaleString("en-US",{maximumFractionDigits:2});}
 const SUFFIX={"":1,k:1e3,tsd:1e3,thousand:1e3,m:1e6,mn:1e6,mio:1e6,million:1e6,b:1e9,bn:1e9,mrd:1e9,billion:1e9,tn:1e12,trillion:1e12};
 const UNIT_WORDS=/(tokens?|requests?|calls?|users?|people|days?)?((per|a|\/)(request|month))?$/i;
-function parseNumber(text,whole,most){const m=/^([+-]?)([\d.,]+)(e[+-]?\d+)?(k|tsd|thousand|million|mio|mn|m|billion|mrd|bn|b|trillion|tn)?\.?$/i.exec(String(text).trim().replace(/[\s\u00a0\u202f'’_]/g,"").replace(/%$/,"").replace(UNIT_WORDS,""));
+function parseNumber(text,whole,most){const m=/^([+-]?)([\d.,]+)(e[+-]?\d+)?(k|tsd|thousand|million|mio|mn|m|billion|mrd|bn|b|trillion|tn)?\.?$/i.exec(String(text).slice(0,200).trim().replace(/[\s\u00a0\u202f'’_]/g,"").replace(/%$/,"").replace(UNIT_WORDS,""));
 if(!m||!/\d/.test(m[2]))return null;
 let d=m[2];
 const suffix=(m[4]||"").toLowerCase(),dots=d.split(".").length-1,commas=d.split(",").length-1;
@@ -1019,9 +1037,15 @@ const SCALES={wh:[[1e3,"kWh",1e3],[0.01,"Wh",1],[1e-5,"mWh",1e-3],[0,"µWh",1e-6
 const PLAIN_UNIT={wh:"Wh",kwh:"kWh",kg:"kg CO₂e",g:"g CO₂e",l:"L",ml:"mL"};
 function scaleFor(kind,value){if(!value)return[0,PLAIN_UNIT[kind],1];
 return SCALES[kind].find(s=>Math.abs(value)>=s[0]*0.9995);}
+const GRADE_LIMITS=D.grading.flatMap(g=>[g.a,g.b,g.c,g.d]);
+function inScale(scale,value,digits){if(value===null||value===undefined)return"–";
+const x=value/scale[2];
+let d=digits||3;
+while(scale[1]==="Wh"&&d<7&&GRADE_LIMITS.some(limit=>x>limit&&Number(x.toPrecision(d))<=limit))d++;
+return sig(x,d);}
 function measure(kind,value){if(value===null||value===undefined||!isFinite(value))return{n:"–",u:""};
 const s=scaleFor(kind,value);
-return{n:sig(value/s[2]),u:s[1]};}
+return{n:inScale(s,value),u:s[1]};}
 function show(kind,value){const m=measure(kind,value);
 return m.u?m.n+" "+m.u:m.n;}
 function commonScale(kind,values){const seen=values.map(v=>Math.abs(v||0)).filter(v=>v>0),all=SCALES[kind],most=Math.max(0,...seen),least=Math.min(...seen);
@@ -1030,25 +1054,23 @@ let at=all.indexOf(scaleFor(kind,most));
 while(least/all[at][2]<0.01&&at+1<all.length&&most/all[at+1][2]<1e4)at++;
 return all[at];}
 const fitScale=(scale,kind,value)=>!value||Math.abs(value)/scale[2]>=0.001?scale:scaleFor(kind,value);
-function inScale(scale,value,digits){return value===null||value===undefined?"–":sig(value/scale[2],digits);}
 function inOneUnit(kind,values){const common=commonScale(kind,values);
 return(x,low,high)=>{const s=fitScale(common,kind,x);
 return x===null?"–":inScale(s,x)+" "+s[1]+(high===undefined?"":" ("+inScale(s,low,2)+" to "+inScale(s,high,2)+" "+s[1]+")");};}
 function range(kind,low,central,high){if(!isFinite(low)||!isFinite(high))return"–";
 const s=scaleFor(kind,central);
-return sig(low/s[2],2)+" to "+sig(high/s[2],2)+" "+s[1];}
+return inScale(s,low,2)+" to "+inScale(s,high,2)+" "+s[1];}
 function pct(x){if(x===null||x===undefined||!isFinite(x))return"–";
 const a=Math.abs(x*100);
 if(a<0.05)return"0%";
 const s=a>=99.5&&a<100?(Math.floor(a*10)/10).toFixed(1):sig(a,a<10?2:3);
 return(x>0?"+":"−")+s+"%";}
 function chance(p){if(p===null||p===undefined)return"–";
-if(p>0.995)return"over 99%";
+if(p>=0.995)return"over 99%";
 if(p<0.005)return"under 1%";
 return Math.round(p*100)+"%";}
 function changeWord(d){return Math.abs(d)<0.0005?"no change":d<0?"lower":"higher";}
 const changeText=(d,comparable)=>comparable&&isFinite(d)&&Math.abs(d)>=0.0005?pct(d):changeWord(d);
-function band(x){return"×/÷ "+sig(x,3);}
 function plural(n,one,many){return count(n)+" "+(n===1?one:many||one+"s");}
 function csvCell(v,commas){if(v===null||v===undefined)return"";
 if(typeof v==="number")return commas?String(v).replace(".",","):String(v);
@@ -1061,19 +1083,20 @@ const MONTH_NAMES=["janfebmaraprmayjunjulaugsepoctnovdec","janfebmäraprmaijunju
 const MOMENT=/^(.*?\d.*?)(?:(?:T|[ ,]+)(\d{1,2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?)?\s*(am|pm)?\s*(z|utc|gmt)?\s*(?:([+-])(\d{2}):?(\d{2}))?)?$/i;
 const monthStart=(t,more)=>{const d=new Date(t);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+(more||0),1);};
 function readDate(cell,dayFirst){const s=String(cell===null||cell===undefined?"":cell).trim(),n=Number(s);
-if(!s)return null;
-if(isFinite(n)&&!/^(19|20)(\d{4}|\d{6})$/.test(s)){if(n>=20000&&n<80000){const t=Math.round((n-25569)*DAY);return{at:t,to:n%1?t:t+DAY};}
+if(!s||s.length>80)return null;
+if(isFinite(n)&&!/^(19|20)\d\d\.?(\d\d|\d{4})$|^\d{1,2}\.(19|20)\d\d$/.test(s)){if(n>=20000&&n<80000){const t=Math.round((n-25569)*DAY);return{at:t,to:n%1?t:t+DAY};}
 const t=n<1e11?n*1e3:n<1e14?n:n<1e17?n/1e3:n/1e6;
 return n>1e8&&t<4e12?{at:t,to:t}:null;}
 const m=MOMENT.exec(s);
 if(!m)return null;
 const day=calendarDay(m[1].trim().toLowerCase(),dayFirst);
 if(!day||m[2]===undefined)return day;
-const hour=(+m[2]%(m[5]?12:24))+(/pm/i.test(m[5])?12:0),zone=m[7]?(m[7]+1)*(+m[8]*60+ +m[9]):0;
+const hour=m[5]?+m[2]%12+(/pm/i.test(m[5])?12:0):+m[2],zone=m[7]?(m[7]+1)*(+m[8]*60+ +m[9]):0;
+if(hour>24||+m[3]>59)return null;
 const at=day.at+hour*HOUR+(+m[3]-zone)*6e4+(+m[4]||0)*1e3;
 return{at,to:at};}
 function calendarDay(s,dayFirst){const year=y=>+y<100?2000+ +y:+y;
-const named=x=>MONTH_NAMES.reduce((k,all)=>k||(all.indexOf(x.slice(0,3))%3===0?all.indexOf(x.slice(0,3))/3+1:0),0);
+const named=x=>MONTH_NAMES.reduce((k,all)=>{const at=all.indexOf(x.replace(/^(mrz|mae)/,"mar").slice(0,3));return k||(at%3===0?at/3+1:0);},0);
 const day=(y,mo,d)=>{const at=Date.UTC(year(y),mo-1,+d),real=new Date(at);
 return mo>=1&&real.getUTCMonth()===mo-1&&real.getUTCDate()===+d?{at,to:at+DAY}:null;};
 const month=(y,mo)=>{const at=Date.UTC(year(y),mo-1,1);return mo>=1&&mo<=12?{at,to:monthStart(at,1)}:null;};
@@ -1084,7 +1107,7 @@ if((m=/^(\d{4})(?:[-/.](\d{1,2})|(\d{2}))$/.exec(s)))return month(m[1],+(m[2]||m
 if((m=/^(\d{1,2})[-/.](\d{4})$/.exec(s)))return month(m[2],+m[1]);
 if((m=/^(\d{1,2})([-/.])(\d{1,2})\2(\d{4}|\d{2})$/.exec(s)))return dayFirst?day(m[4],+m[3],m[1]):day(m[4],+m[1],m[3]);
 if((m=/^(?:[a-zä]+\.?,?\s+)?(\d{1,2})(?:st|nd|rd|th|\.)?[\s-]+([a-zä]{3,9})\.?,?[\s-]+(\d{4}|\d{2})$/.exec(s)))return day(m[3],named(m[2]),m[1]);
-if((m=/^(?:[a-z]+day,?\s+)?([a-zä]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/.exec(s)))return day(m[3],named(m[1]),m[2]);
+if((m=/^(?:[a-zä]+\.?,?\s+)?([a-zä]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/.exec(s)))return day(m[3],named(m[1]),m[2]);
 if((m=/^([a-zä]{3,9})\.?[\s-]+(\d{4})$/.exec(s)))return month(m[2],named(m[1]));
 return null;}
 function dayComesFirst(cells){const parts=cells.map(c=>/^(\d{1,2})([-/.])(\d{1,2})\2(\d{4}|\d{2})(?!\d)/.exec(String(c).trim())).filter(Boolean);
@@ -1137,6 +1160,7 @@ const engine=createEngine(D.constants);
 function blankUseCase(){const g=TASK_ROW[DEFAULTS.task];
 return{name:"",model:DEFAULTS.model,own_model:null,task:DEFAULTS.task,tokens_in:g.tin,tokens_out:g.tout,requests:DEFAULTS.requests,deployment:D.deployments[0].id,facility:DEFAULTS.facility,own_facility:null,region:DEFAULTS.region,own_region:null,cache:0,adder:D.constants.embodied_adder.value,market_ci:null,users:null,requests_per_outcome:null,frugality:[null,null,null],evidence:["","",""],plan:{},review:"",owner:"",};}
 function copyUseCase(u){return JSON.parse(JSON.stringify(u));}
+const parseJSON=text=>JSON.parse(text,(k,v)=>k==="toString"||k==="valueOf"?undefined:v);
 const isNum=x=>typeof x==="number"&&isFinite(x);
 const OWN_LIMITS={e_out:[1e-6,1e4],spread:1000,pue:[1,10],wue:[0,100],ci:[0,5000],ewif:[0,1000]};
 const LIMITS=[["tokens_out",1,1e9,false,"Enter 1 to 1 billion output tokens per request."],["tokens_in",0,1e9,false,"Enter 0 to 1 billion input tokens per request."],["requests",0,1e12,false,"Enter the requests per month, from 0 to 1 trillion."],["cache",0,1,false,"The cached share lies between 0 and 100%."],["adder",0,1,false,"The embodied share lies between 0 and 100%."],["market_ci",0,5000,true,"Enter g CO₂e per kWh, from 0 to 5,000, or leave it blank."],["users",1,1e12,true,"Enter 1 to 1 trillion users, or leave it blank."],["requests_per_outcome",0.001,1e12,true,"Enter a number from 0.001 to 1 trillion, or leave it blank."],];
@@ -1183,8 +1207,7 @@ return{use:u,problems,flag,notices:[],config:null,result:null,partial};}
 const c=configOf(u);
 const r=engine.assess(c);
 return{use:u,problems,flag,config:c,result:r,notices:engine.notices(c),guidance:engine.guidance(r.grade,flag,D.guidance),grade_low:engine.grade(r.energy_wh*r.factor_low,c.grading),grade_high:engine.grade(r.energy_wh*r.factor_high,c.grading),low:x=>x*r.factor_low,high:x=>x*r.factor_high,};}
-function classFor(tokensOut){const hits=D.grading.filter(g=>tokensOut>=g.out_min&&(g.out_max===null||tokensOut<=g.out_max));
-return hits.length?hits[hits.length-1]:null;}
+const classFor=tokensOut=>D.grading.find(g=>tokensOut>=g.out_min&&(g.out_max===null||tokensOut<=g.out_max))||null;
 function sumOf(evaluated,key){return evaluated.reduce((t,e)=>{if(!e.result||e.result[key]===null)return t;
 t.low+=e.low(e.result[key]);
 t.central+=e.result[key];
@@ -1232,9 +1255,12 @@ put("rv",u.review);put("ow",u.owner);
 put("v",D.version);
 return p.toString();}
 const sameUse=(a,b)=>encodeUseCase(a)===encodeUseCase(b);
-function decodeUseCase(text){const p=new URLSearchParams(text),notices=[];
-const raw={},short=v=>v.slice(0,80),made=p.get("v");
-if(made&&made!==D.version&&/^\d+\.\d+\.\d+$/.test(made)){notices.push("This link was made with GAIA "+made+". The result can differ, because this is version "+D.version+".");}
+function repairLink(text){const t=text.replace(/&amp;/g,"&"),again=t.indexOf("=")<0?/%3D/i.test(t):/%25[0-9a-f]{2}/i.test(t)&&!/%(?!25)[0-9a-f]{2}/i.test(t);
+try{return again?decodeURIComponent(t):t;}catch(e){return t;}}
+function decodeUseCase(text){const p=new URLSearchParams(repairLink(text)),notices=[];
+const raw={},short=v=>v.slice(0,80),made=p.get("v"),fr=/^[01-]{3}$/.test(p.get("fr")||"")?p.get("fr"):"";
+if(made&&made!==D.version&&/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(made)){notices.push("This link was made with GAIA "+made+". The result can differ, because this is version "+D.version+".");}
+if(p.has("m")&&!made&&!fr)notices.push("The end of this link is missing. A message may have cut it off. What is missing has its usual starting value.");
 const take=(k,field)=>{if(p.get(k)||p.has(k)&&field in EMPTY_MEANS_EMPTY)raw[field]=p.get(k);};
 take("n","name");take("t","task");take("m","model");take("f","facility");take("r","region");
 take("ti","tokens_in");take("to","tokens_out");take("q","requests");take("d","deployment");
@@ -1254,8 +1280,7 @@ if(raw.deployment&&!DEPLOYMENT_ROW[raw.deployment])notices.push("The link names 
 raw.own_model={cls:p.get("oc"),e_out:p.get("oe"),lo:p.get("ol"),hi:p.get("oh"),tier:p.get("ot"),label:p.get("on"),source:p.get("os")};
 raw.own_facility={pue:p.get("pue"),wue:p.get("wue")};
 raw.own_region={label:p.get("rn"),ci:p.get("ci"),ewif:p.get("ew")};
-const fr=p.get("fr");
-if(fr&&/^[01-]{3}$/.test(fr)){raw.frugality=fr.split("").map(c=>c==="1"&&made?true:c==="0"?false:null);
+if(fr){raw.frugality=fr.split("").map(c=>c==="1"&&made?true:c==="0"?false:null);
 if(!made&&fr.indexOf("1")>=0)notices.push("This link comes from an older version, where the three fit-for-purpose questions were ticked from the start. A tick in it is not taken as an answer.");}
 raw.evidence=["e1","e2","e3"].map(k=>p.get(k));
 raw.plan={};
@@ -1377,6 +1402,9 @@ else if(m.tier==="T2")out.why="The provider already discloses this figure.";
 else out.narrows=narrowing(e,"T2");}
 if(out.why)out.chosen=false;
 return out;});}
+function planEffect(e,list){const chosen=list.filter(l=>l.chosen),after=evaluate(withPlan(e.use,chosen.reduce((o,l)=>{o[l.id]=l.value===undefined?true:l.value;return o;},{})));
+const known=what=>chosen.every(l=>!l.change||!l.change[what]||l.comparable);
+return{chosen,after,known,change:after.result&&chosen.some(l=>l.change)?changeOf(e,after):null};}
 function topLevers(e,n){return leversFor(e).filter(l=>l.change&&l.change.carbon<-0.005&&l.row.who.indexOf("User")>=0).sort((a,b)=>(b.comparable-a.comparable)||a.change.carbon-b.change.carbon).slice(0,n);}
 function narrowing(e,tier){const c=e.config,m=c.model,w=tierBand(tier);
 const width=i=>Math.sqrt(i.high/i.low);
@@ -1528,10 +1556,18 @@ add("p","The bounds cover the energy figure of the model. Uncertainty in grid ca
 const steps=ok.flatMap(e=>leversFor(e).filter(l=>l.chosen&&l.narrows).map(l=>name(e)+" ("+(l.id==="meter"?"meter the deployment":"ask the provider for a measured figure")+")"));
 add("p",steps.length?"Steps to better evidence: "+steps.join(", ")+".":"No step to better evidence has been chosen yet.");
 add("h2","6. Commitments");
-const plans=ok.flatMap(e=>{const who=[e.use.owner||"–",e.use.review||"–"],chosen=leversFor(e).filter(l=>l.chosen);
-return chosen.length?chosen.map(l=>[name(e),l.row.lever+(l.text?": "+l.text:""),!l.change?"no direct saving":changeText(l.change.carbon,l.comparable)+(l.comparable||changeWord(l.change.carbon)==="no change"?"":", size not known")].concat(who)):e.use.owner||e.use.review?[[name(e),"No measure chosen yet","–"].concat(who)]:[];});
+let joint=0;
+const plans=ok.flatMap(e=>{const who=[e.use.owner||"–",e.use.review||"–"],plan=planEffect(e,leversFor(e)),several=plan.chosen.filter(l=>l.change).length>1;
+const size=(d,sure)=>changeText(d,sure)+(sure||changeWord(d)==="no change"?"":", size not known");
+const row=(measure,change)=>[name(e),measure,change].concat(who);
+if(!plan.chosen.length)return who.join("")==="––"?[]:[row("No measure chosen yet","–")];
+const rows=plan.chosen.map(l=>row(l.row.lever+(l.text?": "+l.text:""),l.change?size(l.change.carbon,l.comparable):"no direct saving"));
+if(!several)return rows;
+joint++;
+return rows.concat([row("All measures of this use case together",size(plan.change.carbon,plan.known("carbon")))]);});
 if(!plans.length)add("p","None yet.");
 else add("table",["Use case","Measure",num("Expected change in carbon"),"Owner","Review"],plans);
+if(joint)add("p","Single effects do not add up. The line for all measures calculates them together.");
 add("h2","7. Sources and vintages");
 const seen={},source=(what,row,value,text,vintage)=>{seen[[what,row,value,text].join("|")]=[what,row,value,vintage||"–",text];};
 ok.forEach(e=>{const m=e.config.model,r=e.config.region,f=e.config.facility;
@@ -1544,8 +1580,10 @@ const usual=e.use.adder===D.constants.embodied_adder.value;
 source("Embodied carbon, share of operational carbon",usual?"Default":name(e),sig(e.use.adder*100)+"%",usual?D.constants.embodied_adder.source:"Entered by the user","");});
 add("table",["Factor","Row",num("Value"),"Vintage","Source"],Object.keys(seen).sort().map(k=>seen[k]));
 return out;}
-const TIER_NAME={T1:"Measured",T2:"Disclosed",T3:"Benchmarked",T4:"Modelled"},evidenceWords=m=>TIER_NAME[m.tier]+(m.anchored?", placeholder":"");
-function toMarkdown(blocks){const text=v=>String(v).replace(/\s*[\r\n]\s*/g," ").replace(/[\\[|\x60]/g,"\\$&").replace(/</g,"&lt;");
+const TIER_NAME={T1:"Measured",T2:"Disclosed",T3:"Benchmarked",T4:"Modelled"};
+const evidenceWords=m=>TIER_NAME[m.tier]+(m.anchored?", placeholder":"");
+function toMarkdown(blocks){const plain=t=>t.replace(/[\\[|*_~$\x60]/g,"\\$&").replace(/&(?=#?\w+;)/g,"&amp;").replace(/</g,"&lt;");
+const text=v=>String(v).replace(/\s*[\r\n]\s*/g," ").split(/(https?:\/\/[^\s|<>[\\\x60]+)/).map((t,i)=>i%2?t:plain(t)).join("");
 const line=cells=>"| "+cells.join(" | ")+" |";
 return blocks.map(b=>{if(b.type==="title")return"# "+text(b.text);
 if(b.type==="h2")return"## "+b.text;
@@ -1568,7 +1606,7 @@ return rows;}
 function parseCSV(text,isHead){const src=text.replace(/^\uFEFF/,""),first=src.split(/\r?\n/,1)[0],top=src.slice(0,2e4);
 const seps=[",",";","\t","|"].map(s=>[s,first.split(s).length]).sort((a,b)=>b[1]-a[1]).map(x=>[x[0],isHead?cellsOf(top,x[0]).slice(0,8).findIndex(isHead):-1]);
 const found=seps.find(x=>x[1]>=0)||[seps[0][0],0],rows=cellsOf(src,found[0]).slice(found[1]);
-const names=(rows.shift()||[]).map(h=>h.trim());
+const names=(rows.shift()||[]).map(h=>h.trim().slice(0,200));
 return rows.filter(r=>r.some(c=>c.trim()!=="")).map(r=>{const o={};
 names.forEach((n,i)=>{const v=(r[i]||"").trim().replace(/^'(?=[=+\-@])/,"");if(n||v)o[n||"Column "+(i+1)]=v;});
 return o;});}
@@ -1598,7 +1636,7 @@ return inner.length?inner.map(r=>Object.assign({},span,flat(r))):[span];});}
 const columnsOf=rows=>Object.keys(rows.reduce((o,r)=>{Object.keys(r).forEach(k=>{o[k]=1;});return o;},{}));
 function sourceOf(columns){const has=c=>columns.indexOf(c)>=0;
 if(columns.some(c=>c.indexOf("gen_ai.")===0))return"OpenTelemetry";
-if(has("usage.uncached_input_tokens")||has("uncached_input_tokens"))return"Anthropic";
+if(has("usage.uncached_input_tokens")||(has("uncached_input_tokens")&&has("starting_at")))return"Anthropic";
 if(has("num_model_requests")||has("input_cached_tokens"))return"OpenAI";
 return"Table";}
 const unitOf=heading=>/\b(1?k|tsd|thousands?)\b/i.test(heading)?1e3:/\b(1?m|mio|millions?)\b/i.test(heading)?1e6:1;
@@ -1611,8 +1649,9 @@ if(source==="OpenAI")return{model:first(["model"]),input:["input_tokens"],cached
 const like=(re,not)=>columns.find(c=>re.test(c)&&!(not&&not.test(c)))||"";
 const isInput=/(input|prompt|context).*token|tokens?.*(in|input|prompt)$/i,price=/cost|price/i;
 const input=columns.find(c=>isInput.test(c)&&!price.test(c)&&(!/cach/i.test(c)||FRESH.test(c)))||"";
-const written=first(["cache_creation_input_tokens","usage.cache_creation_input_tokens"]);
-return{model:like(/model|\bllm\b|engine/i,/request|count|cost|price|version$/i),input:[input,written].filter(Boolean),cached:columns.find(c=>/cach.*(read|hit|token|input)|cached/i.test(c)&&!/cost|price|creat|write/i.test(c)&&!FRESH.test(c))||"",cached_inside:!written&&!FRESH.test(input),output:like(/(output|completion|generated).*token|tokens?.*(out|output|completion)$/i,/reason|cost|price/i),requests:like(/^(num(ber of)?|total|n|api|#)?[ _]*(model[ _])?(requests?|calls|queries|invocations)([ _](count|total))?$|request.*count|count.*request/i),each_row:false,start:like(/^(usage[ _-]?)?(date|day|month|week|start|timestamp|created|time|period|datum)(?=[^a-z]|$|time|at|ed|ing|utc)/i,/request|call|quer|user|volume|token|cost|price|count|saved|zone|by$/i),end:like(/^end/i,/user|point/i),group:like(/^(use[ _-]?case|application|app|project|service|team|agent)([ _](name|id))?$/i),};}
+const sum=columns.filter(c=>/^(usage\.)?cache_creation_input_tokens$/.test(c)).slice(0,1);
+const written=sum.length||!FRESH.test(input)?sum:columns.filter(c=>/cach.*(creat|writ)/i.test(c)&&!price.test(c));
+return{model:like(/model|\bllm\b|engine/i,/request|count|cost|price|version$/i)||like(/model.?version$/i),input:[input].concat(written).filter(Boolean),cached:columns.find(c=>/cach.*(read|hit|token|input)|cached/i.test(c)&&!/cost|price|creat|write/i.test(c)&&!FRESH.test(c))||"",cached_inside:!written.length&&!FRESH.test(input),output:like(/(output|completion|generated).*token|tokens?.*(out|output|completion)$/i,/reason|cost|price/i),requests:like(/^(num(ber of)?|total|n|api|#)?[ _]*(model[ _])?(requests?|calls|queries|invocations)([ _](count|total))?$|request.*count|count.*request/i),each_row:false,start:like(/^(usage[ _-]?)?(date|day|month|week|start|timestamp|created|time|period|datum)(?=[^a-z]|$|time|at|ed|ing|utc)/i,/request|call|quer|user|volume|token|cost|price|count|saved|zone|by$/i),end:like(/^end/i,/user|point/i),group:like(/^(use[ _-]?case|application|app|project|service|team|agent)([ _](name|id))?$/i),};}
 const OTEL_INFERENCE=["chat","generate_content","text_completion","realtime_inference"];
 const toNumber=v=>typeof v==="number"?(isFinite(v)?v:0):v===null||v===undefined||v===""?0:parseNumber(v,true)||0;
 function summarise(rows,map){const lines={},skipped={other_operations:0,no_output:0},units={};
@@ -1639,7 +1678,7 @@ return{kind:"usage",rows,columns,source,mapping};}
 function modelKey(name){return name.toLowerCase().replace(/^.*\//,"").replace(/^(us|eu|apac|global)\./,"").replace(/^(anthropic|openai|meta|mistral|amazon|google|cohere|deepseek)[.:]/,"").replace(/[-@_](\d{8}|\d{4}-\d{2}-\d{2}|\d{4}|00\d)(?=$|[-:@_])/g,"").replace(/-v\d+(:\d+)?$/,"").replace(/:.*$/,"").replace(/\b(latest|instruct|it|chat|hf|turbo-instruct|fp8|fp16|awq|gptq)\b/g,"").replace(/[^a-z0-9]/g,"");}
 const MODEL_BY_KEY=MODELS.reduce((o,m)=>{o[modelKey(m.model)]=m.model;return o;},Object.create(null));
 const SAYS_NOTHING=/^((preview|exp|experimental|beta|latest|ga|online|free|extended)\d*|\d{4,8})+$/;
-function matchModel(name){const key=modelKey(String(name));
+function matchModel(name){const key=modelKey(String(name).slice(0,200));
 if(!key)return{model:"",sure:false};
 if(MODEL_BY_KEY[key])return{model:MODEL_BY_KEY[key],sure:true};
 const rest=k=>key.indexOf(k)===0?key.slice(k.length):k.indexOf(key)===0?k.slice(key.length):"";
@@ -1657,10 +1696,13 @@ u.cache=line.input>0?tidy(Math.min(1,line.cached/line.input)):0;
 const g=classFor(u.tokens_out);
 u.task=g?g.code:DEFAULTS.task;
 return u;}
-const plainHeading=h=>h.toLowerCase().replace(/\(.*?\)|\[.*?\]/g," ").replace(/[^a-z0-9]+/g," ").trim().replace(/^(average|avg|mean|typical|number of|no of|expected|estimated) /,"").replace(/( per| a| each) (request|call|query)$/,"");
-const PER=[[/da(y|ily)/i,MONTH_DAYS],[/week/i,MONTH_DAYS/7],[/month/i,1],[/quarter/i,1/3],[/year|annual/i,1/12]];
-const HEADINGS={name:/^((ai )?use case( name)?|name|scenario|title|(ai )?application|ai system)$/,model:/^((ai |language |llm )?model( name| id| used)?|llm)$/,task_class:/^((task )?class|task( type| code)?)$/,tokens_in:/^(tokens in|input|(input|prompt) tokens|tokens (input|prompt))$/,tokens_out:/^(tokens out|output|(output|completion) tokens|tokens (output|completion))$/,requests_per_month:/^((requests|calls|queries|volume|uses)( ((per|a) )?(day|week|month|quarter|year))?|(daily|weekly|monthly|quarterly|yearly|annual) (requests|calls|queries|volume|uses))$/,deployment:/^(deployment( path| type)?|hosting|hosted)$/,region:/^((grid|hosting|server|serving) )?(region|country|location)$/,facility:/^(facility( profile)?|data ?cent(re|er))$/,cached_input_share:/^((prompt )?cach(e|ed|ing)( (input )?share| share of input| hit rate)?|share cached)$/,embodied_share:/^(embodied|hardware) (share|adder)$/,market_ci_g_per_kwh:/^market( based)? (factor|ci( g per kwh)?|emission factor)$/,users:/^(((monthly )?active|monthly) )?users( per month)?$/,requests_per_outcome:/^(requests|calls) per (outcome|result)$/,owner:/^(owner|responsible)$/,review_date:/^(next )?review( date)?$/,measures:/^(measures|reduction plan|plan)$/,};
-D.frugality.forEach((q,i)=>["","_evidence"].forEach(end=>{HEADINGS[q.id+end]=new RegExp("^("+(q.id+end).replace(/_/g," ")+(end&&!i?"|evidence for the three answers":"")+")$");}));
+const outsideBrackets=h=>h.slice(0,200).replace(/\(.*?\)|\[.*?\]/g," ");
+const plainHeading=h=>outsideBrackets(h).toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/^(average|avg|mean|typical|number of|no of|expected|estimated) /,"").replace(/( per| a| each) (request|call|query)$/,"");
+const PERIOD_DAYS={d:1,w:7,m:MONTH_DAYS,q:3*MONTH_DAYS,y:12*MONTH_DAYS,a:12*MONTH_DAYS};
+function perMonth(heading){const find=text=>text.match(/(?:\b(\d{1,3}))?[ -]*(da(?:y|ily)|week|month|quarter|year|annual)/i),m=find(outsideBrackets(heading))||find(heading.slice(0,200));
+return m&&MONTH_DAYS/((Number(m[1])||1)*PERIOD_DAYS[m[2][0].toLowerCase()]);}
+const HEADINGS={name:/^((ai )?use case( name)?|name|scenario|title|(ai )?application|ai system)$/,model:/^((ai |language |llm )?model( name| id| used)?|llm)$/,task_class:/^((task )?class|task( type| code)?)$/,tokens_in:/^(tokens in|input|(input|prompt) tokens|tokens (input|prompt))$/,tokens_out:/^(tokens out|output|(output|completion) tokens|tokens (output|completion))$/,requests_per_month:/^((requests|calls|queries|volume|uses)( ((per|a|in|(in the )?(last|past)) )?(\d{1,3} )?(day|week|month|quarter|year)s?)?|(daily|weekly|monthly|quarterly|yearly|annual) (requests|calls|queries|volume|uses))$/,deployment:/^(deployment( path| type)?|hosting|hosted)$/,region:/^((grid|hosting|server|serving) )?(region|country|location)$/,facility:/^(facility( profile)?|data ?cent(re|er))$/,cached_input_share:/^((prompt )?cach(e|ed|ing)( (input )?share| share of input| hit rate)?|share cached)$/,embodied_share:/^(embodied|hardware) (share|adder)$/,market_ci_g_per_kwh:/^market( based)? (factor|ci( g per kwh)?|emission factor)$/,users:/^(((monthly )?active|monthly) )?users( per month)?$/,requests_per_outcome:/^(requests|calls) per (outcome|result)$/,evidence:/^evidence for the three answers$/,owner:/^(owner|responsible)$/,review_date:/^(next )?review( date)?$/,measures:/^(measures|reduction plan|plan)$/,};
+D.frugality.forEach(q=>["","_evidence"].forEach(end=>{HEADINGS[q.id+end]=new RegExp("^"+(q.id+end).replace(/_/g," ")+"$");}));
 const FACTORS={model:/^(wh_per_1k_|tier$|energy_source$)/,facility:/^(pue$|wue_)/,region:/^(ci_g|ewif_)/};
 const LIST_ONLY=["task_class","deployment","facility","embodied_share","market_ci_g_per_kwh","requests_per_outcome","measures"].concat(D.frugality.map(q=>q.id));
 const LIST_HINTS=["name","region","owner","review_date","users"];
@@ -1682,18 +1724,18 @@ const written=own("own_values")||own("wh_per_request"),notes=[];
 columns.forEach(c=>{const f=Object.keys(HEADINGS).find(k=>HEADINGS[k].test(plainHeading(c)));if(f&&!(f in at))at[f]=c;});
 if(!at.model||!(at.tokens_out||at.requests_per_month))return null;
 if(!at.name&&all.some(r=>isNaN(r["Column 1"]||0)))at.name="Column 1";
-const period=at.requests_per_month&&PER.find(p=>p[0].test(at.requests_per_month)),per=period?period[1]:1,sheet=/three answers/i.test(at.necessity_evidence);
+const period=at.requests_per_month?perMonth(at.requests_per_month):null,per=period||1,sheet=!!at.evidence;
 const field=Object.keys(at).reduce((o,f)=>{o[at[f]]=f;return o;},Object.create(null)),nameOfColumn=c=>field[c]||c,cell=(r,f)=>String(isGiven(r[at[f]])?r[at[f]]:"");
 const isTotal=r=>/^(grand )?totals?\b/i.test(cell(r,"name"))&&!cell(r,"model"),isExample=r=>/^example:/i.test(cell(r,"name"));
 const rows=written?all:all.filter(r=>r[COUNTED]!==""&&(cell(r,"name")||cell(r,"model"))&&!isTotal(r)&&!isExample(r));
 const some=re=>rows.some(r=>columns.some(c=>A_NUMBER.test(nameOfColumn(c))&&re.test(r[c]))),commas=some(COMMA),points=!commas&&some(POINT);
 const number=(f,v,c)=>{if(typeof v!=="string")return v;
-const text=v.replace(/\s*%$/,""),percent=text!==v;
+const whole=v.slice(0,200),text=whole.replace(/\s*%$/,""),percent=text!==whole;
 let n=commas&&WITH_COMMA.test(text)?Number(text.replace(/\./g,"").replace(",",".")):(written||points)&&isFinite(Number(text))?Number(text):parseNumber(text,A_WHOLE.test(f));
 if(n!==null&&A_WHOLE.test(f))n*=unitOf(c);
 if(n!==null&&A_SHARE.test(f)&&(percent||(!written&&n>1&&n<=100)))n/=100;
 return n;};
-const dayFirst=dayComesFirst(rows.map(r=>cell(r,"review_date"))),lost={dates:0,measures:0,classes:0,answers:0,paths:0};
+const dayFirst=dayComesFirst(rows.map(r=>cell(r,"review_date"))),lost={dates:0,measures:0,classes:0,answers:0,paths:0,names:0};
 const uses=rows.map(r=>{const rec={};
 columns.forEach(c=>{const f=nameOfColumn(c),v=r[c];
 if(A_NUMBER.test(f)&&isGiven(v))rec[f]=number(f,v,c);
@@ -1709,7 +1751,10 @@ const named=rec.task_class&&rowNamed(rec.task_class,D.grading.map(g=>g.name)),fi
 rec.task_class=D.grading.some(g=>g.name===named)?named:D.grading.some(g=>g.code===String(named).toUpperCase())?named.toUpperCase():"";
 if(!rec.task_class){if(named)lost.classes++;rec.task_class=fits?fits.code:"";}
 D.frugality.forEach(q=>{if(rec[q.id]&&yesOrNo(rec[q.id])===null)lost.answers++;});
+const worth=q=>(a=>a===null?0:a?2:1)(yesOrNo(rec[q.id]))+(q.id==="right_sizing"?0.5:0);
+if(rec.evidence)rec[D.frugality.reduce((a,b)=>worth(b)>worth(a)?b:a).id+"_evidence"]=rec.evidence;
 if(!rec.name)rec.name=rec.model||"";
+if(rec.name.length>120)lost.names++;
 if(rec.review_date){const d=readDate(rec.review_date,dayFirst);
 if(d)rec.review_date=new Date(Math.max(d.at,d.to-DAY)).toISOString().slice(0,10);else lost.dates++;}
 const u=fromRecord(rec);
@@ -1718,9 +1763,11 @@ return u;});
 if(!written){if(!at.tokens_in||!at.tokens_out)notes.push("The table has no column for "+(at.tokens_out?"input":at.tokens_in?"output":"input and output")+" tokens, so the typical number of each task class stands in.");
 if(!at.requests_per_month)notes.push("The table has no column for requests per month. Enter them for each use case.");
 else if(per!==1)notes.push("“"+at.requests_per_month+"” is converted to an average month of 30.4 days.");
+else if(!period)notes.push("“"+at.requests_per_month+"” is read as requests per month.");
 Object.keys(at).filter(f=>A_WHOLE.test(f)&&unitOf(at[f])>1).forEach(f=>notes.push("“"+at[f]+"” is read in "+(unitOf(at[f])===1e3?"thousands.":"millions.")));
 if(all.some(isTotal))notes.push("The row of totals is left out.");
 if(!sheet&&all.some(isExample))notes.push("The example row is left out.");
+if(lost.names)notes.push(plural(lost.names,"name")+" shortened to 120 characters.");
 if(lost.classes)notes.push(plural(lost.classes,"task class","task classes")+" not recognised. The output tokens decide instead.");
 if(lost.paths)notes.push(plural(lost.paths,"deployment")+" not recognised. “"+D.deployments[0].name+"” stands in.");
 if(lost.answers)notes.push(plural(lost.answers,"answer")+" other than yes or no. The question stays open.");
@@ -1732,20 +1779,22 @@ const longest=uses.reduce((x,u)=>Math.max(x,u.tokens_out||0),0),map=mappingFor(c
 const measured=map.start&&(map.end||/^(usage[ _-]?)?(date|day|month|week|period|time(stamp)?)$/i.test(map.start)),sums=map.output&&!at.tokens_out;
 const likely=!sums&&((longest<=1e6&&(LIST_ONLY.some(f=>at[f])||(!measured&&(period||/use.?case|scenario/i.test(at.name)))))||(!map.start&&longest<=1e5&&LIST_HINTS.some(f=>at[f])));
 return{kind:"list",rows:table,uses,notes,written,example:all.some(isExample),likely:written||!!likely};}
+const flagNote=flag=>isGiven(flag)?["The file gives the fit-for-purpose flag "+String(flag).slice(0,20)+" without the answers behind it, so the three questions are open."]:[];
 function readUsage(text){const t=text.trim();
 if(!t)throw new Error("The file is empty.");
 let rows,more=false;
 if(t[0]==="{"||t[0]==="["){let json;
-try{json=JSON.parse(t);}
-catch(err){try{json=t.split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line));}
+try{json=parseJSON(t);}
+catch(err){try{json=t.split(/\r?\n/).filter(Boolean).map(parseJSON);}
 catch(err2){throw new Error("This is not valid JSON.");}}
 const uses=usesFromGaia(json);
-if(uses)return{kind:"gaia",uses};
+if(uses&&uses.length)return{kind:"gaia",uses,notes:flagNote((json.results||{}).frugality_flag)};
+if(uses||json.format===FORMAT)throw new Error("This GAIA file holds no use case.");
 if(/^gaia-report\//.test(json.format))throw new Error("This report was written by another version of GAIA ("+String(json.format).slice(0,40)+") and cannot be read here.");
 rows=rowsFromJSON(json);
 more=([].concat(json).pop()||{}).has_more===true;}else{rows=parseCSV(text.replace(/^\s*\n/,""),isListHead);
 if(rows.length&&columnsOf(rows).join()==="section,field,value,unit"){const rec=rows.filter(r=>r.section==="input").reduce((o,r)=>{o[r.field]=r.value;return o;},{});
-if(rec.model)return{kind:"gaia",uses:[fromRecord(rec)]};}}
+if(rec.model)return{kind:"gaia",uses:[fromRecord(rec)],notes:flagNote((rows.find(r=>r.field==="frugality_flag")||{}).value)};}}
 if(!rows.length||!columnsOf(rows).length)throw new Error("No rows found in this file.");
 const usage=usageOf(rows),list=usage.source==="Table"?listOf(rows):null;
 if(list&&list.written)return list;
@@ -1771,49 +1820,55 @@ function icon(name){const NS="http://www.w3.org/2000/svg",s=document.createEleme
 s.setAttribute("viewBox","0 0 24 24");s.setAttribute("aria-hidden","true");s.setAttribute("class","icon");
 p.setAttribute("d",ICONS[name]);s.appendChild(p);
 return s;}
-const button=(label,onclick,o)=>h("button.btn"+(o&&o.kind?"."+o.kind:""),{type:"button",onclick,"data-key":(o&&o.key)||label,"aria-label":o&&o.name,disabled:!!(o&&o.disabled),title:o&&o.title,},o&&o.icon&&icon(o.icon),o&&o.bare?null:label);
+const button=(label,onclick,o)=>h("button.btn"+(o&&o.kind?"."+o.kind:""),{type:"button",onclick:o&&o.idle?null:onclick,"data-key":(o&&o.key)||label,"data-twin":o&&o.twin,"aria-label":o&&o.name,disabled:!!(o&&o.disabled),"aria-disabled":o&&o.idle?"true":null,title:o&&o.title,},o&&o.icon&&icon(o.icon),o&&o.bare?null:label);
 const textLink=(label,onclick,key)=>h("button.link",{type:"button",onclick,"data-key":key||label},label);
-function redraw(box,...kids){const on=document.activeElement,inside=on!==box&&box.contains(on),key=inside&&on.getAttribute("data-key");
+const topDialog=()=>Array.from(document.querySelectorAll("dialog[open]")).pop();
+const twins=(box,node)=>["data-key","data-twin"].flatMap(name=>{const word=node&&node.getAttribute?node.getAttribute(name):null;
+return word?Array.from(box.querySelectorAll("["+name+"]")).filter(n=>n.getAttribute(name)===word):[];});
+function giveFocus(node){if(/^H\d$/.test(node.tagName))node.tabIndex=-1;
+node.focus({preventScroll:true});
+if(node.matches(":focus-visible"))node.scrollIntoView({block:"nearest"});}
+function focusAgain(nodes,box){const top=topDialog(),within=top||byId("view-"+state.view),usable=n=>n.isConnected&&!n.disabled&&n.getClientRects().length>0&&(!top||top.contains(n));
+const near=n=>{const menu=n.closest("details:not([open])"),s=menu&&menu.querySelector("summary");return s&&!s.contains(n)?s:n;};
+const again=nodes.filter(n=>n&&n!==document.body).map(n=>[n].concat(twins(within,n)).map(near).find(usable)).find(Boolean);
+giveFocus(again||[box,box&&box.closest("section"),within].map(b=>b&&Array.from(b.querySelectorAll("h1, h2, h3")).find(usable)).find(Boolean));}
+function redraw(box,...kids){const on=document.activeElement,inside=on!==box&&box.contains(on);
 const open=Array.from(box.querySelectorAll("details[open][data-key]"),d=>d.getAttribute("data-key"));
 box.textContent="";
 add(box,kids);
 box.querySelectorAll("details[data-key]").forEach(d=>{if(open.indexOf(d.getAttribute("data-key"))>=0)d.open=true;});
 if(!inside)return;
-const again=key&&Array.from(box.querySelectorAll("[data-key]")).find(n=>n.getAttribute("data-key")===key&&!n.disabled);
-if(!again)box.tabIndex=-1;
-(again||box).focus({preventScroll:true});}
-const topDialog=()=>Array.from(document.querySelectorAll("dialog[open]")).pop();
-const hostMessages=()=>(topDialog()||document.body).appendChild(byId("messages"));
+const again=twins(box,on).find(n=>!n.disabled);
+if(again)giveFocus(again);else focusAgain([],box);}
+const surface=()=>topDialog()||document.body;
+const messages=()=>h("div.messages",null,h("div.toasts",{role:"status"}),h("p.sr.live",{"aria-live":"polite"}));
+const placeFor=name=>surface().querySelector(":scope > .messages > ."+name);
 let liveTimer=0;
 function announce(text){clearTimeout(liveTimer);
 liveTimer=setTimeout(()=>{const on=document.activeElement,bad=on.hasAttribute("aria-invalid")&&byId(on.id+"-bad"),wrong=bad?bad.textContent:"";
-const say=wrong&&text.indexOf(wrong)<0?wrong+" "+text:text;
-if(byId("live").textContent!==say)byId("live").textContent=say;},700);}
-const keyOf=node=>node&&node.getAttribute?node.getAttribute("data-key"):null;
-function focusAgain(node){const top=topDialog(),within=top||byId("view-"+state.view),usable=n=>n.isConnected&&!n.disabled&&n.getClientRects().length>0;
-const again=node&&node!==document.body&&usable(node)&&(!top||top.contains(node))?node:keyOf(node)&&Array.from(within.querySelectorAll("[data-key]")).find(n=>keyOf(n)===keyOf(node)&&usable(n));
-(again||within.querySelector("h1, h2")).focus({preventScroll:true});}
+const say=wrong&&text.indexOf(wrong)<0?wrong+" "+text:text,live=placeFor("live");
+if(live.textContent!==say)live.textContent=say;},700);}
 function jumpTo(node){node.scrollIntoView();
 node.tabIndex=-1;
 node.focus({preventScroll:true});}
 let toastTimer=0,endToast=()=>{};
 function toast(text,undo,from){endToast();
-const box=byId("toasts");
-let visited=!undo;
+const host=surface(),box=placeFor("toasts");
+let visited=!undo,last=null;
 from=from||document.activeElement;
-const back=()=>focusAgain(from);
-const stop=()=>clearTimeout(toastTimer),later=()=>{stop();toastTimer=setTimeout(close,undo?20000:6000);};
+const back=()=>focusAgain([last,from]);
+const stop=()=>clearTimeout(toastTimer),later=()=>{stop();toastTimer=setTimeout(()=>{if(host===surface())close();else later();},undo?20000:6000);};
 function close(){const inside=box.contains(document.activeElement);endToast();if(inside)back();}
-const tab=ev=>{if(ev.key!=="Tab"||ev.altKey||ev.ctrlKey||ev.metaKey)return;
+const tab=ev=>{if(ev.key!=="Tab"||ev.altKey||ev.ctrlKey||ev.metaKey||host!==surface())return;
 const all=Array.from(box.querySelectorAll("button")),now=document.activeElement,i=all.indexOf(now);
 const enter=i<0&&!visited&&!ev.shiftKey;
 visited=true;
 if(!enter&&!(i>=0&&i===(ev.shiftKey?0:all.length-1)))return;
 ev.preventDefault();
-if(enter)all[0].focus();else back();};
+if(enter){last=now;all[0].focus();}else back();};
 const away=ev=>{if(!box.contains(ev.target))visited=true;};
 endToast=()=>{stop();document.removeEventListener("keydown",tab,true);document.removeEventListener("pointerdown",away,true);box.textContent="";endToast=()=>{};};
-box.appendChild(h("div.toast",{onmouseenter:stop,onmouseleave:later,onfocusin:stop,onfocusout:later},h("span",null,text),undo&&h("button.link",{type:"button",onclick:()=>{endToast();const said=undo();back();if(said)toast(said);else announce("Undone.");}},"Undo"),h("button.x",{type:"button","aria-label":"Close message",onclick:close},icon("close"))));
+box.appendChild(h("div.toast",{onmouseenter:stop,onmouseleave:later,onfocusin:stop,onfocusout:later},h("span",null,text),undo&&h("button.link",{type:"button",onclick:()=>{endToast();const said=undo();focusAgain([from,last]);if(said)toast(said);else announce("Undone.");}},"Undo"),h("button.x",{type:"button","aria-label":"Close message",onclick:close},icon("close"))));
 document.addEventListener("keydown",tab,true);document.addEventListener("pointerdown",away,true);
 later();}
 function callout(kind,...kids){return h("div.callout"+(kind?"."+kind:""),null,icon(kind?"warn":"info"),h("div",null,kids));}
@@ -1839,12 +1894,11 @@ const fileName=(what,ext)=>"gaia-"+(slug(what)||"assessment")+"-"+today()+"."+ex
 let sheets=0;
 function sheet(title,o){const opt=o||{},id="sheet-"+(++sheets),box=h("dialog.sheet"+(opt.wide?".wide":""),{"aria-labelledby":id}),body=h("div.sheet-body"),foot=h("div.sheet-foot");
 const from=document.activeElement;
-add(box,[h("div.sheet-head",null,h("h2",{id,tabindex:"-1"},title),h("button.iconbtn",{type:"button","aria-label":"Close",onclick:()=>box.close()},icon("close"))),body,foot]);
-box.addEventListener("close",()=>{hostMessages();box.remove();focusAgain(from);});
+add(box,[h("div.sheet-head",null,h("h2",{id,tabindex:"-1"},title),h("button.iconbtn",{type:"button","aria-label":"Close",onclick:()=>box.close()},icon("close"))),body,messages(),foot]);
+box.addEventListener("close",()=>{if(box.querySelector(".toast"))endToast();box.remove();focusAgain([from]);});
 if(!opt.firm)box.addEventListener("mousedown",ev=>{if(ev.target===box)box.close();});
 document.body.appendChild(box);
 box.showModal();
-hostMessages();
 return{box,body,foot,close:()=>box.close()};}
 function term(id,label){const g=D.glossary[id];
 return h("button.term",{type:"button","data-key":"term-"+id,"aria-expanded":"false",onclick:ev=>explain(ev.currentTarget,g)},label||g.term);}
@@ -1888,7 +1942,7 @@ function changed(what){watchers.forEach(fn=>fn(what));}
 const memory={};
 function load(key,fallback){if(key in memory)return JSON.parse(memory[key]);
 try{const text=localStorage.getItem(key);
-return text===null?fallback:JSON.parse(text);}catch(e){return fallback;}}
+return text===null?fallback:parseJSON(text);}catch(e){return fallback;}}
 function keep(key,value){const text=JSON.stringify(value);
 try{localStorage.setItem(key,text);delete memory[key];matchStores(true);return true;}
 catch(e){memory[key]=text;return false;}}
@@ -1939,7 +1993,7 @@ const startNew=()=>giveWay(blankUseCase(),"A new use case is open. ");
 function writeDraft(){try{sessionStorage.setItem(KEYS.draft,JSON.stringify({line:state.opened,use:state.use,editing:state.editing,base:state.base,parked:state.parked}));}
 catch(e){try{sessionStorage.removeItem(KEYS.draft);}catch(e2){}}}
 function readDraft(){let d=null;
-try{d=JSON.parse(sessionStorage.getItem(KEYS.draft));}catch(e){}
+try{d=parseJSON(sessionStorage.getItem(KEYS.draft));}catch(e){}
 const use=d&&cleanUseCase(d.use);
 if(!use)return;
 Object.assign(state,{use,opened:String(d.line||state.opened),editing:d.editing,base:String(d.base||""),parked:cleanUseCase(d.parked)});
@@ -1948,12 +2002,14 @@ const rowsFrom=(list,clean,kind)=>list.map((r,i)=>({id:r&&typeof r.id==="string"
 function readRows(){let text=memory[KEYS.rows]||null;
 try{if(!text)text=localStorage.getItem(KEYS.rows);}
 catch(e){state.memoryOnly=true;return[];}
-if(text!==null){try{const list=JSON.parse(text).rows;
+if(text!==null){try{const list=parseJSON(text).rows;
 if(Array.isArray(list))return rowsFrom(list,r=>r&&cleanUseCase(r.use),"row-");}catch(e){}
 keep(KEYS.lost,text);
 return[];}
 const old=load(KEYS.old,[]);
-return Array.isArray(old)?rowsFrom(old,fromOldRow,"v2-"):[];}
+if(!Array.isArray(old))return[];
+state.shortened=old.filter(r=>r&&String(r.name).length>120).length;
+return rowsFrom(old,fromOldRow,"v2-");}
 function withoutStep(rows,before,after){const find=(list,id)=>list.find(r=>r.id===id);
 const out=rows.filter(r=>find(before,r.id)||!find(after,r.id)).map(r=>{const was=find(before,r.id),then=find(after,r.id);return was&&then&&sameUse(r.use,then.use)?was:r;});
 before.forEach((r,i)=>{if(find(after,r.id)||find(out,r.id))return;
@@ -1967,17 +2023,19 @@ const row=editedRow();
 if(row&&(!was||!sameUse(was.use,row.use)||sameUse(row.use,state.use)))state.base=encodeUseCase(row.use);
 else if(!row&&state.editing)closeRow();
 changed("rows");
-if(say)toast(say,()=>{if(undone)undone();changeRows(rows=>withoutStep(rows,before,after));},from);}
-function uniqueName(name,rows){const want=name||"Use case",taken=rows.map(r=>r.use.name);
-if(taken.indexOf(want)<0)return want;
+if(say)toast(say+(state.memoryOnly?" This browser could not store the portfolio, so export it before you close the tab.":""),()=>{if(undone)undone();changeRows(rows=>withoutStep(rows,before,after));},from);}
+function uniqueName(name,taken){const want=name||"Use case";
+if(!taken.has(want))return want;
 const base=want.replace(/(.) \(\d+\)$/,"$1");
 let n=2;
-while(taken.indexOf(base+" ("+n+")")>=0)n++;
+while(taken.has(base+" ("+n+")"))n++;
 return base+" ("+n+")";}
-const newRow=(u,rows)=>({id:newId(),use:Object.assign(copyUseCase(u),{name:uniqueName(u.name||modelName(u),rows)})});
-const withUses=(rows,uses)=>uses.reduce((list,u)=>list.concat(newRow(u,list)),rows);
+function withUses(rows,uses){const taken=new Set(rows.map(r=>r.use.name));
+return rows.concat(uses.map(u=>{const name=uniqueName(u.name||modelName(u),taken);
+taken.add(name);
+return{id:newId(),use:Object.assign(copyUseCase(u),{name})};}));}
 const addUses=(uses,say)=>changeRows(rows=>withUses(rows,uses),say);
-function addCurrent(){const row=newRow(state.use,readRows()),name=state.use.name,from=state.editing,base=state.base;
+function addCurrent(){const row=withUses(readRows(),[state.use]).pop(),name=state.use.name,from=state.editing,base=state.base;
 changeRows(rows=>{Object.assign(state,{use:copyUseCase(row.use),editing:row.id,base:encodeUseCase(row.use),notices:[]});
 return rows.concat(row);},"“"+row.use.name+"” is in your portfolio.",()=>{if(state.editing!==row.id)return;
 const back=readRows().some(r=>r.id===from);
@@ -2034,24 +2092,26 @@ opened=state.opened;
 const typed=input.value.trim();
 f.tell(typed&&read()===null?"“"+typed+"” is not a number. Write it like 10,000 or 250k.":messageFor(problems,o.field||o.key));}};}
 const count2=x=>x.toLocaleString("en-US",{maximumFractionDigits:9});
-function textField(o){const id=fieldId();
-const input=h(o.long?"textarea":"input",{id,type:o.long?null:o.type||"text",rows:o.long,maxlength:o.max||120,autocomplete:"off",placeholder:o.placeholder,"data-key":o.key,oninput:()=>o.set(input.value)});
-const f=frame(o,id,input);
-return{node:f.node,input,sync(problems){if(input.value!==(o.get()||""))input.value=o.get()||"";f.tell(messageFor(problems,o.field||o.key));}};}
-function selectField(o){const id=fieldId(),one=x=>h("option",{value:x[0]},x[1]);
-const input=h("select",{id,"data-key":o.key,onchange:()=>o.set(input.value)});
+function textField(o){const id=fieldId(),max=o.max||120,full=h("p.hint",{role:"status",hidden:true});
+const measureUp=()=>{full.hidden=input.value.length<max;full.textContent=full.hidden?"":"This field holds up to "+max+" characters.";};
+const input=h(o.long?"textarea":"input",{id,type:o.long?null:o.type||"text",rows:o.long,maxlength:max,autocomplete:"off",placeholder:o.placeholder,"data-key":o.key,oninput:()=>{measureUp();o.set(input.value);}});
+const f=frame(o,id,input,full);
+return{node:f.node,input,sync(problems){if(input.value!==(o.get()||""))input.value=o.get()||"";measureUp();f.tell(messageFor(problems,o.field||o.key));}};}
+function selectField(o){const id=fieldId(),one=x=>h("option",{value:x[0]},x[1]),face=h("span.face",{"aria-hidden":"true"});
+const show=()=>{face.textContent=(input.selectedOptions[0]||{}).text||"";};
+const input=h("select",{id,"data-key":o.key,oninput:show,onchange:()=>o.set(input.value)});
 let filled="";
 const fill=list=>{if(JSON.stringify(list)===filled)return;
 filled=JSON.stringify(list);
 input.textContent="";
 add(input,list.map(x=>x.group?h("optgroup",{label:x.group},x.options.map(one)):one(x)));};
 fill(o.options);
-const f=frame(o,id,h("div.select",null,input,icon("chevron")).firstChild);
+const f=frame(o,id,h("div.select",null,input,face,icon("chevron")).firstChild);
 return{node:f.node,input,fill,sync(problems){const v=o.get();
 const odd=input.querySelector("[data-odd]");
 if(odd&&odd.value!==v)odd.remove();
 if(!Array.from(input.options).some(x=>x.value===v))input.insertBefore(h("option",{value:v,"data-odd":""},v+" (not in the table)"),input.firstChild);
-input.value=v;
+input.value=v;show();
 f.tell(messageFor(problems,o.field||o.key));}};}
 function choiceField(o){const name=fieldId(),hint=o.hint&&name+"-hint";
 const inputs=o.options.map(x=>h("input",{type:"radio",name,value:x.value,"data-key":o.key+"-"+x.value,onchange:ev=>{if(ev.target.checked)o.set(x.value);}}));
@@ -2117,7 +2177,7 @@ deep=Math.max(deep,level+high-1);
 return level;};
 mine.filter(m=>!m.anchored).forEach(m=>{const x=at(m.e_out);marks.push(mark(x,place(x,11,1),say(m),m.openness,()=>pick(m.model)));});
 Object.keys(shared).forEach(v=>{const list=shared[v],go=()=>pick(null,cls),x=at(Number(v));go.n=String(list.length);
-marks.push(mark(x,place(x,28,22/13),plural(list.length,"closed "+cls+" model")+" without a published figure share the placeholder "+sig(Number(v))+" Wh","shared",go));});
+marks.push(mark(x,place(x,28,22/13),plural(list.length,"closed "+cls+" model")+" without a published figure "+(list.length>1?"share":"has")+" the placeholder "+sig(Number(v))+" Wh","shared",go));});
 return h("div.srow",null,h("span.name",null,h("b",null,cls),h("small",null,plural(mine.length,"model"))),h("div.track",{style:{height:(28+deep*13)+"px"}},ticks.map(t=>h("i.gridline",{style:{left:percent(at(t))}})),marks));});
 const walk=ev=>{const i=dots.indexOf(document.activeElement),step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[ev.key];
 if(i<0||!step)return;
@@ -2294,11 +2354,11 @@ const r=x.result,g=x.config.grading,m=x.config.model,warnings=noticeList(x),best
 const span=x.grade_low===x.grade_high?"at both bounds":"between "+x.grade_low+" and "+x.grade_high+" within the bounds";
 redraw(box,h("div.verdict",null,gradeChip(r.grade,true),h("div",null,h("h2",null,"Energy ",term("grade","grade")," "+r.grade),h("p",null,g.name+" class, "+span+"."),h("p",null,tierBadge(m.tier)," ",term("tier",TIER_NAME[m.tier]),m.anchored&&[", ",term("placeholder","class placeholder")]))),h("p.onpaper",null,inputsText(e.use)),gradeAxis(x),figures(x,!!e.result),h("div.fit",null,h("p",null,term("fit","Fit for purpose"),": ",fitWords(x)),h("p.guidance",null,x.guidance+". ",reviewWords(e.use)||x.flag==="F0"&&"AB".indexOf(r.grade)>=0&&h("a",{href:"#act"},"Set a review date"))),(!e.result||warnings.length>0)&&h("div",null,!e.result&&callout("warn",h("p",null,"There are no totals yet. "+e.problems[0].message)),warnings),saveBar(row,e),h("ul.onward",null,best&&h("li",null,textLink("What would change the most",()=>jumpTo(byId("savings")),"to-savings"),": "+best.row.short.toLowerCase()+", carbon "+changeText(best.change.carbon,best.comparable)),h("li",null,textLink("Every number behind this result",()=>jumpTo(byId("sources")),"to-sources"))));
 announce("Grade "+r.grade+". "+show("wh",r.energy_wh)+" per request. "+(e.result?show("kg",inPeriod(r.carbon_kg))+" "+PERIOD[state.period].per+". ":e.problems[0].message+" ")+"Fit for purpose: "+(FIT_WORDS[x.flag]||"not assessed")+".");}
-const inputsText=u=>(u.name?u.name+": ":"")+modelName(u)+", "+count(u.tokens_in)+" tokens in and "+count(u.tokens_out)+" out per request"+(u.cache?", "+sig(u.cache*100)+"% of the input cached":"")+", "+volumeWords(u)+". "+DEPLOYMENT_ROW[u.deployment].name+", "+regionWords(u)+". Data centre: "+facilityWords(u)+".";
+const inputsText=u=>(u.name?u.name+": ":"")+modelName(u)+", "+count(u.tokens_in)+" tokens in and "+count(u.tokens_out)+" out per request"+(u.cache?", "+sig(u.cache*100)+"% of the input cached":"")+", "+volumeWords(u)+". "+DEPLOYMENT_ROW[u.deployment].name+", "+regionWords(u)+", "+facilityWords(u)+".";
 const summaryText=e=>[(e.use.name||"AI use case")+": "+modelName(e.use)+", "+volumeWords(e.use)+", "+regionWords(e.use),"Energy "+spanWords("wh",e.low(e.result.energy_wh),e.result.energy_wh,e.high(e.result.energy_wh))+" per request. Grade "+e.result.grade+" ("+gradeSpan(e)+"), fit for purpose: "+e.flag+".","Per month: "+show("kwh",e.result.energy_month_kwh)+", "+show("kg",e.result.carbon_kg)+" (location-based), "+show("l",e.result.water_l)+" water.","Evidence tier "+e.config.model.tier+". GAIA "+D.version+", "+linkTo("estimate",encodeUseCase(e.use)),].join("\n");
 const linkTo=(view,params)=>location.href.split("#")[0]+"#"+view+(params?"&"+params:"");
 function saveBar(row,e){const u=state.use,ok=!!e.result;
-return h("div.savebar",null,row?[button("Save changes",saveEdited,{kind:"primary",disabled:!unsaved(),icon:"check"}),button("Save as new",addCurrent)]:button("Add to portfolio",addCurrent,{kind:"primary",icon:"plus",disabled:!ok}),button("Compare",()=>{location.hash="#compare";},{disabled:!ok}),h("details.menu",{"data-key":"export"},h("summary.btn",null,"Share",icon("chevron")),h("div",null,button("Copy link",()=>copyText(linkTo("estimate",encodeUseCase(u)),"Link copied. It contains the inputs, so share it with care.")),ok&&button("Copy as text",()=>copyText(summaryText(e),"Summary copied.")),ok&&button("Download JSON",()=>download(fileName(u.name,"json"),JSON.stringify(buildReport([e],blankMeta()),null,2),"application/json")),ok&&csvButtons(fileName(u.name,"csv"),commas=>recordsCSV([e],commas)))));}
+return h("div.savebar",null,row?[button("Save changes",saveEdited,{kind:"primary",idle:!unsaved(),icon:"check",twin:"save"}),button("Save as new",addCurrent)]:button("Add to portfolio",addCurrent,{kind:"primary",icon:"plus",disabled:!ok,twin:"save"}),button("Compare",()=>{location.hash="#compare";},{disabled:!ok}),h("details.menu",{"data-key":"export"},h("summary.btn",null,"Share",icon("chevron")),h("div",null,button("Copy link",()=>copyText(linkTo("estimate",encodeUseCase(u)),"Link copied. It contains the inputs, so share it with care.")),ok&&button("Copy as text",()=>copyText(summaryText(e),"Summary copied.")),ok&&button("Download JSON",()=>download(fileName(u.name,"json"),JSON.stringify(buildReport([e],blankMeta()),null,2),"application/json")),ok&&csvButtons(fileName(u.name,"csv"),commas=>recordsCSV([e],commas)))));}
 function breakdown(e){const r=e.result,c=e.config,m=c.model,out=m.e_out*c.tokens_out/1000,input=r.energy_it_wh-out,per=PERIOD[state.period].per;
 const month=x=>inPeriod(x*c.requests/1000);
 return h("section.card.pad",null,h("h2",null,"Where it comes from"),h("p.hint",null,"Central values, "+per+"."),partsBar("Energy","kwh",[{label:"Writing the output",value:month(out)},{label:"Reading the input",value:month(input)},{label:"Data centre overhead",value:month(r.energy_wh-r.energy_it_wh)}]),partsBar("Carbon, with hardware","kg",[{label:"Electricity",value:inPeriod(r.carbon_kg)},{label:"Making the hardware (embodied)",value:inPeriod(r.embodied_kg)}],"The embodied part is a share of the electricity part, so it shrinks on a clean grid although the hardware is the same."),partsBar("Water","l",[{label:"Cooling, at the data centre",value:inPeriod(r.water_on_site_l)},{label:"Power stations",value:inPeriod(r.water_off_site_l)}]));}
@@ -2319,9 +2379,11 @@ function everyday(e){const r=e.result,base={Energy:r.energy_month_kwh,Carbon:r.c
 const items=D.equivalents.map(q=>{const n=inPeriod(base[q.quantity])*q.factor/(/^1000/.test(q.per_unit)?1000:1);
 return n>=0.1&&h("li",null,h("b",null,sig(n,2).replace(/^1$/,"1.0")),h("span",null,q.equivalent,h("small",null,q.quantity.toLowerCase())));}).filter(Boolean);
 return items.length>0&&h("section.card.pad",null,h("h2",null,"In everyday terms"),h("p.hint",null,"The central result "+PERIOD[state.period].per+" is about the same as:"),h("ul.everyday",null,items));}
+let resultOf="";
 function drawEstimate(){if(!form)buildForm();
 form.sync();
 const e=evaluate(state.use),x=e.result?e:e.partial;
+if(resultOf!==state.opened){resultOf=state.opened;byId("estimate-result").scrollTop=0;}
 drawResult(e);
 redraw(byId("estimate-more"),x&&h("div.cols.two.details",null,savings(x),e.result&&breakdown(e),howSure(x),unitTable(x),e.result&&everyday(e),provenance(x)));
 minibar(byId("estimate-result"),x&&[gradeChip(x.result.grade),h("span",null,h("b",null,show("wh",x.result.energy_wh))," per request",e.result&&[", ",h("b",null,show("kg",inPeriod(e.result.carbon_kg)))," "+PERIOD[state.period].per])],"See result");}
@@ -2428,10 +2490,11 @@ const span=(kind,key,k)=>{const say=inOneUnit(kind,all.map(([,e])=>e.result[key]
 line("Energy grade",e=>e.result.grade+" ("+gradeSpan(e)+")");
 line("Fit for purpose",e=>fitOf(base,e));
 line("Evidence",e=>e.config.model.tier+" "+evidenceWords(e.config.model));
-QUANTITIES.forEach(q=>line(METRICS[q].name+" per request",span(METRICS[q].kind,METRICS[q].key,1)));
-QUANTITIES.forEach(q=>against(METRICS[q].name+" against your estimate",v=>v.change(q)));
+const located=q=>q==="carbon"?", location-based":"";
+QUANTITIES.forEach(q=>line(METRICS[q].name+" per request"+located(q),span(METRICS[q].kind,METRICS[q].key,1)));
+QUANTITIES.forEach(q=>against(METRICS[q].name+" against your estimate"+located(q),v=>v.change(q)));
 against("Chance of lower carbon (preview of version 3.0)",v=>v.lower);
-QUANTITIES.forEach(q=>line(METRICS[q].name+" "+per,span(METRICS[q].total[0],METRICS[q].total[1],PERIOD[state.period].n)));
+QUANTITIES.forEach(q=>line(METRICS[q].name+" "+per+located(q),span(METRICS[q].total[0],METRICS[q].total[1],PERIOD[state.period].n)));
 const notes=sides.flatMap((v,i)=>v.notes.map(t=>all[i+1][0]+": "+t));
 return toMarkdown([{type:"table",head:["GAIA "+D.version].concat(all.map(a=>a[0])),rows}].concat(notes.length?{type:"list",items:notes}:[]));}
 window.addEventListener("storage",ev=>{if(ev.key===KEYS.compare){options=null;if(state.view==="compare")drawCompare();}});
@@ -2448,7 +2511,7 @@ function rowCard(e){const u=e.use,r=e.result,fact=(label,kind,x)=>h("div.fact",n
 return h("li.card.row",null,h("div.who",null,r?gradeChip(r.grade,true):h("span.grade.big.none",{"aria-hidden":"true"},"–"),h("div",null,h("h3",null,nameOf(u),e.id===state.editing&&h("span.tag",null,unsaved()?"Open, changes not saved":"Open")),h("p",null,modelName(u)+", "+TASK_ROW[u.task].name+", "+volumeWords(u)),h("p",null,DEPLOYMENT_ROW[u.deployment].name+", "+regionWords(u)+", "+facilityWords(u)),h("p.guidance",null,r?[h("b",null,e.flag===engine.NOT_ASSESSED?"Fit not assessed.":"Fit "+e.flag+".")," ",e.guidance+". ",reviewWords(u)]:h("span.bad",null,e.problems.map(p=>p.message).join(" "))),e.notices.indexOf("always_reasons")>=0&&h("p.caution",null,icon("warn"),"This model always reasons. Check that its hidden tokens are counted."))),r&&h("div.facts3",null,fact("Energy","kwh",r.energy_month_kwh),fact("Carbon","kg",r.carbon_kg),fact("Water","l",r.water_l)),h("div.rowactions",null,button("Edit",()=>editRow(e.id),{key:"edit-"+e.id,name:"Edit "+nameOf(u),icon:"edit"}),button("Plan",()=>editRow(e.id,"act"),{key:"plan-"+e.id,name:"Plan measures for "+nameOf(u)}),button("Duplicate",()=>addUses([u],"Duplicated “"+nameOf(u)+"”."),{key:"copy-"+e.id,name:"Duplicate "+nameOf(u),icon:"copy",bare:true,title:"Duplicate"}),button("Delete",ev=>{if(e.id===state.editing&&!mayLeave())return;
 const li=ev.currentTarget.closest("li"),near=li.nextElementSibling||li.previousElementSibling,next=near&&near.querySelector("[data-key]");
 changeRows(rows=>rows.filter(x=>x.id!==e.id),"Deleted “"+nameOf(u)+"”.");
-if(next)focusAgain(next);},{key:"del-"+e.id,name:"Delete "+nameOf(u),icon:"bin",bare:true,title:"Delete"})));}
+if(next)focusAgain([next]);},{key:"del-"+e.id,name:"Delete "+nameOf(u),icon:"bin",bare:true,title:"Delete"})));}
 function totals(ok){const tile=(label,kind,key,note)=>{const t=sumOf(ok,key),p=x=>inPeriod(x);return h("div.card.tile",null,h("small",null,label),h("b",null,show(kind,p(t.central))),h("small",null,range(kind,p(t.low),p(t.central),p(t.high)),note&&h("br"),note));};
 const grades=engine.GRADES.map(g=>[g,ok.filter(e=>e.result.grade===g).length]).filter(x=>x[1]);
 const market=ok.filter(e=>e.result.carbon_market_kg!==null).length,open=ok.filter(e=>e.flag===engine.NOT_ASSESSED).length;
@@ -2466,14 +2529,14 @@ const ORDERS={urgency:["Most urgent first",(a,b)=>urgency(a)-urgency(b)||carbonO
 const carbonOf=e=>e.result?e.result.carbon_kg:0;
 function drawPortfolio(){const all=evaluated(),ok=all.filter(e=>e.result),lost=load(KEYS.lost,"");
 redraw(byId("portfolio-actions"),all.length>0&&periodSwitch(),button("New use case",()=>{if(startNew())location.hash="#estimate";},{kind:all.length?"primary":"",icon:"plus"}),button("Import",importSheet,{icon:"up"}),all.length>0&&h("details.menu",{"data-key":"all"},h("summary.btn",null,"Export",icon("chevron")),h("div",null,csvButtons(fileName("portfolio","csv"),commas=>recordsCSV(evaluated(),commas)),button("Download JSON",exportAll.json),button("Delete all",()=>{if(mayLeave())changeRows(()=>[],"Deleted "+plural(all.length,"use case")+".");}))));
-const warn=[state.memoryOnly&&callout("warn","This browser does not let the page store data. Your portfolio is lost when you close the tab. Export it first."),location.protocol==="file:"&&callout("","You opened this page as a file. A browser does not always keep what a file stores. If use cases are missing, reload the page. Export a copy when you finish."),lost&&callout("warn",h("p",null,"The stored portfolio could not be read. Its text is set aside in this browser."),h("p.links",null,textLink("Download the text",()=>download("gaia-unreadable.txt",lost,"text/plain")),textLink("Remove it",()=>{keep(KEYS.lost,"");drawPortfolio();})))];
+const warn=[state.memoryOnly&&callout("warn","This browser could not store your portfolio. It is lost when you close the tab, so export it first."),location.protocol==="file:"&&callout("","You opened this page as a file. A browser does not always keep what a file stores. If use cases are missing, reload the page. Export a copy when you finish."),lost&&callout("warn",h("p",null,"The stored portfolio could not be read. Its text is set aside in this browser."),h("p.links",null,textLink("Download the text",()=>download("gaia-unreadable.txt",lost,"text/plain")),textLink("Remove it",()=>{keep(KEYS.lost,"");drawPortfolio();})))];
 if(!all.length){redraw(byId("portfolio-body"),warn,h("div.cols.three.start",null,h("section.card.pad",null,h("h2",null,"Start from your estimate"),h("p",null,"Add the use case you have on the Estimate page: "+modelName(state.use)+", "+volumeWords(state.use)+"."),button("Add the current estimate",addCurrent,{kind:"primary",icon:"plus",disabled:problemsOf(state.use).length>0})),h("section.card.pad",null,h("h2",null,"Load your usage data"),h("p",null,"The usage exports of OpenAI and Anthropic, OpenTelemetry traces and any table with tokens per model. The file stays in this browser."),button("Import usage",importSheet,{icon:"up"})),h("section.card.pad",null,h("h2",null,"Fill in a table"),h("p",null,"One row per use case, in any spreadsheet program. Your own list or the Inventory sheet of the Excel workbook works too, saved as CSV."),button("Download the CSV template",saveTemplate,{icon:"down"}))));
 return;}
 const sorter=selectField({key:"order",label:"Order",get:()=>order,set:v=>{order=v;drawPortfolio();},options:Object.keys(ORDERS).map(k=>[k,ORDERS[k][0]])});
 sorter.sync([]);
 const none=all.length-ok.length;
 redraw(byId("portfolio-body"),warn,ok.length>0&&[none>0&&callout("warn",plural(none,"use case")+" without a result. The totals leave "+(none===1?"it":"them")+" out. The list below says what to correct."),totals(ok),firstSteps(ok)],h("div.listhead",null,h("h2",null,plural(all.length,"use case")),sorter.node),h("ul.rows",null,all.slice().sort(ORDERS[order][1]).map(rowCard)),h("p.hint",null,"Totals add up the low bounds and the high bounds, as if every figure erred in the same direction. The real range is likely narrower."));}
-const DEFAULT_OUTPUT=TASK_ROW[DEFAULTS.task].tout,MOST_BYTES=25e6,MOST_LINES=60,MOST_SHOWN=100;
+const DEFAULT_OUTPUT=TASK_ROW[DEFAULTS.task].tout,MOST_BYTES=25e6,MOST_LINES=60,MOST_SHOWN=100,MOST_USES=2000;
 async function textOf(file){if(file.size>MOST_BYTES)throw new Error("This file is larger than 25 MB. Export a shorter period, or daily totals instead of single requests.");
 const bytes=new Uint8Array(await file.arrayBuffer()),starts=(a,b)=>bytes[0]===a&&bytes[1]===b;
 if(starts(0x50,0x4b))throw new Error("This is an Excel workbook. Save the sheet as CSV first and choose that file, or copy its rows and paste them here.");
@@ -2498,9 +2561,11 @@ function preview(job,out,view){const kind=job.either&&choiceField({key:"kind",la
 const box=h("div.preview");
 redraw(out,kind&&kind.node,job.more&&callout("warn","This is one page of a longer answer. Without the other pages the totals are too low."),box);
 if(kind)kind.sync();
-if(job.kind==="usage")previewUsage(job,box,view);else previewList(job.uses,job.notes||[],box,view);}
-function finish(view,uses){const done=()=>{view.close();location.hash="#portfolio";};
-redraw(view.foot,button("Add "+plural(uses.length,"use case"),()=>{done();addUses(uses,plural(uses.length,"use case")+" added.");},{key:"add",kind:"primary",icon:"plus",disabled:!uses.length}),state.rows.length>0&&uses.length>0&&button("Replace the portfolio",()=>{if(!mayLeave())return;done();changeRows(()=>withUses([],uses),"Portfolio replaced by "+plural(uses.length,"use case")+".");},{key:"replace"}),button("Cancel",view.close,{key:"cancel"}));}
+if(job.kind==="usage")previewUsage(job,box,view);
+else if(job.uses.length>MOST_USES){view.say(callout("warn","These are "+count(job.uses.length)+" rows, and a portfolio holds up to "+count(MOST_USES)+" use cases. "+(kind?"If one row is a request or a day, choose “The use of a model in a period”.":"Import the file in parts, or add rows up first.")));
+finish(view,[]);}else previewList(job.uses,job.notes||[],box,view);}
+function finish(view,uses){const done=()=>{view.close();location.hash="#portfolio";},full=state.rows.length+uses.length>MOST_USES;
+redraw(view.foot,button("Add "+plural(uses.length,"use case"),()=>{done();addUses(uses,plural(uses.length,"use case")+" added.");},{key:"add",kind:"primary",icon:"plus",disabled:!uses.length||full}),state.rows.length>0&&uses.length>0&&button("Replace the portfolio",()=>{if(!mayLeave())return;done();changeRows(()=>withUses([],uses),"Portfolio replaced by "+plural(uses.length,"use case")+".");},{key:"replace"}),button("Cancel",view.close,{key:"cancel"}),full&&h("p.hint",null,"A portfolio holds up to "+count(MOST_USES)+" use cases, and yours has "+count(state.rows.length)+"."));}
 function previewList(uses,notes,box,view){const checked=uses.map(u=>({u,bad:problemsOf(u)})),wrong=checked.filter(x=>x.bad.length).length;
 redraw(box,table("Use cases in this file",["Name","Model","Task class",{label:"Tokens in / out",num:1},{label:"Requests per month",num:1},"Check"],checked.slice(0,MOST_SHOWN).map(({u,bad})=>[nameOf(u),modelName(u),TASK_ROW[u.task].name,count(u.tokens_in)+" / "+count(u.tokens_out),count(u.requests),bad.length?h("span.bad",null,bad[0].message):"Ready"])),uses.length>MOST_SHOWN&&h("p.hint",null,"The first "+MOST_SHOWN+" are shown. The other "+count(uses.length-MOST_SHOWN)+" are added too."),wrong>0&&h("p.hint",null,"Rows with a problem are added too. You can correct them in the portfolio."),notes.map(n=>h("p.hint",null,n)));
 view.say(plural(uses.length,"use case")+" found."+(wrong?" "+plural(wrong,"row")+(wrong===1?" needs":" need")+" a correction.":""));
@@ -2575,10 +2640,12 @@ return f;}
 function useChoices(){const at=state.editing?state.parked:state.use,name=at&&callIt(at);
 return[["",name?(state.editing?"Your estimate: ":"Current estimate: ")+name:"A new estimate"]].concat(state.rows.map(r=>[r.id,nameOf(r.use)+(r.id===state.editing&&unsaved()?" (not saved)":"")]));}
 function drawAct(){const e=evaluate(state.use),shown=e.result?e:e.partial;
-if(typedFor!==state.opened){typed={};typedFor=state.opened;}
+const another=typedFor!==state.opened;
+if(another){typed={};typedFor=state.opened;}
 const list=leversFor(shown||evaluate(blankUseCase()));
 levers={};list.forEach(l=>{levers[l.id]=l;});
 const f=actForm=actForm||buildAct(list);
+if(another)f.plan.scrollTop=0;
 f.which.fill(useChoices());
 f.which.sync([]);
 redraw(f.facts,shown&&[h("p",null,gradeChip(shown.result.grade)," ",modelName(e.use)+", "+(e.result?volumeWords(e.use)+", ":"")+regionWords(e.use)+". "),h("p.hint",null,term("fit","Fit for purpose"),": ",fitWords(shown),". ",h("a",{href:"#estimate"},"Edit the inputs"))]);
@@ -2596,15 +2663,13 @@ drawPlan(f,shown,list,!!e.result);
 const m=shown.config.model;
 f.ask.hidden=m.tier==="T1"||e.use.deployment==="own";
 redraw(f.ask,h("h2",null,"Ask your provider"),h("p",null,(m.openness==="closed"?"Only the provider can measure a closed model.":"Whoever hosts this model can measure it.")+" This message asks for what is needed."),h("details.more",{"data-key":"ask"},h("summary",null,"Read the message"),h("pre",null,disclosureRequest(shown))),button("Copy the message",()=>copyText(disclosureRequest(shown),"Message copied."),{icon:"copy"}));}
-function drawPlan(f,e,list,totals){const chosen=list.filter(l=>l.chosen),after=evaluate(withPlan(e.use,chosen.reduce((o,l)=>{o[l.id]=l.value===undefined?true:l.value;return o;},{})));
-const works=chosen.some(l=>l.change)&&after.result,change=works&&changeOf(e,after);
-const known=what=>chosen.filter(l=>l.change&&l.change[what]).every(l=>l.comparable);
+function drawPlan(f,e,list,totals){const{chosen,after,change,known}=planEffect(e,list),works=!!change;
 const line=(name,kind,key,what)=>{const a=totals?inPeriod(e.result[key]):null,b=totals?inPeriod(after.result[key]):null,say=inOneUnit(kind,[a,b]);
 return[name,say(a),say(b),changeText(change[what],known(what))];};
 redraw(f.effect,chosen.length?h("ul.plain",null,chosen.map(l=>h("li",null,l.row.short+(l.text?": "+l.text:"")))):h("p",null,"Tick the measures you will take. Their joint effect appears here."),works&&[table("Before and after the plan, "+PERIOD[state.period].per,["",{label:"Now",num:1},{label:"With the plan",num:1},{label:"Change",num:1}],[line("Energy","kwh","energy_month_kwh","energy"),line("Carbon","kg","carbon_kg","carbon"),line("Water","l","water_l","water")],{caption:true}),h("p",null,"Energy grade: ",gradeChip(e.result.grade),after.result.grade===e.result.grade?", unchanged":[" to ",gradeChip(after.result.grade)]),totals&&periodSwitch(),h("p.hint",null,"The measures are calculated together, so this can be less than the sum of the single effects."+(known("carbon")?"":" The size of one of them is not known, so only the direction is shown."))]);
 f.owner.sync();f.review.sync();f.late.textContent=e.use.review<today()?reviewWords(e.use):"";f.late.hidden=!f.late.textContent;
 const row=editedRow(),carbon=works?", carbon "+changeText(change.carbon,known("carbon")):"";
-redraw(f.save,row?button("Save changes",saveEdited,{kind:"primary",icon:"check",disabled:!unsaved()}):button("Add to portfolio with this plan",addCurrent,{kind:"primary",icon:"plus",disabled:!totals}),!row&&!totals&&h("p.hint",null,"Enter the requests per month first."));
+redraw(f.save,row?button("Save changes",saveEdited,{kind:"primary",icon:"check",idle:!unsaved(),twin:"save"}):button("Add to portfolio with this plan",addCurrent,{kind:"primary",icon:"plus",disabled:!totals,twin:"save"}),!row&&!totals&&h("p.hint",null,"Enter the requests per month first."));
 announce(chosen.length?"Plan with "+plural(chosen.length,"measure")+carbon+(works?", grade "+after.result.grade:"")+".":"No measure chosen.");
 minibar(f.plan,chosen.length>0&&[gradeChip((after.result||e.result).grade),h("span",null,h("b",null,plural(chosen.length,"measure")),carbon||" in your plan")],"See plan");}
 function readMeta(){const meta=blankMeta(),got=load(KEYS.meta,null)||{};
@@ -2681,7 +2746,7 @@ function drawMethod(){if(drawn.method)return;
 drawn.method=true;
 const eq=(name,formula,text)=>h("div.eq",null,h("b",null,name),h("code",null,formula),h("p",null,text));
 redraw(byId("method-equations"),h("div.card.pad.eqs",null,eq([term("it_energy","IT energy")," per request, Wh"],"E_IT = e_out × (T_out + T_in × (1 − c) / k) / 1000",["e_out is the energy per 1,000 output tokens of the model row. T_in and T_out are the tokens, c the share of the input served from a ",term("cache","cache"),". Reading a token takes 1/k of the energy of writing one, with k = "+sig(K.k_in.value)+" (range "+sig(K.k_in.low)+" to "+sig(K.k_in.high)+")."]),eq("Energy per request, Wh","E = E_IT × PUE",[term("pue","PUE")," adds the overhead of the building."]),eq("Carbon, g CO₂e","C = E × CI / 1000",[term("ci","CI")," is the grid intensity in g per kWh. Location-based and market-based carbon use the same formula with different factors."]),eq("Embodied carbon","M = C × embodied share",["Default "+sig(K.embodied_adder.value*100)+"%, range "+sig(K.embodied_adder.low*100)+"% to "+sig(K.embodied_adder.high*100)+"%. ",term("embodied","What is embodied carbon?")]),eq("Water, mL","W = E_IT × WUE + E × EWIF",[term("wue","WUE")," is the water used on site, ",term("ewif","EWIF")," the water used at power stations."]),eq("Model energy without a measurement, Wh per 1,000 output tokens","e_out = 1000 × 2 × N / (η × u) / 3600 × S",["For open models of a known size. N is the number of ",term("active","active parameters"),", η = "+powerOfTen(K.eta_hw.value)+" operations per joule, u = "+sig(K.utilisation_u.value)+" utilisation, S = "+sig(K.serving_stack_s.value)+" for the rest of the server."])));
-redraw(byId("method-tiers"),table("Evidence tiers",["Tier","What it means",{label:"Smallest band",num:1},{label:"Current models",num:1}],D.tiers.map(t=>[[tierBadge(t)," ",TIER_NAME[t]],TIER_WORDS[t]+".",band(tierBand(t)),count(CURRENT.filter(m=>m.tier===t).length)])),h("p.note",null,plural(CURRENT.filter(m=>m.derived).length,"current model")+" of tier T4 are calculated from parameters, "+count(CURRENT.filter(m=>m.anchored).length)+" are ",term("placeholder","placeholders"),"."));
+redraw(byId("method-tiers"),table("Evidence tiers",["Tier","What it means",{label:"Smallest band",num:1},{label:"Current models",num:1}],D.tiers.map(t=>[[tierBadge(t)," ",TIER_NAME[t]],TIER_WORDS[t]+".","×/÷ "+sig(tierBand(t)),count(CURRENT.filter(m=>m.tier===t).length)])),h("p.note",null,plural(CURRENT.filter(m=>m.derived).length,"current model")+" of tier T4 are calculated from parameters, "+count(CURRENT.filter(m=>m.anchored).length)+" are ",term("placeholder","placeholders"),"."));
 redraw(byId("method-grades"),table("Upper limit of each grade in Wh per request",["Task class","Typical work",{label:"Example tokens",num:1}].concat(engine.GRADES.map(g=>({label:g==="E"?"E, above":g+", up to",num:1}))),D.grading.map(g=>[g.name,g.desc,profile(g),sig(g.a),sig(g.b),sig(g.c),sig(g.d),sig(g.d)])));
 redraw(byId("method-fit"),h("div.cols.three",null,D.frugality.map(q=>h("div.card.pad",null,h("h3",null,q.name),h("p",null,q.question),h("p.hint",null,"Evidence: "+q.evidence+".")))),table("What the grade and the check mean together",["Grade","Fit for purpose","Guidance"],D.guidance.map(g=>[g.grades.split("").join(" or "),g.flags.split("|").length>3?"Any answer":g.flags.split("|").join(" or "),g.guidance]),{caption:true}),h("p.note",null,"F0: all three questions passed. F1: one failed. F2+: two or three failed. An open question leaves the flag at “Not assessed”."));
 const dry=D.regions.filter(r=>!r.ewif_source).length;
@@ -2697,7 +2762,7 @@ const byCarbon=D.regions.slice().sort((a,b)=>a.ci-b.ci);
 redraw(byId("data-body"),part("d-regions","Electricity grids","Annual average carbon intensity and off-site water of each region, from the cleanest grid to the dirtiest.",table("Electricity grids",["Region",n("Carbon","g CO₂e/kWh"),n("Off-site water","L/kWh"),"Dated","Source"],byCarbon.map(r=>[[r.region,r.notes&&h("small",null,r.notes)],three(r.ci_lo,r.ci,r.ci_hi),three(r.ewif_lo,r.ewif,r.ewif_hi),r.vintage,[r.source,h("small",null,"Water: "+waterSource(r))]]))),part("d-facilities","Data centres","Profiles for the overhead of the building and for on-site water. Use the figures of your own site when you have them.",table("Data centres",["Profile",n("PUE"),n("On-site water","L/kWh"),"Source"],D.facilities.map(f=>[[f.profile,f.notes&&h("small",null,f.notes)],three(f.pue_lo,f.pue,f.pue_hi),three(f.wue_lo,f.wue,f.wue_hi),f.source]))),part("d-constants","Method constants","The values the equations use, with the range the specification states.",table("Method constants",["Constant",n("Value"),"Range","Unit","Source and note"],Object.keys(K).map(id=>{const c=K[id];return[id,c.value>=1e6?powerOfTen(c.value):String(c.value),c.low===null?"–":sig(c.low)+" to "+sig(c.high),c.unit,[c.source,c.note&&h("small",null,c.note)]];}))),part("d-levers","Mitigation measures","In the order of their evidence. “Direction only” means that no source for the size of the effect has been recorded.",table("Mitigation measures",["Measure","Who decides","Acts on","Kind of evidence","Effect","Source"],D.mitigation.map(l=>[l.rank+". "+l.lever,l.who,l.acts_on,EVIDENCE_WORDS[l.evidence_type],l.effect,l.evidence]))),part("d-everyday","Everyday equivalents","Used only to illustrate a result, never to calculate one.",table("Everyday equivalents",["Quantity","Per",n("Factor"),"Equivalent","Source"],D.equivalents.map(q=>[q.quantity,q.per_unit,sig(q.factor),q.equivalent,q.source]))),part("d-models","Models","The model table has its own page with search, filters and a chart.",h("p",null,h("a",{href:"#models"},"Open the model table"))));}
 const VIEWS={estimate:{title:"Estimate",draw:drawEstimate},compare:{title:"Compare",draw:drawCompare},portfolio:{title:"Portfolio",draw:drawPortfolio},act:{title:"Act",draw:drawAct},report:{title:"Report",draw:drawReport},models:{title:"Models",draw:drawModels},method:{title:"Method",draw:drawMethod},data:{title:"Data",draw:drawData},};
 const drawView=()=>{drawNotices();VIEWS[state.view].draw();};
-function readAddress(hash){const text=hash.replace(/^#/,""),cut=text.indexOf("&"),head=cut<0?text:text.slice(0,cut);
+function readAddress(hash){const text=repairLink(hash.replace(/^#/,"")),cut=text.indexOf("&"),head=cut<0?text:text.slice(0,cut);
 if(head.indexOf("=")>=0)return{view:"estimate",part:"",params:text};
 const[view,part]=head.split("/");
 return{view:Object.keys(VIEWS).indexOf(view)>=0?view:"estimate",part:part||"",params:cut<0?"":text.slice(cut+1)};}
@@ -2728,11 +2793,11 @@ if(target){target.tabIndex=-1;target.scrollIntoView();target.focus({preventScrol
 else if(!first&&moved){if(!note)scrollTo(0,0);
 byId("view-"+to.view).querySelector("h1").focus({preventScroll:true});}}
 function openParams(to,note){const said={},tell=list=>{list.forEach(n=>{said[n]=1;});state.notices=Object.keys(said);};
-if(to.view==="compare"&&/(^|&)s=/.test(to.params)){const list=new URLSearchParams(to.params).getAll("s").map(decodeUseCase),had=readOptions();
+if(to.view==="compare"&&/(^|&)s=/.test(to.params)){const all=new URLSearchParams(to.params).getAll("s"),list=all.slice(0,1+MAX_OPTIONS).map(decodeUseCase),had=readOptions();
 openUse(list[0].use);
-options=list.slice(1,1+MAX_OPTIONS).map(x=>({id:newId(),use:x.use}));
+options=list.slice(1).map(x=>({id:newId(),use:x.use}));
 keep(KEYS.compare,options);
-tell(list.flatMap(x=>x.notices).concat(list.length>1+MAX_OPTIONS?"The link holds "+(list.length-1)+" alternatives. Only the first "+MAX_OPTIONS+" are shown.":[]));
+tell(list.flatMap(x=>x.notices).concat(all.length>list.length?"The link holds "+(all.length-1)+" alternatives. Only the first "+MAX_OPTIONS+" are shown.":[]));
 if(had.length)toast("The alternatives in this link have replaced yours.",()=>setOptions(had));
 return;}
 const row=note&&state.rows.find(r=>r.id===note.row);
@@ -2789,15 +2854,17 @@ window.addEventListener("popstate",move);
 window.addEventListener("hashchange",move);
 document.querySelector("[data-skip]").addEventListener("click",ev=>{ev.preventDefault();byId("main").focus();byId("main").scrollIntoView();});
 document.querySelectorAll(".toc a").forEach(a=>a.addEventListener("click",ev=>{if(a.getAttribute("href")===location.hash){ev.preventDefault();openAddress(false);}}));
-document.addEventListener("click",ev=>document.querySelectorAll("details.menu[open]").forEach(d=>{if(!d.contains(ev.target)||ev.target.closest(".menu > div button"))d.open=false;}));
+const shut=d=>{const had=d.contains(document.activeElement);d.open=false;if(had)d.querySelector("summary").focus({preventScroll:true});};
+document.addEventListener("click",ev=>document.querySelectorAll("details.menu[open]").forEach(d=>{if(!d.contains(ev.target)||ev.target.closest(".menu > div button"))shut(d);}));
 document.addEventListener("keydown",ev=>{if(ev.key!=="Escape")return;const d=document.querySelector("details.menu[open]");if(d){d.open=false;d.querySelector("summary").focus();}});
 onPhone.addEventListener("change",drawView);
 let wide=innerWidth,later=0;
 window.addEventListener("resize",()=>{clearTimeout(later);later=setTimeout(()=>{if(innerWidth!==wide&&state.view==="models")drawView();wide=innerWidth;},150);});
 window.addEventListener("beforeprint",beforePrint);
 window.addEventListener("afterprint",afterPrint);
-window.addEventListener("beforeunload",ev=>{if(unsaved())ev.preventDefault();});
-openAddress(true);}
+window.addEventListener("beforeunload",ev=>{if(unsaved()||(state.memoryOnly&&state.rows.length))ev.preventDefault();});
+openAddress(true);
+if(state.shortened){state.notices.push(plural(state.shortened,"name")+" in the portfolio of your earlier version had more than 120 characters. The rest is cut off here. The earlier portfolio is still in this browser.");drawNotices();}}
 start();
 })();
 </script>

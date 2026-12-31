@@ -20,7 +20,7 @@ const drawView = () => { drawNotices(); VIEWS[state.view].draw(); };
 
 /* { view, part, params } */
 function readAddress(hash) {
-  const text = hash.replace(/^#/, ""), cut = text.indexOf("&"), head = cut < 0 ? text : text.slice(0, cut);
+  const text = repairLink(hash.replace(/^#/, "")), cut = text.indexOf("&"), head = cut < 0 ? text : text.slice(0, cut);
   if (head.indexOf("=") >= 0) return { view: "estimate", part: "", params: text };
   const [view, part] = head.split("/");
   return { view: Object.keys(VIEWS).indexOf(view) >= 0 ? view : "estimate", part: part || "", params: cut < 0 ? "" : text.slice(cut + 1) };
@@ -70,11 +70,11 @@ function openAddress(first) {
 function openParams(to, note) {
   const said = {}, tell = list => { list.forEach(n => { said[n] = 1; }); state.notices = Object.keys(said); };
   if (to.view === "compare" && /(^|&)s=/.test(to.params)) {
-    const list = new URLSearchParams(to.params).getAll("s").map(decodeUseCase), had = readOptions();
+    const all = new URLSearchParams(to.params).getAll("s"), list = all.slice(0, 1 + MAX_OPTIONS).map(decodeUseCase), had = readOptions();
     openUse(list[0].use);
-    options = list.slice(1, 1 + MAX_OPTIONS).map(x => ({ id: newId(), use: x.use }));
+    options = list.slice(1).map(x => ({ id: newId(), use: x.use }));
     keep(KEYS.compare, options);
-    tell(list.flatMap(x => x.notices).concat(list.length > 1 + MAX_OPTIONS ? "The link holds " + (list.length - 1) + " alternatives. Only the first " + MAX_OPTIONS + " are shown." : []));
+    tell(list.flatMap(x => x.notices).concat(all.length > list.length ? "The link holds " + (all.length - 1) + " alternatives. Only the first " + MAX_OPTIONS + " are shown." : []));
     if (had.length) toast("The alternatives in this link have replaced yours.", () => setOptions(had));
     return;
   }
@@ -174,7 +174,8 @@ function start() {
     if (a.getAttribute("href") === location.hash) { ev.preventDefault(); openAddress(false); }
   }));
   // Menus close like menus: a click elsewhere, Escape, or a choice.
-  document.addEventListener("click", ev => document.querySelectorAll("details.menu[open]").forEach(d => { if (!d.contains(ev.target) || ev.target.closest(".menu > div button")) d.open = false; }));
+  const shut = d => { const had = d.contains(document.activeElement); d.open = false; if (had) d.querySelector("summary").focus({ preventScroll: true }); };
+  document.addEventListener("click", ev => document.querySelectorAll("details.menu[open]").forEach(d => { if (!d.contains(ev.target) || ev.target.closest(".menu > div button")) shut(d); }));
   document.addEventListener("keydown", ev => { if (ev.key !== "Escape") return; const d = document.querySelector("details.menu[open]"); if (d) { d.open = false; d.querySelector("summary").focus(); } });
   onPhone.addEventListener("change", drawView);
   // Where the dots of the chart on Models can stand follows from the width.
@@ -182,7 +183,8 @@ function start() {
   window.addEventListener("resize", () => { clearTimeout(later); later = setTimeout(() => { if (innerWidth !== wide && state.view === "models") drawView(); wide = innerWidth; }, 150); });
   window.addEventListener("beforeprint", beforePrint);
   window.addEventListener("afterprint", afterPrint);
-  window.addEventListener("beforeunload", ev => { if (unsaved()) ev.preventDefault(); });
+  window.addEventListener("beforeunload", ev => { if (unsaved() || (state.memoryOnly && state.rows.length)) ev.preventDefault(); });
   openAddress(true);
+  if (state.shortened) { state.notices.push(plural(state.shortened, "name") + " in the portfolio of your earlier version had more than 120 characters. The rest is cut off here. The earlier portfolio is still in this browser."); drawNotices(); }
 }
 start();

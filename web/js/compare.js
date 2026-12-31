@@ -183,10 +183,11 @@ function compareText(base, list) {
   line("Energy grade", e => e.result.grade + " (" + gradeSpan(e) + ")");
   line("Fit for purpose", e => fitOf(base, e));
   line("Evidence", e => e.config.model.tier + " " + evidenceWords(e.config.model));
-  QUANTITIES.forEach(q => line(METRICS[q].name + " per request", span(METRICS[q].kind, METRICS[q].key, 1)));
-  QUANTITIES.forEach(q => against(METRICS[q].name + " against your estimate", v => v.change(q)));
+  const located = q => q === "carbon" ? ", location-based" : "";
+  QUANTITIES.forEach(q => line(METRICS[q].name + " per request" + located(q), span(METRICS[q].kind, METRICS[q].key, 1)));
+  QUANTITIES.forEach(q => against(METRICS[q].name + " against your estimate" + located(q), v => v.change(q)));
   against("Chance of lower carbon (preview of version 3.0)", v => v.lower);
-  QUANTITIES.forEach(q => line(METRICS[q].name + " " + per, span(METRICS[q].total[0], METRICS[q].total[1], PERIOD[state.period].n)));
+  QUANTITIES.forEach(q => line(METRICS[q].name + " " + per + located(q), span(METRICS[q].total[0], METRICS[q].total[1], PERIOD[state.period].n)));
   const notes = sides.flatMap((v, i) => v.notes.map(t => all[i + 1][0] + ": " + t));
   return toMarkdown([{ type: "table", head: ["GAIA " + D.version].concat(all.map(a => a[0])), rows }].concat(notes.length ? { type: "list", items: notes } : []));
 }

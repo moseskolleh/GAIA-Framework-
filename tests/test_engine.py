@@ -146,6 +146,57 @@ def preview_by_hand(checks):
         checks.close(name + "chance of B", under_b - under_a, odds["B"], TOL)
 
 
+def zero_by_hand(checks):
+    """Amounts, bounds and grids of exactly zero, where a ratio or a logarithm ends."""
+    sure = {"model": "x", "e_out": 1.0, "lo": 1.0, "hi": 1.0}
+    open_down = {"model": "y", "e_out": 1.0, "lo": 0.0, "hi": 2.0}
+    facility = {"profile": "f", "pue": 1.0, "pue_lo": 1.0, "pue_hi": 1.0, "wue": 0.0, "wue_lo": 0.0, "wue_hi": 0.0}
+    grid = lambda ci: {"region": "grid of %g" % ci, "ci": ci, "ci_lo": ci, "ci_hi": ci,
+                       "ewif": 0.0, "ewif_lo": 0.0, "ewif_hi": 0.0}
+    k = {"k_in": {"value": 10, "low": 10, "high": 10}, "z90": {"value": 1.645},
+         "embodied_adder": {"value": 0.25, "low": 0.25, "high": 0.25}}
+    case = lambda model, ci, t_out=1000: {"model": model, "facility": facility, "region": grid(ci),
+                                          "tokens_in": 0, "tokens_out": t_out}
+    interval = lambda x, below=0.0, above=0.0: {"central": x, "below": below, "above": above}
+    none = {"ratio": None, "low": None, "high": None}
+    wanted = [
+        # 1.0 × 1,000 / 1,000 = 1 Wh, with nothing uncertain: no share of a spread of zero.
+        ("nothing is uncertain", ["uncertainty", "energy", case(sure, 100)],
+         {"central": 1.0, "low": 1.0, "high": 1.0, "below": 0.0, "above": 0.0, "budget": {"model": 0.0, "ci": 0.0}}),
+        # A low bound of zero has no logarithm. Only the way up counts: 2 is once the double.
+        ("a low bound of zero", ["uncertainty", "energy", case(open_down, 100)],
+         {"central": 1.0, "low": 1.0, "high": 2.0, "below": 0.0, "above": math.log(2), "budget": {"model": 1.0, "ci": 0.0}}),
+        ("a request without tokens", ["uncertainty", "energy", case(open_down, 100, 0)],
+         {"central": 0.0, "low": 0.0, "high": 0.0, "budget": {}}),
+        ("a limit above an amount of zero", ["probabilityBelow", 0.3, interval(0.0)], 1.0),
+        ("a limit of zero", ["probabilityBelow", 0.0, interval(1.0, 1.0, 1.0)], 0.0),
+        ("a limit below zero", ["probabilityBelow", -1.0, interval(1.0, 1.0, 1.0)], 0.0),
+        ("a sure amount at the limit", ["probabilityBelow", 1.0, interval(1.0)], 1.0),
+        ("a sure amount under the limit", ["probabilityBelow", 1.1, interval(1.0)], 1.0),
+        ("a sure amount over the limit", ["probabilityBelow", 0.9, interval(1.0)], 0.0),
+        # Zero is exact. Nothing is lower than it, and there is no ratio to it.
+        ("from a dirty grid to a grid of zero", ["compare", "carbon", case(sure, 100), case(open_down, 0)],
+         {"ratio": 0.0, "low": 0.0, "high": 0.0, "lower": 1.0}),
+        ("from a grid of zero to a dirty grid", ["compare", "carbon", case(sure, 0), case(open_down, 100)], {**none, "lower": 0.0}),
+        ("from a grid of zero to a grid of zero", ["compare", "carbon", case(sure, 0), case(open_down, 0)], {**none, "lower": None}),
+        ("the energy on a grid of zero", ["compare", "energy", case(sure, 0), case(sure, 100, 500)],
+         {"ratio": 0.5, "low": 0.5, "high": 0.5, "lower": 1.0}),
+        ("the same thing twice", ["compare", "energy", case(open_down, 100), case(open_down, 100)],
+         {"ratio": 1.0, "low": 1.0, "high": 1.0, "lower": 0.5}),
+    ]
+    python = {"uncertainty": lambda q, c: engine.uncertainty(q, c["model"], c["facility"], c["region"], c["tokens_in"], c["tokens_out"], constants=k),
+              "probabilityBelow": lambda limit, given: engine.probability_below(limit, given, k),
+              "compare": lambda q, base, other: engine.compare(q, base, other, k)}
+    answers = node(k, [call for _, call, _ in wanted])
+    for (name, call, want), js in zip(wanted, answers):
+        for who, got in (("Python", python[call[0]](*call[1:])), ("JavaScript", js)):
+            if isinstance(want, dict):                          # the keys that the case speaks of
+                got = {key: got.get(key, "missing") for key in want}
+                if want.get("budget"):
+                    got["budget"] = {key: got["budget"].get(key) for key in want["budget"]}
+            agree(checks, "at zero, %s, %s" % (who, name), want, got)
+
+
 # ------------------------------------------------------------- golden vectors
 def golden(checks):
     doc, k = make_vectors.load()
@@ -310,6 +361,18 @@ def both_refuse(checks):
         threw = js.get("threw") if isinstance(js, dict) else None
         checks("JavaScript refuses " + name, threw is not None, "it answers %.120s" % (js,))
         checks("JavaScript names the field for " + name, threw is None or field in threw, str(threw))
+    # The words say what would be right, and they are the same in both engines.
+    python = {"assess": lambda given: engine.assess(**given), "unitsPer": lambda unit, given: engine.units_per(unit, **given)}
+    for call, words in ((["assess", {**good, "tokens_in": -1}], "tokens_in must be a number of 0 or more, not -1"),
+                        (["assess", {**good, "cache": 2}], "cache must be a number from 0 to 1, not 2"),
+                        (["unitsPer", "user_month", {"tokens_out": 1, "requests": 10, "users": 0}], "users must be a number above 0, not 0")):
+        try:
+            said = "it answers %.80r" % (python[call[0]](*call[1:]),)
+        except ValueError as err:
+            said = str(err)
+        checks("Python says: " + words, said == words, said)
+        said = node(engine.CONSTANTS, [call])[0].get("threw")
+        checks("JavaScript says: " + words, said == words, str(said))
 
 
 # ------------------------------------------------- the rules of section 5
@@ -382,6 +445,7 @@ def main():
     checks = Checks()
     by_hand(checks)
     preview_by_hand(checks)
+    zero_by_hand(checks)
     golden(checks)
     every_row(checks)
     both_refuse(checks)

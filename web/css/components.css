@@ -8,7 +8,7 @@
 .btn:hover { background: var(--surface-2); border-color: var(--ink-2); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-fill); }
 .btn.primary:hover { background: var(--accent-2); border-color: var(--accent-2); }
-.btn:disabled, .btn:disabled:hover { background: var(--sunken); border-color: var(--line-2); color: var(--ink-3); }
+.btn:is(:disabled, [aria-disabled]), .btn:is(:disabled, [aria-disabled]):hover { background: var(--sunken); border-color: var(--line-2); color: var(--ink-3); cursor: not-allowed; }
 .link, .term { display: inline; padding: 0; border: 0; background: none; color: var(--accent-2); text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .link:hover { text-decoration-thickness: 2px; }
 .term { text-decoration-style: dotted; text-decoration-thickness: 2px; }
@@ -49,7 +49,10 @@ textarea { resize: vertical; line-height: 1.45; }
 .input input { font-variant-numeric: tabular-nums; }
 .input .unit { position: absolute; right: 12px; color: var(--ink-3); font-size: .875rem; pointer-events: none; }
 .input:has(.unit) input { padding-right: 7.2rem; }
-select { appearance: none; padding-right: 34px; text-overflow: ellipsis; }
+.select select { position: absolute; inset: 0; z-index: 1; height: 100%; opacity: 0; cursor: pointer; }
+.face { flex: 1; min-width: 0; min-height: 42px; padding: 9px 34px 9px 12px; border: 1px solid var(--field); border-radius: var(--r2); background: var(--surface); line-height: 1.4; }
+.select select:focus-visible ~ .face { outline: 3px solid var(--accent); outline-offset: 2px; }
+.select [aria-invalid="true"] ~ .face { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
 .select .icon { position: absolute; right: 10px; pointer-events: none; color: var(--ink-3); }
 input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 1; }
 [aria-invalid="true"], [data-bad] { border-color: var(--bad) !important; box-shadow: 0 0 0 1px var(--bad); }
@@ -115,6 +118,10 @@ details > summary { cursor: pointer; }
 .toast .x { color: inherit; } .toast .x:hover { background: rgba(128, 128, 128, .35); color: inherit; }
 .toast :focus-visible { outline-color: currentColor; }
 .has-minibar .toasts { bottom: 84px; }
+/* In a sheet a message stands above the buttons and covers none of them. */
+.sheet > .messages { position: sticky; bottom: 0; z-index: 1; flex: none; }
+.sheet .toasts { position: static; width: auto; max-width: none; transform: none; }
+.sheet .toast { justify-content: space-between; border-radius: 0; box-shadow: none; }
 
 /* ----------------------------------------------------------------- charts */
 .p1 { background: var(--p-1); } .p2 { background: var(--p-2); } .p3 { background: var(--p-3); }
@@ -171,12 +178,18 @@ details > summary { cursor: pointer; }
   :is(.savebar, .actions):has(> .menu) { position: relative; }
   .menu > div { left: 0; right: 0; }
 }
-/* In a low window head, body and foot of a sheet scroll as one. */
+/* In a low window head and body of a sheet scroll as one. What the foot offers
+   stays in sight, unless a message needs its place. */
 @media (max-height: 30em) {
   .sheet[open] { display: block; overflow-y: auto; }
   .sheet .sheet-body { overflow: visible; }
 }
+@media (min-height: 18em) and (max-height: 30em) {
+  .sheet:not(:has(.toast)) { scroll-padding-bottom: 7.5rem; }
+  .sheet:not(:has(.toast)) > .sheet-foot { position: sticky; bottom: 0; z-index: 1; }
+}
 @media (forced-colors: active) {
   .grade, .bands span, .odds span, .views a[aria-current], .choices input:checked + .choice, .toast { border: 2px solid; }
+  .btn[aria-disabled] { color: GrayText; border-color: GrayText; }
   .whisker, .rail i, .bar i, .dot:not(.base), .mdot:not(.closed, .shared), .meter i.on, .gridline { background: CanvasText !important; forced-color-adjust: none; }
 }

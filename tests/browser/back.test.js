@@ -15,7 +15,7 @@ check("Back to the portfolio closes neither a new use case nor an open row", { s
   const { go, press, page } = tab;
   await go("portfolio"); await press("New use case"); await page.locator("#view-estimate").waitFor();
   await jot(tab, "Idea", 555); await back(tab, "portfolio");
-  assert.equal(await page.locator("#toasts span").count(), 0, "nothing was replaced, so there is nothing to say");
+  assert.equal(await page.locator(".toasts span").count(), 0, "nothing was replaced, so there is nothing to say");
   await go("estimate"); assert.deepEqual(await open(tab), ["Idea", 555], "the new use case is still open");
   await edit(tab, "row1"); await tab.type("requests", 1111); await back(tab, "portfolio");
   assert.equal(await tab.text("#portfolio-body .row h3 .tag"), "Open, changes not saved");
@@ -138,7 +138,7 @@ check("a portfolio that cannot be read is set aside, also when something is adde
 
 const FULL = () => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.full !== false) throw new DOMException("full", "QuotaExceededError"); set.call(this, k, v); }; };
 check("the warning about a full storage ends when there is room again", { script: FULL }, async tab => {
-  const { press, go, page, text } = tab, warns = async () => /^This browser does not let the page store data\./.test(await text("#portfolio-body"));
+  const { press, go, page, text } = tab, warns = async () => /^This browser could not store your portfolio\./.test(await text("#portfolio-body"));
   await tab.type("name", "One"); await press("Add to portfolio"); await go("portfolio"); assert.ok(await warns());
   await page.evaluate(() => { window.full = false; }); await page.locator('[aria-label="Duplicate One"]').click();
   assert.ok(!await warns()); assert.deepEqual(await saved(tab), [["One", 10000], ["One (2)", 10000]], "the storage holds the rows that it had refused");

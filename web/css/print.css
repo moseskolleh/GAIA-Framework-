@@ -15,7 +15,9 @@
   .document { display: block; padding: 0; border: 0; }
   .document > * + * { margin-top: 9pt; }
   .document :is(th, td) { white-space: normal; }
-  tr, li, .card.tile, .savings, #estimate-more .card, .document .scroll { break-inside: avoid; }
+  /* A short table stays on one page. A long one would leave most of the page before it empty. */
+  tr, li, .card.tile, .savings, #estimate-more .card, .document .scroll:not(:has(tr:nth-child(9))) { break-inside: avoid; }
+  tbody tr:is(:nth-child(-n + 2), :last-child) { break-before: avoid; }
   h2, h3, .band, .document p:has(+ .scroll) { break-after: avoid; }
   thead { display: table-header-group; }
   .scroll { overflow: visible; }

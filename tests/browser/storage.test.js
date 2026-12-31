@@ -2,7 +2,7 @@
    and full storage. */
 "use strict";
 const fs = require("node:fs");
-const { ROWS, WORLD, assert, check, fixture, linkOf, logic, make, says, stored } = require("./lib.js");
+const { ROWS, START, WORLD, assert, check, fixture, linkOf, logic, make, says, stored } = require("./lib.js");
 
 const names = async tab => (await tab.rows()).map(u => u.name);
 const seen = tab => tab.cards();
@@ -80,6 +80,11 @@ check("a page opened as a file keeps its portfolio when the browser hands it ano
   await common(tab, before); await add(tab, "Last"); await tab.reload(); assert.deepEqual(await names(tab), ["Old", "Last"], "what was saved last stays");
 });
 
+check("a name of 2.2 that is too long is cut, and the page says so", { hash: "#portfolio", store: { "gaia.portfolio.v2": JSON.stringify([{ name: "N".repeat(150), model: START, task: "S", tIn: 500, tOut: 300, q: 10 }, { name: "Short", model: START, task: "S", tIn: 500, tOut: 300, q: 10 }]) } }, async tab => {
+  assert.deepEqual(await tab.notices(), ["1 name in the portfolio of your earlier version had more than 120 characters. The rest is cut off here. The earlier portfolio is still in this browser."]);
+  assert.deepEqual((await seen(tab)).map(n => n.length).sort(), [120, 5]); assert.equal((await tab.stored("gaia.portfolio.v2"))[0].name.length, 150);
+});
+
 check("damaged and foreign values in the storage do not stop the page", { store: { [ROWS]: "{not json", "gaia.portfolio.v2": "null", "gaia.compare.v1": "{\"a\":1}", "gaia.report.v1": "[]", "gaia.theme": "purple", "gaia.recent.v1": "{\"x\":1}", "gaia.period": "\"week\"" } }, async tab => {
   const { go, text, press, page, download } = tab;
   says(await text("#estimate-result"), /Energy grade A/);
@@ -89,6 +94,16 @@ check("damaged and foreign values in the storage do not stop the page", { store:
   // A model can still be chosen, although the list of recent models is no list.
   await go("estimate"); await press("model"); await page.keyboard.type("Gemma 4 E2B"); await page.keyboard.press("Enter"); await page.locator("dialog").waitFor({ state: "detached" });
   says(await text('[data-key="model"]'), /^Model: Gemma 4 E2B /);
+});
+
+/* JavaScript turns an object into a text by its own toString and valueOf. */
+const MUTE = JSON.stringify({ toString: 1, valueOf: 1 }), MUTE_ROWS = '{"version":3,"rows":[{"id":' + MUTE + ',"use":{"name":' + MUTE + ',"model":' + MUTE + ',"task":' + MUTE + ',"tokens_out":' + MUTE + ',"review":' + MUTE + ',"plan":{"cache":' + MUTE + '}}}]}';
+check("a stored object that cannot become a text does not stop the page", {
+  store: { [ROWS]: MUTE_ROWS, "gaia.compare.v1": '[{"id":' + MUTE + ',"use":{"model":' + MUTE + ',"region":' + MUTE + '}}]', "gaia.report.v1": '{"title":' + MUTE + '}', "gaia.recent.v1": "[" + MUTE + "]", "gaia.period": MUTE },
+  script: 'if (!sessionStorage.length) sessionStorage.setItem("gaia.draft", ' + JSON.stringify('{"line":' + MUTE + ',"base":' + MUTE + ',"use":{"model":' + MUTE + '}}') + ")",
+}, async tab => {
+  says(await tab.text("#estimate-result"), /./); for (const view of ["compare", "portfolio", "act", "report", "models"]) await tab.go(view);
+  assert.equal((await seen(tab)).length, 1, "the row is still there");
 });
 
 check("rows with foreign or missing fields are cleaned, not thrown away", { store: { [ROWS]: { version: 3, rows: [null, 5, { id: 7, use: { name: "Half", model: "GPT-5.6 Terra", tokens_out: "300", frugality: "yes", evidence: [1, 2], plan: { __proto__: 1, nonsense: true }, extra: "<b>" } }, { id: "x", use: make({ name: "Whole" }) }, {}] } } }, async tab => {
@@ -103,15 +118,21 @@ for (const [name, script] of [["blocked", BLOCKED], ["full", FULL]]) {
   check("a " + name + " storage does not stop the page, and the page says that nothing is kept", { script, hash: linkOf(make(WORLD)) }, async tab => {
     const { go, type, press, text, page, menu, download } = tab;
     await type("requests", "20000"); says(await text("#estimate-result"), /2\.52 kWh/);
-    await type("name", "Kept in memory"); await press("Add to portfolio"); await type("name", "Second"); await press("Save as new");
+    const warning = "This browser could not store the portfolio, so export it before you close the tab.";
+    await type("name", "Kept in memory"); await press("Add to portfolio"); assert.equal(await tab.toast(), "“Kept in memory” is in your portfolio. " + warning, "the warning stands where the person is");
+    await type("name", "Second"); await press("Save as new"); await type("requests", "30000"); await press("Save changes"); assert.equal(await tab.toast(), "Saved “Second” in your portfolio. " + warning);
     await go("portfolio"); assert.deepEqual((await seen(tab)).sort(), ["Kept in memory", "Second"]);
-    says(await text("#portfolio-body"), /^This browser does not let the page store data\. Your portfolio is lost when you close the tab\. Export it first\./);
+    says(await text("#portfolio-body"), /^This browser could not store your portfolio\. It is lost when you close the tab, so export it first\./);
     assert.equal(JSON.parse((await download(() => menu("all", "Download JSON"))).text).use_cases.length, 2);
     await page.locator('[aria-label="Delete Second"]').click(); await tab.undo(); assert.equal((await seen(tab)).length, 2);
     for (const view of ["compare", "act", "report", "models", "method", "data"]) await go(view);
     await go("report"); await type("meta-organisation", "Acme"); says(await text("#report-body .document"), /Kept in memory/);
     await go("compare"); await press("tip-copy"); await page.locator(".matrix").waitFor();
     await go("estimate"); await press("model"); await page.keyboard.type("Luna"); await page.keyboard.press("Enter"); says(await text('[data-key="model"]'), /GPT-5\.6 Luna/);
+  });
+  check("a portfolio that a " + name + " storage did not take is not lost without a question", { script }, async tab => {
+    await tab.type("name", "Bot"); await tab.reload(); assert.deepEqual(tab.asked, [], "nothing to lose yet");
+    await add(tab, "Bot"); tab.answers.push(true); await tab.reload(); assert.deepEqual(tab.asked, ["beforeunload"]);
   });
   check("the theme and the period can be switched with a " + name + " storage", { script }, async ({ page, at }) => {
     const theme = () => page.evaluate(() => document.documentElement.dataset.theme);

@@ -75,10 +75,12 @@ function useChoices() {
 }
 function drawAct() {
   const e = evaluate(state.use), shown = e.result ? e : e.partial;
-  if (typedFor !== state.opened) { typed = {}; typedFor = state.opened; }
+  const another = typedFor !== state.opened;
+  if (another) { typed = {}; typedFor = state.opened; }
   const list = leversFor(shown || evaluate(blankUseCase()));
   levers = {}; list.forEach(l => { levers[l.id] = l; });
   const f = actForm = actForm || buildAct(list);
+  if (another) f.plan.scrollTop = 0;
   f.which.fill(useChoices());
   f.which.sync([]);
   redraw(f.facts, shown && [h("p", null, gradeChip(shown.result.grade), " ", modelName(e.use) + ", " + (e.result ? volumeWords(e.use) + ", " : "") + regionWords(e.use) + ". "),
@@ -102,12 +104,9 @@ function drawAct() {
   redraw(f.ask, h("h2", null, "Ask your provider"), h("p", null, (m.openness === "closed" ? "Only the provider can measure a closed model." : "Whoever hosts this model can measure it.") + " This message asks for what is needed."),
     h("details.more", { "data-key": "ask" }, h("summary", null, "Read the message"), h("pre", null, disclosureRequest(shown))), button("Copy the message", () => copyText(disclosureRequest(shown), "Message copied."), { icon: "copy" }));
 }
-/* The joint effect of the chosen measures. Without a number of requests there
-   is no total, so only the change is shown. */
+/* Without a number of requests there is no total, so only the change is shown. */
 function drawPlan(f, e, list, totals) {
-  const chosen = list.filter(l => l.chosen), after = evaluate(withPlan(e.use, chosen.reduce((o, l) => { o[l.id] = l.value === undefined ? true : l.value; return o; }, {})));
-  const works = chosen.some(l => l.change) && after.result, change = works && changeOf(e, after);
-  const known = what => chosen.filter(l => l.change && l.change[what]).every(l => l.comparable);
+  const { chosen, after, change, known } = planEffect(e, list), works = !!change;
   const line = (name, kind, key, what) => {
     const a = totals ? inPeriod(e.result[key]) : null, b = totals ? inPeriod(after.result[key]) : null, say = inOneUnit(kind, [a, b]);
     return [name, say(a), say(b), changeText(change[what], known(what))];
@@ -119,7 +118,7 @@ function drawPlan(f, e, list, totals) {
       h("p.hint", null, "The measures are calculated together, so this can be less than the sum of the single effects." + (known("carbon") ? "" : " The size of one of them is not known, so only the direction is shown."))]);
   f.owner.sync(); f.review.sync(); f.late.textContent = e.use.review < today() ? reviewWords(e.use) : ""; f.late.hidden = !f.late.textContent;
   const row = editedRow(), carbon = works ? ", carbon " + changeText(change.carbon, known("carbon")) : "";
-  redraw(f.save, row ? button("Save changes", saveEdited, { kind: "primary", icon: "check", disabled: !unsaved() }) : button("Add to portfolio with this plan", addCurrent, { kind: "primary", icon: "plus", disabled: !totals }),
+  redraw(f.save, row ? button("Save changes", saveEdited, { kind: "primary", icon: "check", idle: !unsaved(), twin: "save" }) : button("Add to portfolio with this plan", addCurrent, { kind: "primary", icon: "plus", disabled: !totals, twin: "save" }),
     !row && !totals && h("p.hint", null, "Enter the requests per month first."));
   announce(chosen.length ? "Plan with " + plural(chosen.length, "measure") + carbon + (works ? ", grade " + after.result.grade : "") + "." : "No measure chosen.");
   minibar(f.plan, chosen.length > 0 && [gradeChip((after.result || e.result).grade), h("span", null, h("b", null, plural(chosen.length, "measure")), carbon || " in your plan")], "See plan");
