@@ -139,9 +139,11 @@ const FRESH = /un[ _-]?cached|no[nt]?[ _-]?cache|(without|excl\w*)[. _-]+cache|c
 /* A price, and an average, a limit or a share, are no total to add up. */
 const PRICE = /cost|price|spend|[$€£]|(^|[^a-z])((usd|eur|gbp|chf|rates?|fees?)(?![a-z])|per[ _]?(1|[km](?![a-z])|thousand|million))/i;
 const NO_TOTAL = /(^|[^a-z])(avg|average|mean|median|max(imum)?|min(imum)?|limit|share|ratio|percent(age)?)(?![a-z])|%|per[ _](request|call|query|second|minute)/i;
+/* What a column holds stands at the beginning of its heading. A pattern would only spend its time on the rest. */
+const headOf = column => column.slice(0, 200);
 /* The columns with tokens written to the cache. A sum counts once, and not beside its parts. */
 function writtenTo(columns) {
-  const all = columns.filter(c => /cach.*(creat|writ)/i.test(c) && !FRESH.test(c) && !PRICE.test(c) && !NO_TOTAL.test(c)), sum = all.filter(c => !/(^|[^a-z0-9])(5 ?m|1 ?h)/i.test(c));
+  const is = (c, re) => re.test(headOf(c)), all = columns.filter(c => is(c, /cach.*(creat|writ)/i) && !is(c, FRESH) && !is(c, PRICE) && !is(c, NO_TOTAL)), sum = all.filter(c => !is(c, /(^|[^a-z0-9])(5 ?m|1 ?h)/i));
   return sum.length ? sum.slice(0, 1) : all;
 }
 
@@ -176,16 +178,16 @@ function mappingFor(columns, source) {
     start: first(["start_time"]), end: first(["end_time"]), group: "",
   };
   // What a column counts stands in its heading without the unit.
-  const counts = columns.map(c => [c, withoutUnit(c.slice(0, 200))]), like = (re, not) => (counts.find(c => re.test(c[1]) && !(not && not.test(c[0]))) || [""])[0];
+  const counts = columns.map(c => [c, withoutUnit(headOf(c)), headOf(c)]), like = (re, not) => (counts.find(c => re.test(c[1]) && !(not && not.test(c[2]))) || [""])[0];
   const isInput = /(input|prompt|context).*token|tokens?.*(in|input|prompt)\)?$/i, no = new RegExp(PRICE.source + "|" + NO_TOTAL.source, "i");
-  const input = (counts.find(c => isInput.test(c[1]) && !no.test(c[0]) && (!/cach/i.test(c[0]) || FRESH.test(c[0]))) || [""])[0], written = writtenTo(columns);
+  const input = (counts.find(c => isInput.test(c[1]) && !no.test(c[2]) && (!/cach/i.test(c[2]) || FRESH.test(c[2]))) || [""])[0], written = writtenTo(columns);
   return {
     model: like(/model|\bllm\b|engine/i, /request|count|cost|price|version$/i) || like(/model.?version$/i),
     input: input ? [input] : [], written,
-    cached: columns.find(c => /cach.*(read|hit|token|input)|cached/i.test(c) && !/creat|write/i.test(c) && !no.test(c) && !FRESH.test(c)) || "",
+    cached: (counts.find(c => /cach.*(read|hit|token|input)|cached/i.test(c[2]) && !/creat|write/i.test(c[2]) && !no.test(c[2]) && !FRESH.test(c[2])) || [""])[0],
     // The API of Anthropic counts written tokens, and input_tokens leaves them
     // out there. prompt_tokens is the word of others, who count all of the input.
-    cached_inside: !FRESH.test(input) && (!written.length || /prompt/i.test(input)),
+    cached_inside: !FRESH.test(headOf(input)) && (!written.length || /prompt/i.test(headOf(input))),
     output: like(/(output|completion|generated).*token|tokens?.*(out|output|completion)\)?$/i, new RegExp("reason|" + no.source, "i")),
     total: like(/(^|\.)(total[ _]?tokens?|tokens?[ _]total)$/i, no),
     requests: like(/^((total|monthly|num(ber[ _]of)?|n|api|llm|model|#)[ _]*)*(requests?|calls|queries|invocations)([ _](count|total)|[ _]?(\/|per|a|in the)[ _]?month)?( 20\d\d| ?\((last |past )?\d+( days?)?\))?$|request.*count|count.*request/i), each_row: false,

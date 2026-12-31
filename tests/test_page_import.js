@@ -228,15 +228,17 @@ test("The one note of the workbook goes to the answer that needs it", t => {
   t.ok(!page.gapsOf(passed, page.blankMeta()).some(g => /right-sizing/.test(g)), "the report does not miss a note that is there");
 });
 test("A cell that is made to be slow is read at once", t => {
+  // The time of the processor, so that other programs on the machine make no difference. The slowest of these takes 30 ms.
   const quick = (what, head, cells, want) => {
-    const begun = Date.now(), f = page.readUsage(head + "\n" + cells + "\n");
+    const begun = process.cpuUsage(), f = page.readUsage(head + "\n" + cells + "\n");
     if (f.kind === "usage") page.summarise(f.rows, f.mapping).lines.forEach(l => page.matchModel(l.model));
-    t.ok(Date.now() - begun < 1000, what + " takes too long", Date.now() - begun + " ms"); t.same(f.kind, want, what);
+    const used = process.cpuUsage(begun), ms = (used.user + used.system) / 1000;
+    t.ok(ms < 300, what + " takes too long", ms + " ms"); t.same(f.kind, want, what);
   };
   const n = 60000, luna = "gpt-5.6-luna", list = "name,model,task_class,tokens_in,tokens_out,requests_per_month";
   quick("a date of digits, blanks and a line break", "model,date,output_tokens", luna + ',"' + "1".repeat(n) + " ".repeat(n) + '\n1",300', "usage");
   quick("a review date of blanks", list + ",review_date", "A,GPT-5.6 Luna,Standard,500,300,1000,\"1" + " ".repeat(n) + 'x"', "list");
-  ["(", "[", "excl", "input", "cach", "token "].forEach(s => quick("a heading of " + s, "model,output_tokens," + s.repeat(n / s.length), luna + ",300,1", "usage"));
+  ["(", "[", "excl", "input", "cach", "cached ", "cache ", "un", "no ", "token ", "per ", "price "].forEach(s => quick("a heading of " + s, "model,output_tokens," + s.repeat(n / s.length), luna + ",300,1", "usage"));
   [":", "/", "-0000"].forEach(s => quick("a model name of " + s, "model,output_tokens", '"' + s.repeat(n / s.length) + '\nx",300', "usage"));
   // Digits can be cut into dates in very many ways, and "x" at the end makes none of them right.
   ["1", "20260101", "beta1"].forEach(s => quick("a model name that ends in " + s, "model,output_tokens", "gpt-5-" + s.repeat(180 / s.length) + "x,300", "usage"));
