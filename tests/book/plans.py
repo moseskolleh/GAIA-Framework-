@@ -14,7 +14,7 @@ from gaia import engine, tables
 from gaia.workbook import compare, mitigation, report, usage
 
 from book.base import (
-    DASH, FACILITIES, FILE, GLOBAL, MODELS, REGIONS, SCOPES, TASKS, assess, bounds, change, draw, figures, half_up, label,
+    DASH, FACILITIES, FILE, GLOBAL, MODELS, REGIONS, SCOPES, TASKS, assess, basis, bounds, change, draw, figures, half_up, label,
     on_rows, rows_of, same, three, tokens_of)
 from book.cases import LIMITS, on_assessment
 
@@ -222,6 +222,9 @@ const answers = cases.map(c => {
 });
 process.stdout.write(JSON.stringify({ limits: page.LIMITS, answers }));
 """
+# What the Report says about the proof behind a measure, by the word in the table.
+PROOF = {"measured": "Measured effect", "modelled": "Modelled effect", "not quantified": "Direction only", "no saving": "Better evidence, no saving",
+         "manufacturer": "Manufacturer figure"}
 SETS = {"right_size": "model", "reasoning_budget": "tokens", "clean_region": "region", "output_length": "tokens", "cache": "share", "sparse": "model"}
 
 
@@ -278,7 +281,8 @@ def check_levers(checks, name, use, typed, page, run):
         if l["why"]:
             checks(here + ": why not", bool(get(lever, "why")) and get(lever, "note") == get(lever, "why"), "page: %s, sheet: %s" % (l["why"], get(lever, "note")))
         elif not kind and l["narrows"]:
-            words = "from a factor of %s to a factor of %s around the central value" % (figures(l["narrows"]["from"]), figures(l["narrows"]["to"]))
+            words = "from a factor of %s to a factor of %s around the central value. This counts every factor, as part 9 of the Assessment does." % (
+                figures(l["narrows"]["from"]), figures(l["narrows"]["to"]))
             checks(here + ": how far the interval narrows", words in get(lever, "note"), get(lever, "note"))
         for key in ("energy", "carbon", "water"):
             want = DASH
@@ -310,5 +314,21 @@ def check_levers(checks, name, use, typed, page, run):
     counted = [x for x in mitigation.ROW if x in plan]
     want = [label("Mitigation", "A%d" % mitigation.ROW[x]) for x in counted] or ["None yet. Choose measures on the sheet Mitigation."]
     same(checks, name + ": commitments in the Report", want + [""] * (10 - len(want)), [run["Report", "A%d" % (W + i)] for i in range(1, 11)])
+    # Two figures of the same kind can still both be placeholders. Then nothing was measured.
+    kind, proof = basis(MODELS[use["model"]]), {x["id"]: PROOF[x["evidence_type"]] for x in tables.mitigation()}
+    for l in page["levers"]:
+        if SETS.get(l["id"]) == "model" and l["id"] in plan and l["value"] != use["model"] and kind == basis(MODELS[l["value"]]) == "placeholder":
+            proof[l["id"]] = "Two placeholders, no measurement"
+    same(checks, name + ": the kind of evidence in the Report", [proof[x] for x in counted], [run["Report", "H%d" % (W + i)] for i in range(1, len(counted) + 1)])
+    # One line for all measures together, because single effects do not add up.
+    together = [run["Report", "%s%d" % (c, report.ROW["joint"])] for c in "ABDE"]
+    if sum(1 for x in counted if x in SETS) < 2:
+        same(checks, name + ": no line for all measures", [""] * 4, together)
+    else:
+        moved = run["Mitigation", "D%d" % rows["carbon_month"]]
+        want = "not calculated" if clash else moved + ", size not known" if moved in ("lower", "higher") else moved
+        same(checks, name + ": the line for all measures", ["All these measures together", want], [together[0], together[2]])
+        checks(name + ": it says why the effects do not add up", "do not add up" in together[1], together[1])
+        checks(name + ": it names two new models", ("Only one new model fits" in together[3]) == clash, together[3])
     texts = {l["id"]: l["text"] for l in page["levers"]}
     same(checks, name + ": settings in the Report", [texts[x] or DASH for x in counted], [run["Report", "B%d" % (W + i)] for i in range(1, len(counted) + 1)])

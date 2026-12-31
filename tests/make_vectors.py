@@ -5,9 +5,11 @@
     python3 tests/make_vectors.py --check    # fail if the reference has drifted
 
 The inputs are plain numbers copied from the tables as they stood when the
-file was made. A data refresh therefore does not change it. Rewrite it only
-when an equation changes, which is a new major version with a file of its own
-(ROADMAP.md steps 0.4 and 3.7).
+file was made, so a data refresh alone leaves it as it is. Running this script
+copies the tables of today. Before an equation changes, run it once and commit
+the result. The next run then shows the effect of the equation alone. A new
+equation is a new major version with a file of its own (ROADMAP.md steps 0.4
+and 3.7).
 """
 
 import json

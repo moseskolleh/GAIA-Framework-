@@ -15,7 +15,7 @@ import zipfile
 from common import ROOT, close, read_text
 
 from gaia import tables
-from gaia.workbook import chain, compare, inventory, mitigation, package, refs, usage
+from gaia.workbook import chain, compare, inventory, mitigation, package, refs, report, usage
 from gaia.workbook.recalc import CellError, Recalc, corner
 import gaia.workbook                                # noqa: F401  sets up openpyxl
 from openpyxl import Workbook, load_workbook
@@ -26,8 +26,8 @@ from book.cases import BAD_ROW, GOOD, LIMITS, on_assessment
 from book.plans import SETS
 
 # -------------------------------------------------------------- the file itself
-FUNCTIONS = set("""ABS AND COUNT COUNTA COUNTIF COUNTIFS DATE EXP FIXED IF IFERROR INDEX INT ISNUMBER ISTEXT LEFT LEN LN LOG10 LOWER MATCH MAX MIN
-MONTH N NORMSDIST NOT OR REPT ROUND ROUNDDOWN SMALL SQRT SUBSTITUTE SUM SUMIFS SUMPRODUCT TRIM YEAR""".split())
+FUNCTIONS = set("""ABS AND COUNT COUNTA COUNTIF COUNTIFS DATE EXP FIXED IF IFERROR INDEX INT ISBLANK ISERROR ISNUMBER ISTEXT LEFT LEN LN LOG10 LOWER
+MATCH MAX MIN MONTH N NORMSDIST NOT OR REPT ROUND ROUNDDOWN SMALL SQRT SUBSTITUTE SUM SUMIFS SUMPRODUCT TODAY TRIM YEAR""".split())
 CALL = re.compile(r"([A-Z][A-Z0-9.]*)\(")
 TEXT = re.compile(r'"((?:[^"]|"")*)"')
 # The cells a user may fill with any text or value: no list and no limits.
@@ -239,8 +239,8 @@ def limits_of_cells(checks):
 
 
 # -------------------------------------------------- the arithmetic and the build
-# A small sheet with a blank cell, texts and numbers, and what Excel answers.
-SMALL = [("a", 1, None), ("B", 2, "x"), (None, 3, "open"), ("GPT-4", None, "Yes"), ("c", 0.1035, "text"), (" d ", -2.5, 0)]
+# A small sheet with a blank cell, texts, numbers and an error value, and what Excel answers.
+SMALL = [("a", 1, None, None), ("B", 2, "x", "#N/A"), (None, 3, "open", 7), ("GPT-4", None, "Yes", "x"), ("c", 0.1035, "text", None), (" d ", -2.5, 0, 9)]
 KNOWN = """
 A3="" -> True | A3=0 -> True | IF(A3="",1,2) -> 1 | B4=0 -> True | B4="" -> True | ISNUMBER(B4) -> False | ISTEXT(A3) -> False | N(B4) -> 0 | N(A1) -> 0
 N(B2) -> 2 | A2="b" -> True | A1="A" -> True | A1<"b" -> True | A3<"a" -> True | C4>5 -> True | B4*2 -> 0 | IF(B4>=0,1,0) -> 1 | IF(A3,1,2) -> 2
@@ -259,6 +259,10 @@ LEFT(A4,3) -> 'GPT' | LEFT(A3,2) -> '' | LEN(A3) -> 0 | LEN(TRIM(A6)) -> 1 | LOW
 "a"&A3&"b" -> 'ab' | "a"&B4 -> 'a' | "n"&B1 -> 'n1' | B5&"" -> '0.1035' | 1/3&"" -> '0.333333333333333' | TRIM("  a   b ") -> 'a b' | 0.1+0.2&"" -> '0.3'
 SUMPRODUCT((A1:A6<>"")*(A1:A6<>"B")*(LEFT(A1:A6,3)<>"GPT")) -> 3 | SUMPRODUCT((A1:A6="")*1) -> 1 | SUMPRODUCT((B1:B6=1)*(C1:C6="")) -> 1
 YEAR(46023) -> 2026 | MONTH(46023) -> 1 | DATE(2027,1,1) -> 46388 | INT(-0.5) -> -1 | INT(LOG10(0.001)) -> -3 | INT(LOG10(1000)) -> 3
+ISERROR(D2) -> True | ISERROR(D1) -> False | ISERROR(A2) -> False | IF(ISERROR(D2),"e",D2) -> 'e' | IFERROR(D2,"e") -> 'e' | SUMPRODUCT(ISERROR(A1:D6)*1) -> 1
+ISBLANK(D1) -> True | ISBLANK(D2) -> False | ISBLANK(B6) -> False | NOT(ISBLANK(A1)) -> True | SUMPRODUCT(ISBLANK(A1:A6)*1) -> 1 | SUMPRODUCT((B1:B6=1)*ISBLANK(C1:C6)) -> 1
+SUMPRODUCT((A1:A6<>"")*(1-ISBLANK(D1:D6))) -> 3 | COUNTA(D1:D6) -> 4 | COUNTIF(D1:D6,"x") -> 1 | COUNTIF(D1:D6,"="&C2) -> 1 | COUNTIF(A1:A6,"="&A2) -> 1 | MATCH("x",D1:D6,0) -> 4
+COUNTIFS(B1:B6,">0",D1:D6,"<"&TODAY()) -> 1 | COUNTIFS(D1:D6,">=0") -> 2 | IF(TODAY()>46000,1,0) -> 1 | OR(ISERROR(D1),ISERROR(D2)) -> True
 NORMSDIST(1.5) -> 0.9331927987311419 | EXP(1) -> 2.718281828459045 | LN(2) -> 0.6931471805599453 | SQRT(2) -> 1.4142135623730951 | 2^3 -> 8 | ABS(B6) -> 2.5
 """
 # What the package does differently from Excel. recalc.py has its own version of these.
@@ -275,7 +279,7 @@ def arithmetic(checks):
             ws.cell(r, c, x)
     known = [x.strip().rsplit(" -> ", 1) for line in KNOWN.strip().split("\n") for x in line.split(" | ")]
     for r, (formula, _) in enumerate(known, 1):
-        ws.cell(r, 5, "=" + formula)
+        ws.cell(r, 6, "=" + formula)
     values = Recalc(book).run().everything()
     with tempfile.TemporaryDirectory(prefix="gaia-test-") as folder:
         path = os.path.join(folder, "small.xlsx")
@@ -283,10 +287,10 @@ def arithmetic(checks):
             f.write(package.to_bytes(book, values))
         theirs = whole_model(path)
     for r, (formula, answer) in enumerate(known, 1):
-        want, got = eval(answer, {}), values["T", r, 5]             # a literal from the table above
+        want, got = eval(answer, {}), values["T", r, 6]             # a literal from the table above
         same(checks, "recalc: " + formula, want, got)
         if formula not in CORRECTED:
-            same(checks, "ExcelModel: " + formula, want, theirs["T", r, 5])
+            same(checks, "ExcelModel: " + formula, want, theirs["T", r, 6])
     used = {x for f in FILE["model"].formulas.values() for x in CALL.findall(TEXT.sub('""', f))}
     tried = {x for f, _ in known for x in CALL.findall(TEXT.sub('""', f))}
     checks("every function of the workbook is tried", used <= tried, str(sorted(used - tried)))
@@ -344,17 +348,35 @@ def awkward():
     return changes
 
 
+def with_errors():
+    """The awkward workbook with error values pasted over inputs of every sheet but the Assessment."""
+    changes, broken = awkward(), CellError("#N/A")
+    changes.update({("Inventory", "%s%d" % (inventory.COLUMN[key], inventory.FIRST + 2 + i)): broken for i, (key, *_) in enumerate(inventory.INPUTS)})
+    changes.update({("Usage Log", "%s%d" % (usage.COLUMN[key], usage.FIRST + 2 + i)): broken for i, (key, *_) in enumerate(usage.INPUTS[:6])})
+    changes.update({("Mitigation", "%s%d" % (c, mitigation.ROW[lever])): broken for c, lever in zip("CGHIJ", ("right_size", "cache", "batch", "meter", "output_length"))})
+    changes.update({("Scenario Compare", "H%d" % compare.OWN["o_requests"]): broken, ("Report", "B%d" % report.ROW["organisation"]): broken})
+    for t, keys in ((refs.MODEL, ("model", "e_out", "status")), (refs.REGION, ("region", "ci", "source")), (refs.FACILITY, ("profile", "pue", "notes"))):
+        changes.update({(t.sheet, "%s%d" % (t.letter(key), t.filled + 1 + i)): broken for i, key in enumerate(keys)})
+    return changes
+
+
 def office(checks):
-    """The committed file and an awkward one in ExcelModel and in LibreOffice."""
+    """The committed file and three awkward ones in ExcelModel and in LibreOffice."""
     with tempfile.TemporaryDirectory(prefix="gaia-test-") as folder:
-        book = load_workbook(FILE["path"])
-        for (s, cell), value in awkward().items():
-            book[s][cell].value = value
-        paths = [os.path.join(folder, x) for x in ("defaults.xlsx", "awkward.xlsx")]
+        paths = [os.path.join(folder, "defaults.xlsx")]
         with open(FILE["path"], "rb") as f, open(paths[0], "wb") as g:
             g.write(f.read())
-        with open(paths[1], "wb") as g:
-            g.write(package.to_bytes(book, Recalc(book).run().everything()))
+        stopped = on_assessment(dict(GOOD, requests=CellError("#DIV/0!")))
+        for name, changes in (("awkward", awkward()), ("errors", with_errors()), ("stopped", stopped)):
+            book = load_workbook(FILE["path"])
+            for (s, cell), value in changes.items():
+                book[s][cell].value = value
+            values = Recalc(book).run().everything()
+            wrong = [at for at, x in values.items() if isinstance(x, CellError)]
+            checks("%s.xlsx: no formula gives an error" % name, not wrong, str(wrong[:5]))
+            paths.append(os.path.join(folder, name + ".xlsx"))
+            with open(paths[-1], "wb") as g:
+                g.write(package.to_bytes(book, values))
         os.makedirs(os.path.join(folder, "profile", "user"))
         with open(os.path.join(folder, "profile", "user", "registrymodifications.xcu"), "w") as f:
             f.write('<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry"><item oor:path="/org.openoffice.Office.Calc'

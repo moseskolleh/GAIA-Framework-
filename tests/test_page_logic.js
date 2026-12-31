@@ -141,6 +141,18 @@ test("Rows, places and classes have the right words", t => {
   t.same([cut.name, cut.owner, cut.evidence[0], cut.own_region.label, cut.own_model.label, cut.own_model.source].map(x => x.length), [120, 120, 500, 80, 120, 300], "the longest texts that are kept");
 });
 
+test("Words and objects in the place of another value stay harmless", t => {
+  const base = make({ name: "x" }), figure = { label: "m", e_out: 1, lo: 0.5, hi: 2, tier: "T1", source: "", meter: { boundary: "it", kwh: 1, tokens_out: 1000, tokens_in: 5, pue: null } };
+  const places = Object.keys(base).map(k => [k, v => make({ [k]: v })])
+    .concat(Object.keys(figure).map(k => ["own_model." + k, v => make({ model: page.OWN, own_model: { ...figure, [k]: v } })]), Object.keys(figure.meter).map(k => ["meter." + k, v => make({ model: page.OWN, own_model: { ...figure, meter: { ...figure.meter, [k]: v } } })]))
+    .concat(["pue", "wue"].map(k => ["own_facility." + k, v => make({ facility: page.OWN, own_facility: { pue: 1.2, wue: 1, [k]: v } })]), ["label", "ci", "ewif"].map(k => ["own_region." + k, v => make({ region: page.OWN, own_region: { label: "r", ci: 1, ewif: 1, [k]: v } })]));
+  for (const v of ["constructor", "__proto__", "toString", {}, [], [5], true, page.parseJSON('{"valueOf":1,"toString":1}')]) for (const [what, put] of places) {
+    const u = page.cleanUseCase(put(v)), said = [JSON.stringify(u), page.nameOf(u), page.modelName(u), page.regionWords(u), page.facilityWords(u), page.encodeUseCase(u), page.problemsOf(u).map(p => p.message).join(" "), u.own_model && u.own_model.meter ? page.meterWords(u.own_model.meter) : ""].join(" ");
+    page.evaluate(u); t.ok(!/native code|\[object|undefined|NaN/.test(said), what + " = " + JSON.stringify(v) + ": " + said.slice(0, 200));
+    if (typeof v === "object") Object.keys(page.LIMITS.map(l => l[0]).reduce((o, k) => { o[k] = 1; return o; }, {})).filter(k => k === what).forEach(k => t.same(u[k], null, k + " is no number"));
+  }
+});
+
 test("Invalid input is named and never becomes a result", t => {
   const bad = [
     [{ tokens_out: 0 }, "tokens_out", "Enter 1 to 1 billion output tokens per request."], [{ tokens_out: null }, "tokens_out", "Enter 1 to 1 billion output tokens per request."], [{ tokens_out: -5 }, "tokens_out", "Enter 1 to 1 billion output tokens per request."],

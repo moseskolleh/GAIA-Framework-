@@ -121,7 +121,8 @@ def _checks(page):
     _heads(page, c.check_head + 1, ("Input", None, "Problem", None, "1 = problem", "Message"))
     for key, name, test, message in c.checks:
         r = c.rows["c_" + key]
-        page.row(r, [name, None, "=IF(%s,1,0)" % c.fill(test), None, None], ROW_KINDS)
+        found = "IF(%s,1,0)" % test
+        page.row(r, [name, None, "=" + c.fill(found if key == "error" else "IF({c_error}=1,0,%s)" % found), None, None], ROW_KINDS)
         _how(page, r, '=IF($C$%d=1,%s,"–")' % (r, c.fill(message)))
     a, b = c.rows["c_" + c.checks[0][0]], c.rows["c_" + c.checks[-1][0]]
     inputs, flags, words = ("$%s$%d:$%s$%d" % (x, a, x, b) for x in "ACF")
@@ -132,7 +133,7 @@ def _checks(page):
                 inputs, flags, words, flags),
              "Shown in the status line of Assessment"),
             ("ok", "All inputs can be used", "=IF({problems}=0,1,0)", "1 = yes"),
-            ("signature", "Inputs in one text", "=" + signature,
+            ("signature", "Inputs in one text", '=IF({c_error}=1,"",%s)' % signature,
              "A copy of the sheet Assessment compares its own inputs with this text and says that it is a copy")):
         r = c.rows[key]
         page.row(r, [name, None, c.fill(formula), None, None], ["label_strong", "result", "result_text", "result", "note"])

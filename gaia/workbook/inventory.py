@@ -35,7 +35,7 @@ INPUTS = [
     ("necessity", "Necessity", 11, "optional", None),
     ("right_sizing", "Right-sizing", 11, "optional", None),
     ("token_discipline", "Token discipline", 11, "optional", None),
-    ("evidence", "Evidence for the three answers", 30, "optional", None),
+    ("evidence", "Evidence for the three answers", 55, "optional", None),
 ]
 RESULTS = [
     ("status", "Status", 48, "note", None),
@@ -56,14 +56,16 @@ RESULTS = [
     ("points", "Points to check", 36, "note", None),
 ]
 WORKING = ["ok", "number", "dash", "pos_model", "pos_task", "pos_region", "pos_facility", "pos_deployment",
-           "dry", "path", "t_in", "t_out", "c_share", "share_m", "e_out", "f_low", "f_high", "pue", "wue", "ci", "ewif",
+           "called", "dry", "no_market", "no_proof", "hidden", "too_long", "path", "t_in", "t_out", "c_share", "share_m", "e_out", "f_low", "f_high", "pue", "wue", "ci", "ewif",
            "kind", "reasoning", "ctx", "energy_it", "grade_low", "grade_high",
            "m_low", "m_high", "b_low", "b_high", "w_low", "w_high", "on", "on_low", "on_high",
            "off", "off_low", "off_high", "model_no", "region_no", "facility_no"]
 WORKING_NAME = {
     "ok": "Counted (1 = yes)", "number": "Number", "dash": "Sign for no result", "pos_model": "Row of the model",
     "pos_task": "Row of the class", "pos_region": "Row of the region", "pos_facility": "Row of the facility",
-    "pos_deployment": "Row of the deployment", "dry": "Water factor without a source", "path": "Deployment used", "t_in": "Input tokens used",
+    "pos_deployment": "Row of the deployment", "called": "Name used", "dry": "Water factor without a source", "no_market": "No market-based factor",
+    "no_proof": "Right-sized without a note", "hidden": "Always reasons, other class", "too_long": "More than the context window",
+    "path": "Deployment used", "t_in": "Input tokens used",
     "t_out": "Output tokens used", "c_share": "Cached share used", "share_m": "Embodied share used",
     "e_out": "Wh per 1,000 output tokens", "f_low": "Low ÷ central", "f_high": "High ÷ central", "pue": "PUE",
     "wue": "WUE (L/kWh)", "ci": "CI (g/kWh)", "ewif": "EWIF (L/kWh)", "kind": "Kind of figure",
@@ -91,7 +93,8 @@ def col(key):
 def formulas():
     """{key: template} of one row."""
     look, m, t, r, f = lines.look, MODEL, TASK, REGION, FACILITY
-    tests = (lines.names_known() + [lines.number(k) for k in ("tokens_in", "tokens_out")]
+    points = lines.notices()
+    tests = ([lines.no_errors("{name}:{evidence}")] + lines.names_known() + [lines.number(k) for k in ("tokens_in", "tokens_out")]
              + [lines.number("requests", optional=False)]
              + [('AND({deployment}<>"",{pos_deployment}=0)', text("Choose a deployment from the list, or leave the cell blank."))]
              + lines.places_known() + [lines.number(k) for k in ("cache", "adder", "market_ci")] + lines.answers())
@@ -105,6 +108,9 @@ def formulas():
         "dash": 'IF({status}="","",IF(OR({ok}=1,{status}=%s),"",%s))' % (text(EXAMPLE_STATUS), text(DASH)),
     }
     out.update(lines.POSITIONS)
+    # The Report looks for the use case of the Assessment here. A name can hold
+    # * and ?, which a lookup reads as wildcards, so the names have to be equal.
+    out["called"] = 'IF(ISERROR({name}),"",TRIM({name}))'
     computed = {
         "t_in": lines.blank_means("tokens_in", look(t, "tin", "pos_task")),
         "t_out": lines.blank_means("tokens_out", look(t, "tout", "pos_task")),
@@ -117,7 +123,10 @@ def formulas():
         "kind": look(m, "kind", "pos_model"), "reasoning": look(m, "reasoning", "pos_model"),
         "ctx": look(m, "ctx_tokens", "pos_model"),
         "path": 'IF({deployment}="",%s,TRIM({deployment}))' % text(NOT_STATED),
+        # What the Report asks for, 1 where it is missing. It reads no input cell itself.
         "dry": "IF(%s=%s,1,0)" % (look(r, "ewif_source", "pos_region"), text(refs.NO_SOURCE)),
+        "no_market": 'IF({market_ci}="",1,0)', "no_proof": 'IF(AND({right_sizing}="Yes",{evidence}=""),1,0)',
+        "hidden": "IF(%s,1,0)" % points["always_reasons"], "too_long": "IF(%s,1,0)" % points["over_context"],
         "energy_it": lines.ENERGY_IT,
         "energy": "{energy_it}*{pue}",
         "e_mid": "{energy}*{requests}/1000", "e_low": "{e_mid}*{f_low}", "e_high": "{e_mid}*{f_high}",
@@ -160,8 +169,9 @@ def write(book):
     _rows(page)
     _total(page)
     _limits(page)
-    end = _breakdown(page)
-    page.finish(header="Inventory: all use cases, one per row", area=["A%d:%s%d" % (TOTAL, END, LAST), "A%d:F%d" % (LAST + 2, end)],
+    _breakdown(page)
+    # The Report prints the use cases by tier and by deployment as well.
+    page.finish(header="Inventory: all use cases, one per row", area="A%d:%s%d" % (TOTAL, END, LAST),
                 landscape=True, titles="%d:%d" % (HEAD, HEAD), columns="A:A",
                 freeze="B%d" % FIRST, table="A%d:%s%d" % (HEAD, END, LAST), wide=3)
 
@@ -311,7 +321,6 @@ def _breakdown(page):
     r = table("flag", ["Fit for purpose", "What it means", "Use cases"], at_row(flags, r), r)
     page.digits("D%d:D%d E%d:F%d" % (first, r, first + len(tables.TIERS) + 1, r))
     page.height(BREAKDOWN["path", paths[0][0]] - 1, 46)
-    return r - 2
 
 
 TIER = {"T1": "Measured: metered by you", "T2": "Disclosed by the provider", "T3": "Benchmarked by a third party", "T4": "Modelled"}

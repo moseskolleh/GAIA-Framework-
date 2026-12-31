@@ -45,7 +45,7 @@ EPOCH = datetime.date(1899, 12, 30)
 
 
 class CellError(str):
-    """An error value such as #N/A. No cell of the workbook may hold one."""
+    """An error value such as #N/A. No formula of the workbook may give one."""
 
 
 def corner(text):
@@ -176,7 +176,7 @@ class Recalc:
                     if cell.data_type == "f":
                         self.formulas[key] = cell.value
                     else:
-                        self.constants[key] = serial(cell.value)
+                        self.constants[key] = CellError(cell.value) if cell.data_type == "e" else serial(cell.value)
         self.parser = formulas.Parser()
         self.compiled = {}              # pattern -> (function, order of its inputs)
         self.parsed = {}                # cell -> (function, references)

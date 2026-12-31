@@ -39,7 +39,8 @@ result easier to use and to check.
   Workbook below).
 - **Links and saved portfolios of 2.2.0 still open.** In that version the three
   fit-for-purpose questions were ticked from the start. A tick in an old link is therefore
-  not taken as an answer, and the page says so.
+  not taken as an answer, and the page says so. Names longer than 120 characters are cut
+  there, with a message.
 
 ### Logic
 
@@ -189,6 +190,7 @@ table does not hold every grid.
 - The Assessment takes your own measured or disclosed values, shows results per
   functional unit and the preview, and names the first invalid input. While an input is
   invalid it shows no grade.
+- An error value such as #N/A in a list is named beside its row and stays out of the totals.
 - Lists refuse unknown entries. Sheets are protected without a password, so that a
   formula cannot be overwritten by accident.
 
@@ -196,12 +198,13 @@ table does not hold every grid.
 
 - Eight views: Estimate, Compare, Portfolio, Act, Report, Models, Method and Data.
 - **Import of usage data**: the usage exports of the OpenAI and Anthropic APIs,
-  OpenTelemetry GenAI traces, and any table once its columns are named. The file is read
-  in the browser and is not sent anywhere.
+  OpenTelemetry GenAI traces, and any table once its columns are named. A heading such as
+  "Requests (thousands)" is read in its unit, and the page says so. The file is read in the
+  browser and is not sent anywhere.
 - **Compare**: the current estimate against up to four alternatives.
 - **Portfolio**: totals with bounds, a list of what to do first, import and export as CSV
   and JSON, and undo. A list of use cases from a spreadsheet can be loaded too. The page
-  names what it does not recognise in it.
+  names what it does not recognise in it. A portfolio holds up to 2,000 use cases.
 - **Act**: the ten measures applied to the use case, their joint effect, an owner, a review
   date, and a message that asks the provider for a measured figure.
 - **Report**: the seven parts of FRAMEWORK.md §8 on the page, as Markdown, as JSON, as CSV,
@@ -211,10 +214,13 @@ table does not hold every grid.
   not know the model can start from its class.
 - Every number behind a result is listed with its bounds, its kind of evidence and its
   source. The glossary explains the technical terms.
+- **Links**: every view and every estimate has an address. A link that a message changed or
+  cut off still opens as far as it can be read, and the page names what is missing.
+- When the browser cannot store the portfolio, the page says so and asks you to export it.
 - A page opened as a file on the computer keeps a second copy of the portfolio in its tab.
   Chromium browsers sometimes show such a page an empty store after a reload.
 - A Content-Security-Policy forbids the page to load anything from the network and to
-  send requests in the background. The page weighs about 330 KB (2.2.0: 263 KB) and has a
+  send requests in the background. The page weighs about 340 KB (2.2.0: 263 KB) and has a
   budget of 350 KB.
 
 ### Tests and build
@@ -231,10 +237,13 @@ table does not hold every grid.
   JavaScript also on 10,000 random use cases. Principles P2, P3, P4 and P6 are tested as
   properties of these use cases.
 - The closed form of the preview is compared with 100,000 random draws per case. The
-  allowed difference for a bound is 10%, and 20% when the region is not known.
+  allowed difference for a bound is 10%, 20% when the region is not known, and 25% when an
+  entered embodied share lies far above its usual range.
 - New tests cover the validation rules, the data inside the page, the documents, the page
   logic, the workbook, and the published page in a browser. The browser tests also check
   the use by keyboard, the layout from phone to desktop, and accessibility with axe-core.
+- `python3 tests/stated.py` writes the numbers of today's tables into the sentences of the
+  documents that state them. A test fails while one of them is out of date.
 - **Stricter validation.** The build now refuses a bound that is too narrow on one side and
   a T4 bound that does not follow from its central value. It also refuses an empty source in
   every table of factors, duplicate rows in every table, a PUE below 1.0 at its low bound,

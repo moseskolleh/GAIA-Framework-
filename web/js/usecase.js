@@ -226,7 +226,7 @@ function fromMeter(o) {
   return { e_out: base * s.value, lo: base * s.low / width, hi: base * s.high * width, tier: "T1" };
 }
 /* The reading behind a metered figure, kept so that it can be edited later. */
-const BOUNDARY = { it: "the whole server", facility: "the server and the building overhead", gpu: "the accelerator alone" };
+const BOUNDARY = { __proto__: null, it: "the whole server", facility: "the server and the building overhead", gpu: "the accelerator alone" };
 function cleanMeter(o) {
   const out = { boundary: BOUNDARY[o.boundary] ? o.boundary : "it" };
   ["kwh", "tokens_out", "tokens_in", "pue"].forEach(k => { out[k] = isNum(o[k]) ? o[k] : null; });
@@ -354,8 +354,7 @@ function cleanUseCase(raw) {
   if (!raw || typeof raw !== "object") return null;
   const u = blankUseCase();
   const str = (v, max) => typeof v === "string" ? v.slice(0, max) : "";
-  const num = v => v === null || v === undefined || v === "" || typeof v === "boolean" ? null
-    : isFinite(Number(v)) ? Number(v) : null;
+  const num = v => v === "" || (typeof v !== "string" && typeof v !== "number") ? null : isFinite(Number(v)) ? Number(v) : null;
   u.name = str(raw.name, 120);
   if (TASK_ROW[raw.task]) {
     u.task = raw.task;

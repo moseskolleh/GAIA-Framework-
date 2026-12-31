@@ -349,10 +349,14 @@ def check_report(checks, name, made, total, r):
     gaps = [get("A%d" % W["gap_%d" % i]) for i in range(1, len(report.GAPS) + 1)]
     for count, words in ((sum(1 for x in made if not x[0]["deployment"]), "no deployment"), (sum(1 for x in made if x[0]["market_ci"] is None), "market-based carbon factor"),
                          (sum(1 for x in made if x[1]["flag"] == "Not assessed"), "unanswered fit-for-purpose"),
+                         (sum(1 for x in made if SHORT["always_reasons"] in x[1]["points"]), "that always reasons, but not the Reasoning class"),
+                         (sum(1 for x in made if SHORT["over_context"] in x[1]["points"]), "more tokens per request than"),
+                         (sum(1 for x in made if x[0].get("right_sizing") == "Yes" and not x[0].get("evidence")), "right-sizing question without a note"),
                          (sum(1 for x in made if x[0]["region"] == GLOBAL), "global average grid"),
                          (sum(1 for x in made if not REGIONS[x[0]["region"]]["ewif_source"]), "off-site water factor has no recorded source")):
         found = [x for x in gaps if words in x]
-        checks("%s: report, gap about %s" % (name, words), (len(found) == 1 and found[0].startswith("%d use case" % count)) if count else not found, str(found))
+        said = len(found) == 1 and found[0].startswith("%d use case%s " % (count, "" if count == 1 else "s")) and "#" not in found[0]
+        checks("%s: report, gap about %s" % (name, words), said if count else not found, str(found))
 
 
 def inventories(checks, part):
@@ -391,7 +395,8 @@ def inventories(checks, part):
         example = empty["Inventory", "%s%d" % (C["status"], inventory.FIRST)]
         checks("the example row says what it is", example.startswith("Example, not counted."), example)
         same(checks, "a report without use cases says so", "There is no use case yet. Fill in the sheet Inventory.", empty["Report", "A%d" % report.ROW["gap_1"]])
-    uses = [dict(draw(r, x), name="Case %d" % i if i % 7 else None) for i, x in enumerate((names * 2)[:inventory.ROWS - 1])]
+    uses = [dict(draw(r, x), name="Case %d" % i if i % 7 else None, evidence="Blind test of 200 answers" if i % 3 else None)
+            for i, x in enumerate((names * 2)[:inventory.ROWS - 1])]
     if part % 2:
         for use in uses:
             use["market_ci"] = use["market_ci"] or 33

@@ -92,6 +92,7 @@ def formulas():
     most = 10 ** 15
     typed = lambda key, words: refs.wrong_number("{%s}" % key, NAMED[key], words)
     tests = [
+        lines.no_errors("{month}:{market_ci}"),
         ("NOT(%s)" % refs.is_number("{month}", 36526, 109574), text("Enter the month as a date, for example 15 January 2027.")),
     ] + lines.names_known(task=False) + [
         ("NOT(%s)" % refs.is_number("{tokens_in}", 0, most), typed("tokens_in", "Enter the input tokens of the month, or 0.")),

@@ -29,13 +29,14 @@ from openpyxl import load_workbook
 from book.base import FILE, LEAST
 from book.cases import assessments, check_labels, find_breakdown, invalid, inventories
 from book.plans import levers, scenarios, usages
-from book.entries import mistakes, references
+from book.entries import mistakes, references, reminders
+from book.broken import broken_inputs, broken_measures, broken_options, broken_rows
 from book.file import arithmetic, formulas_and_values, limits_of_cells, office, rebuild, structure
 
 # ------------------------------------------------------------------- the run
 PARTS = [(rebuild,), (levers,), (assessments, 0, 3), (assessments, 1, 3), (assessments, 2, 3), (invalid,), (inventories, 0), (inventories, 1), (inventories, 2),
          (scenarios, 0), (scenarios, 1), (usages, 0), (usages, 1), (formulas_and_values,), (limits_of_cells,), (structure,),
-         (references,), (mistakes,), (arithmetic,), (check_labels,)]
+         (references,), (mistakes,), (reminders,), (broken_rows,), (broken_inputs, 0), (broken_inputs, 1), (broken_measures,), (broken_options,), (arithmetic,), (check_labels,)]
 
 
 def part(call):

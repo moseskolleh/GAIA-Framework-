@@ -45,6 +45,8 @@ const writePending = () => { if (addressTimer) writeInputs(); };
 
 function openAddress(first) {
   if (byId("explain")) byId("explain").shut();
+  // A dialog belongs to the view that opened it.
+  document.querySelectorAll("dialog[open]").forEach(d => d.close());
   const to = readAddress(location.hash), note = history.state && history.state.gaia ? history.state : null, moved = state.view !== to.view;
   state.notices = [];
   state.view = to.view;

@@ -94,9 +94,9 @@ honest, a guess is not.
    | `tier`, `vintage`, `basis`, `source` | the evidence from step 2, with the vintage written like `released`. Put a text that contains a comma in double quotes |
 
 4. Add a line about it to `CHANGELOG.md`, as described under Versions.
-5. Run `make build` and `make test`. A message names the file, the row and the rule.
-   Do not loosen a test to get past it. The new row also changes the number of models
-   in `README.md` and `COMPARISON.md`, and the test names every place.
+5. Run `python3 tests/stated.py`. It writes the new counts of models into the documents.
+   Then run `make build` and `make test`. A message names the file, the row and the rule.
+   Do not loosen a test to get past it.
 6. Commit the table, the documents and both rebuilt files, and open a pull request.
 
 ## Confirm a value that is waiting
@@ -111,22 +111,25 @@ close a line. One line takes a few minutes.
 Change the cell, and its vintage and source when those changed too. Write the old and
 the new value into `CHANGELOG.md`, for example "France: 40 → 38 g CO2e/kWh (source)".
 An error in a published number is never corrected in silence (FRAMEWORK.md §9). Some
-documents repeat numbers of the tables or results of them. `make test` names the
-sentences that no longer fit. Every pull request gets a list of the changed cells, so that
-the reviewer can hold the source next to it.
+documents repeat numbers of the tables or results of them. `python3 tests/stated.py`
+corrects the sentences that it knows. Search the documents for the old value as well,
+because it does not know all of them. Every pull request gets a list of the changed cells,
+so that the reviewer can hold the source next to it.
 
 ## Change an equation
 
 The equations exist three times: in `gaia/engine.py`, in `web/js/engine.js` and as
-formulas in `gaia/workbook/`. Change all three in one pull request, then run
+formulas in `gaia/workbook/`. The test vectors show the effect of a change. They keep the
+inputs of the day on which they were written, and this script writes them anew with the
+tables of today:
 
 ```sh
 python3 tests/make_vectors.py
 ```
 
-The new test vectors show the effect of your change in the diff. A change in `data/`
-alone never changes them. Add an entry to `DECISIONS.md` that argues the change
-against P1 to P7.
+Run it once before you change anything, and commit the result if it differs. Then change
+all three places in one pull request and run it again. The diff now shows your equation
+alone. Add an entry to `DECISIONS.md` that argues the change against P1 to P7.
 
 ## Versions
 

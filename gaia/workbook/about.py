@@ -87,9 +87,10 @@ def methodology(book):
     page.row(r, ["Tier", "What it means", "Smallest band (×/÷)", "Current models", "Rule"], ["head", "head", "head_num", "head_num", "head"])
     page.height(r, 32)
     first = r + 1
-    status, tier, provider, kind = (MODEL.col(x) for x in ("status", "tier", "provider", "kind"))
-    # Class estimates and the example row for an own model are not models of a provider.
-    known = lambda more: "=" + "-".join('COUNTIFS({s},"current",{m}{p})'.format(s=status, m=more, p=p) for p in (
+    status, tier, provider, kind, check = (MODEL.col(x) for x in ("status", "tier", "provider", "kind", "check"))
+    # Class estimates and the example row for an own model are not models of a provider,
+    # and a row of the user counts once it is complete.
+    known = lambda more: "=" + "-".join('COUNTIFS({s},"current",{c},"OK",{m}{p})'.format(s=status, c=check, m=more, p=p) for p in (
         "", ',%s,"Not known"' % provider, ',%s,"(user)"' % provider))
     for t in tables.TIERS:
         r += 1

@@ -87,12 +87,13 @@ def templates(option):
     place = lambda own, step: ('IF(%s="",TRIM(%s),"Own value")' % (own, on_assessment(step)))
     region_start = place("%s&%s" % (on_assessment("own_ci"), on_assessment("own_ewif")), "region") if first else one("region_name")
     facility_start = place("%s&%s" % (on_assessment("own_pue"), on_assessment("own_wue")), "facility") if first else one("facility_name")
+    typed = lambda cell_, otherwise: "IF(ISERROR(%s),%s,%s)" % (cell_, text(DASH), otherwise)
     out = {
         "on": "1" if first else "IF(COUNTA(%s)>0,1,0)" % ",".join("{%s}" % k for k in OWN),
         "pos_model": lines.POSITIONS["pos_model"], "pos_region": lines.POSITIONS["pos_region"],
         "pos_facility": lines.POSITIONS["pos_facility"],
         "pos_task": refs.locate("{task_name}", TASK.col("name"), TASK.col("code")),
-        "task_name": 'IF({o_task}="",{u:task},{o_task})',
+        "task_name": typed("{o_task}", 'IF({o_task}="",{u:task},{o_task})'),
         "status": status(option),
         "model_name": 'IF({model}="",%s,TRIM({model}))' % model_start,
         "region_name": 'IF({region}="",%s,TRIM({region}))' % region_start,
@@ -147,6 +148,12 @@ def templates(option):
     return out
 
 
+def sentence(key, blank):
+    """The limits of a number in words. A blank cell means something else here
+    than on the Assessment."""
+    return LIMITS[key][2].replace(" Blank means the default of the class.", "").replace(", or leave it blank.", ".") + blank
+
+
 def kind_words(cell_):
     return ('IF({0}="placeholder","class placeholder",IF({0}="derived","derived from active parameters",'
             'IF({0}="published","published figure","own figure")))').format(cell_)
@@ -154,14 +161,17 @@ def kind_words(cell_):
 
 def status(option):
     """OK, Not used, or the first problem of an option in words."""
+    a, _, b = COLUMNS[option]
     tests = [("{a:ok}=0", '"Correct the Assessment first: "&{a:first_problem}'),
+             (refs.holds_error("$B$%d:$D$%d" % (min(SHARED.values()), max(SHARED.values()))), text("A cell of the shared workload " + refs.ERROR_HERE)),
              ("%s=0" % refs.locate("{u:task}", TASK.col("name"), TASK.col("code")), text("The shared task class is not in the list. Choose one from the list."))]
     for key, message in (("tokens_in", "Check the shared input tokens: a number, 0 or more."), ("tokens_out", "Check the shared output tokens: a number, 1 or more."),
                          ("requests", "Check the shared requests per month: a number, 0 or more.")):
         tests.append(('AND({s:%s}<>"",NOT(%s))' % (key, refs.is_number("{s:%s}" % key, *LIMITS[key][:2])), text(message)))
     if option > 1:
         tests.append(('{1:status}<>"OK"', text("Correct option 1 first.")))
-    tests += [('AND({model}<>"",{pos_model}=0)', lines.missing("model", "", "is not in the Model Database. Choose one from the list.")),
+    tests += [(refs.holds_error("$%s$%d:$%s$%d" % (a, min(OWN.values()), b, max(OWN.values()))), text("A cell of this option " + refs.ERROR_HERE)),
+              ('AND({model}<>"",{pos_model}=0)', lines.missing("model", "", "is not in the Model Database. Choose one from the list.")),
               ('AND({model}<>"",%s<>"OK")' % 'IF({pos_model}=0,"",%s)' % lines.look(MODEL, "check", "pos_model"),
                text(lines.UNFINISHED % ("model", refs.MODELS))),
               ('AND({region}<>"",{pos_region}=0)', lines.missing("region", "", "is not in the region table. Choose one from the list.")),
@@ -173,8 +183,7 @@ def status(option):
               lines.number("cache"), lines.number("market_ci"),
               ('AND({o_task}<>"",{pos_task}=0)', text("The task class of this option is not in the list. Choose one from the list."))]
     for key in ("tokens_in", "tokens_out", "requests"):
-        words = LIMITS[key][2]
-        tests.append(lines.number("o_" + key, message=words.replace(" Blank means the default of the class.", "")))
+        tests.append(lines.number("o_" + key, message=sentence(key, "")))
     out = '"OK"'
     for test, message in reversed(tests):
         out = "IF(%s,%s,%s)" % (test, message, out)
@@ -295,20 +304,23 @@ def _shared(page):
         r = SHARED[key]
         page.put("A%d" % r, label, "label")
         page.merged("B%d" % r, "D%d" % r, None, kind, fmt)
-        start = on_assessment("task") if key == "task" else CHAIN.cell(key)
-        page.merged("E%d" % r, "G%d" % r, '=IF($B$%d="",%s,$B$%d)' % (r, start, r), "result", fmt)
+        start = "IF(ISERROR({0}),{1},{0})".format(on_assessment("task"), text(DASH)) if key == "task" else CHAIN.cell(key)
+        page.merged("E%d" % r, "G%d" % r, '=IF(ISERROR($B${0}),{2},IF($B${0}="",{1},$B${0}))'.format(r, start, text(DASH)), "result", fmt)
         page.merged("H%d" % r, "%s%d" % (NOTE, r), note, "note")
         if key != "task":
-            page.limit("B%d" % r, *LIMITS[key], label)
+            page.limit("B%d" % r, *LIMITS[key][:2], sentence(key, " Blank means as on the Assessment."), label)
     page.choose("B%d" % SHARED["task"], TASK.col("name"), "Choose Light, Standard, Heavy or Reasoning/agentic.", "Task class")
+
+
+def _title(o):
+    return '="Option {0}"&IF(ISERROR({1}),"",IF({1}="","",": "&{1}))'.format(o, cell(o, "title"))
 
 
 def _head(page, r, first, note):
     page.put("A%d" % r, first, "head")
     for o in OPTIONS:
         a, _, b = COLUMNS[o]
-        title = '="Option %d"&IF(%s="","",": "&%s)' % (o, cell(o, "title"), cell(o, "title"))
-        page.merged("%s%d" % (a, r), "%s%d" % (b, r), title, "head_mid")
+        page.merged("%s%d" % (a, r), "%s%d" % (b, r), _title(o), "head_mid")
     page.put("%s%d" % (NOTE, r), note, "head")
     page.height(r, 30)
 
@@ -350,7 +362,10 @@ def _options(page):
             elif key == "o_task":
                 page.choose(ref, TASK.col("name"), "Choose a task class from the list, or leave the cell blank.", "Task class")
             elif key != "title":
-                page.limit(ref, *LIMITS[key.replace("o_", "")], label[:32])
+                what = key.replace("o_", "")
+                blank = " Blank means the shared value." if what != key else (
+                    " Blank means as on the Assessment." if o == 1 else " Blank means not provided." if key == "market_ci" else " Blank means as option 1.")
+                page.limit(ref, *LIMITS[what][:2], sentence(what, blank), label[:32])
 
 
 def _put(page, option, key, kind, fmt, made, plain=False):
@@ -434,7 +449,7 @@ def _notes(page):
     page.merged("B%d" % (r + 1), "%s%d" % (NOTE, r + 1), "Note", "head")
     for o in OPTIONS:
         line = ROW["note_%d" % o]
-        page.put("A%d" % line, '="Option %d"&IF(%s="","",": "&%s)' % (o, cell(o, "title"), cell(o, "title")), "label")
+        page.put("A%d" % line, _title(o), "label")
         body = 'IF({status}="OK",IF(LEN(TRIM(%s))=0,"Nothing to note.",TRIM(%s)),IF({status}="Not used","",{status}))' % (notes(o), notes(o))
         page.merged("B%d" % line, "%s%d" % (NOTE, line), "=" + fill(body, o), "result_text")
         page.height(line, 46)

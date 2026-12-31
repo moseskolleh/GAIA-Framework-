@@ -145,6 +145,15 @@ def locate(cell, *columns):
     return out
 
 
+def holds_error(*areas):
+    """TRUE when a cell of the areas holds an error value such as #N/A. Every other
+    test would only hand the error on, so this one has to come first."""
+    return "%s>0" % "+".join("SUMPRODUCT(ISERROR(%s)*1)" % a for a in areas)
+
+
+ERROR_HERE = "holds an error value such as #N/A. Type the value again."
+
+
 def is_number(cell, low, high=None):
     """TRUE for a number within the limits, FALSE for blank, text and the rest."""
     test = "ISNUMBER({0}),NOT(ISTEXT({0})),{0}>={1}".format(cell, literal(low))

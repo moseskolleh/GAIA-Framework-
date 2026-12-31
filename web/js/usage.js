@@ -105,8 +105,21 @@ function sourceOf(columns) {
   return "Table";
 }
 
-/* "Requests (thousands)" and "Output tokens, millions" count in larger units. */
-const unitOf = heading => /\b(1?k|tsd|thousands?)\b/i.test(heading) ? 1e3 : /\b(1?m|mio|millions?)\b/i.test(heading) ? 1e6 : 1;
+/* "Requests (thousands)", "Output tokens, millions" and "requests_k" count in
+   larger units, and the rest of the heading says what they count. In "per 1,000
+   tokens" the number is no unit: such a column holds a price or a rate. */
+const UNIT = /(?:^|[\s_,;:/([-]+)(per[\s_]+|in[\s_]+|x ?)?(?:(1?k|tsd|thousands?|(?:1[,. ]?|')?000s?)|1?m|mio|mn|millions?)(?=$|[\s_,;:/.)\]-])(?:\.?[)\]]| of )?/i;
+function unitIn(heading) {
+  const m = heading.slice(0, 200).match(UNIT);
+  return m && !/^per/i.test(m[1]) ? m : null;
+}
+const unitOf = heading => { const m = unitIn(heading); return !m ? 1 : m[2] ? 1e3 : 1e6; };
+const withoutUnit = heading => {
+  const m = unitIn(heading);
+  // The "in" of tokens_in_k says which tokens these are.
+  return !m ? heading : (heading.slice(0, m.index + (/tokens?_in$/i.test(heading.slice(0, m.index + 3)) ? 3 : 0)) + " " + heading.slice(m.index + m[0].length)).trim();
+};
+const unitNote = heading => "“" + heading + "” is read in " + (unitOf(heading) === 1e3 ? "thousands." : "millions.");
 
 /* Input tokens that exclude the cached ones say so in their name. */
 const FRESH = /un[ _-]?cached|non?[ _-]?cache|(without|excl\w*)[ _-]cache|fresh/i;
@@ -142,9 +155,10 @@ function mappingFor(columns, source) {
     output: "output_tokens", requests: "num_model_requests", each_row: false,
     start: first(["start_time"]), end: first(["end_time"]), group: "",
   };
-  const like = (re, not) => columns.find(c => re.test(c) && !(not && not.test(c))) || "";
-  const isInput = /(input|prompt|context).*token|tokens?.*(in|input|prompt)$/i, price = /cost|price/i;
-  const input = columns.find(c => isInput.test(c) && !price.test(c) && (!/cach/i.test(c) || FRESH.test(c))) || "";
+  // What a column counts stands in its heading without the unit.
+  const counts = columns.map(c => [c, withoutUnit(c.slice(0, 200))]), like = (re, not) => (counts.find(c => re.test(c[1]) && !(not && not.test(c[0]))) || [""])[0];
+  const isInput = /(input|prompt|context).*token|tokens?.*(in|input|prompt)\)?$/i, price = /cost|price|[$€£]|\b(usd|eur|rates?)\b|\bper[ _]?(1|k\b|m\b|thousand|million)/i;
+  const input = (counts.find(c => isInput.test(c[1]) && !price.test(c[0]) && (!/cach/i.test(c[0]) || FRESH.test(c[0]))) || [""])[0];
   // Tokens written to the cache are input as well. An input column that leaves
   // out the cached ones leaves these out too, and so does input_tokens in the
   // usage object of the Anthropic API.
@@ -153,10 +167,10 @@ function mappingFor(columns, source) {
   return {
     model: like(/model|\bllm\b|engine/i, /request|count|cost|price|version$/i) || like(/model.?version$/i),
     input: [input].concat(written).filter(Boolean),
-    cached: columns.find(c => /cach.*(read|hit|token|input)|cached/i.test(c) && !/cost|price|creat|write/i.test(c) && !FRESH.test(c)) || "",
+    cached: columns.find(c => /cach.*(read|hit|token|input)|cached/i.test(c) && !/creat|write/i.test(c) && !price.test(c) && !FRESH.test(c)) || "",
     cached_inside: !written.length && !FRESH.test(input),
-    output: like(/(output|completion|generated).*token|tokens?.*(out|output|completion)$/i, /reason|cost|price/i),
-    requests: like(/^(num(ber of)?|total|n|api|#)?[ _]*(model[ _])?(requests?|calls|queries|invocations)([ _](count|total))?$|request.*count|count.*request/i), each_row: false,
+    output: like(/(output|completion|generated).*token|tokens?.*(out|output|completion)\)?$/i, new RegExp("reason|" + price.source, "i")),
+    requests: like(/^((total|monthly|num(ber of)?|n|api|llm|model|#)[ _]*)*(requests?|calls|queries|invocations)([ _](count|total)| ?(\/|per|a|in the) ?month)?$|request.*count|count.*request/i), each_row: false,
     // "Created by" and "Monthly requests" are no dates.
     start: like(/^(usage[ _-]?)?(date|day|month|week|start|timestamp|created|time|period|datum)(?=[^a-z]|$|time|at|ed|ing|utc)/i, /request|call|quer|user|volume|token|cost|price|count|saved|zone|by$/i), end: like(/^end/i, /user|point/i),
     group: like(/^(use[ _-]?case|application|app|project|service|team|agent)([ _](name|id))?$/i),
@@ -172,7 +186,7 @@ const toNumber = v => typeof v === "number" ? (isFinite(v) ? v : 0) : v === null
 
 /* Rows become one line per model, and per group when a column is chosen. */
 function summarise(rows, map) {
-  const lines = {}, skipped = { other_operations: 0, no_output: 0 }, units = {};
+  const lines = {}, skipped = { other_operations: 0, no_output: 0 }, units = Object.create(null);
   const amount = (r, c) => toNumber(r[c]) * (units[c] || (units[c] = unitOf(c)));
   rows.forEach(r => {
     if (Object.keys(r).every(k => k === map.start || k === map.end)) return;
@@ -196,7 +210,7 @@ function summarise(rows, map) {
 function usageOf(rows) {
   const columns = columnsOf(rows), source = sourceOf(columns), mapping = mappingFor(columns, source);
   // Cached tokens can only be a part of the input when there are fewer of them.
-  const total = list => rows.reduce((s, r) => s + list.reduce((t, c) => t + toNumber(r[c]), 0), 0);
+  const total = list => list.reduce((s, c) => s + unitOf(c) * rows.reduce((t, r) => t + toNumber(r[c]), 0), 0);
   if (source === "Table" && mapping.cached && mapping.cached_inside && total([mapping.cached]) > total(mapping.input)) mapping.cached_inside = false;
   return { kind: "usage", rows, columns, source, mapping };
 }

@@ -133,6 +133,11 @@ def no_errors(checks, name, run):
     checks(name + ": no cell shows an error", not wrong, "%d cells: %s" % (len(wrong), wrong[:5]))
 
 
+def missing(run):
+    """The lines under "What is missing" in the Report."""
+    return [run["Report", "A%d" % report.ROW["gap_%d" % i]] for i in range(1, len(report.GAPS) + 1)]
+
+
 def mistakes(checks):
     """What people do to a workbook: unfinished rows, odd names, stray spaces, numbers
     typed as text, a start from zero. Each needs a sentence, never an error or silence."""
@@ -180,10 +185,9 @@ def mistakes(checks):
         for lever in ("right_size", "sparse"):
             checks("own model with the smaller model %r: %s says why" % (name, lever), reason in run["Mitigation", mitigation.cell(lever, "note")], run["Mitigation", mitigation.cell(lever, "note")])
         note = run["Mitigation", "E%d" % mitigation.PLAN_ROW["energy_month"]]
-        checks("a chosen measure that does not apply is named below the table", "do not apply here and are left out" in note, note)
-        gaps = [run["Report", "A%d" % report.ROW["gap_%d" % i]] for i in range(1, len(report.GAPS) + 1)]
-        checks("and in the Report", any("chosen measures do not apply" in x for x in gaps), str(gaps))
-        checks("the Report asks for the owners", any("have no owner" in x for x in gaps), str(gaps))
+        checks("a chosen measure that does not apply is named below the table", "chosen measures are left out. The column Note says why." in note, note)
+        checks("and in the Report", any("chosen measures are left out of the plan" in x for x in missing(run)), str(missing(run)))
+        checks("the Report asks for the owners", any("have no owner" in x for x in missing(run)), str(missing(run)))
 
     # A space more or less does not change what is known.
     spaced = dict(unknown, region=" %s " % GLOBAL, model=" o3")
@@ -192,8 +196,7 @@ def mistakes(checks):
     for key in ("carbon_kg", "carbon_range_kg", "water_l", "p_carbon", "p_water"):
         same(checks, "region with spaces: " + key, [plain["Assessment", "%s%d" % (c, R[key])] for c in "BCDF"], [run["Assessment", "%s%d" % (c, R[key])] for c in "BCDF"])
     same(checks, "region with spaces: the note beside the input", plain["Assessment", "F%d" % chain.INPUT_ROWS["region"]], run["Assessment", "F%d" % chain.INPUT_ROWS["region"]])
-    gaps = [run["Report", "A%d" % report.ROW["gap_%d" % i]] for i in range(1, len(report.GAPS) + 1)]
-    checks("region with spaces: both use cases are in the gap", any(x.startswith("2 use cases use the global average grid") for x in gaps), str(gaps))
+    checks("region with spaces: both use cases are in the gap", any(x.startswith("2 use cases use the global average grid") for x in missing(run)), str(missing(run)))
     checks("model with a space: still the same model", run["Scenario Compare", compare.cell(2, "overlap")].startswith("Same model"))
 
     # From zero there is no percentage, but there is a direction.
@@ -240,3 +243,42 @@ def mistakes(checks):
     gap = run["Report", "A%d" % report.ROW["gap_1"]]
     checks("the Report counts the row without formulas", gap.startswith("1 row of the Inventory cannot be computed"), gap)
     checks("the Usage Log says that a number is text", said.startswith("“5 000” in Input tokens is text."), said)
+
+
+def reminders(checks):
+    """What the Report asks for beside the use cases: a row for the use case on
+    the Assessment, clear marks, and reviews whose day has passed."""
+    model, C, first = FILE["model"], inventory.COLUMN, inventory.FIRST + 1
+    alone = "The use case on the sheet Assessment has no row of the same name"
+    row = lambda name: on_rows("Inventory", C, first, [dict(GOOD, name=name)])
+    mark = lambda key, lever="cache": ("Mitigation", mitigation.cell(lever, key).replace("$", ""))
+    ready = dict(GOOD, name="Help desk", tokens_in=9000)
+    for what, name, listed, more, said in (
+            ("the same name", "Help desk", "Help desk", {}, False), ("the same name in capitals", "Help desk", "HELP DESK", {}, False),
+            ("the same name with a space", " Help desk ", "Help desk", {}, False), ("another name", "Help desk", "Help", {}, True),
+            ("a pattern", "Help*", "Help desk", {}, True), ("a question", "Can we help?", "Can we help?", {}, False), ("a question and a space", "Can we help? ", "  can we help?", {}, False),
+            ("signs that a lookup reads as patterns", "~*Help~? *", "~*Help~? *", {}, False), ("such signs and another name", "~*Help~? *", "*Help? me", {}, True),
+            ("a number as its name", 2027, 2027, {}, False), ("a long name", "Help " * 60, "Help " * 60, {}, False), ("an error value for a name", CellError("#N/A"), "Help desk", {}, True),
+            ("no name and no plan", None, "Help desk", {}, False),
+            ("no name and a plan", None, "Help desk", {mark("chosen"): "Yes"}, True), ("no name and a wrong mark", None, "Help desk", {mark("chosen"): "x"}, False)):
+        lines = missing(model.run({**on_assessment(dict(ready, name=name)), **row(listed), **more}))
+        checks("a use case with %s: the Report %s" % (what, "asks for its row" if said else "does not ask for its row"), any(x.startswith(alone) for x in lines) == said, str(lines))
+    checks("the file as it comes asks for no row", not any(x.startswith(alone) for x in missing(model.run())))
+
+    # A mark that is not Yes is no choice, and nobody should find that out from a missing line.
+    for word, note in (("x", True), ("Yes", False), ("yes", False), ("No", False), (None, False), (1, True), (" ", True)):
+        run = model.run({**on_assessment(ready), mark("chosen"): word})
+        said = run["Mitigation", mitigation.cell("cache", "note")]
+        checks("the mark %r: the note" % word, said.startswith("Write Yes in the column Chosen") == note, said)
+        same(checks, "the mark %r: part of the plan" % word, 1 if str(word).lower() == "yes" else 0, run["Mitigation", mitigation.cell("cache", "counts")])
+        lines = missing(run)
+        checks("the mark %r: the Report" % word, any(x.startswith("1 chosen measure is left out of the plan") for x in lines) == note, str(lines))
+        checks("the mark %r: below the table" % word, run["Mitigation", "E%d" % mitigation.PLAN_ROW["energy_month"]].startswith("1 chosen measure is left out.") == note)
+
+    # 2001 is over and 2199 is not, on every day this test will run.
+    days = {"cache": datetime.datetime(2001, 1, 1), "output_length": datetime.datetime(2199, 1, 1), "batch": datetime.datetime(2002, 2, 2), "meter": "later", "accelerators": None}
+    changes = {**on_assessment(ready), **{mark("review", k): v for k, v in days.items()}}
+    lines = lambda chosen: [x for x in missing(model.run({**changes, **{mark("chosen", k): "Yes" for k in chosen}})) if "review date" in x]
+    for chosen, want in (((), []), (("output_length",), []), (("cache",), ["1 review date has passed."]), (("cache", "batch", "output_length"), ["2 review dates have passed."]),
+                         (("cache", "accelerators"), ["1 chosen measure has no review date.", "1 review date has passed."])):
+        same(checks, "the review dates of %s" % (", ".join(chosen) or "no measure"), want, lines(chosen))

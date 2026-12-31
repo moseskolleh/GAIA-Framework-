@@ -105,6 +105,25 @@ test("Plain tables are read", t => {
   const map = Object.assign({}, u.mapping, { model: "name", output: "completion", input: ["prompt"], requests: "count", start: "when", group: "service" }), x = page.summarise(u.rows, map);
   t.same([x.days, x.lines.map(lineOf)], [2, [["Acme LM 7", "Search, internal", 200000, 0, 50000, 500], ["GPT-5.6 Terra", "Drafting", 50000, 0, 25000, 50]]], "a table with columns named by hand");
 });
+test("A heading may name a unit, and a price is no count", t => {
+  const row = (heads, cells) => { const u = page.usageOf(page.parseCSV(heads.map(h => '"' + h + '"').join(",") + "\n" + cells.join(",") + "\n")); return page.summarise(u.rows, u.mapping).lines.map(lineOf)[0]; };
+  const base = ["Model", "Input tokens", "Output tokens"], k = 1000, m = 1000000;
+  const requests = (head, times) => t.same(row(base.concat(head), ["gpt-5.6-terra", 5000000, 900000, 12]), ["gpt-5.6-terra", "", 5000000, 0, 900000, 12 * times], "a column called " + head);
+  ["Requests", "Number of requests", "Total number of requests", "Total API calls", "LLM calls", "requests_total", "num_requests", "Requests per month", "Monthly requests", "Requests / month"].forEach(h => requests(h, 1));
+  ["Requests (thousands)", "Requests, thousands", "Requests in thousands", "Requests (k)", "Requests [k]", "Requests k", "requests_k", "requests_thousands", "Requests/thousands", "Thousands of requests", "Thousand requests", "Requests (x 1,000)", "Requests x1000",
+    "Requests '000", "Requests (000s)", "Requests (Tsd.)", "Number of requests (thousands)", "API calls (thousands)", "Requests per month (thousands)"].forEach(h => requests(h, k));
+  ["Requests (millions)", "Requests in millions", "Requests (M)", "Requests (mn)", "Million requests", "Total requests (millions)"].forEach(h => requests(h, m));
+  const tokens = (heads, cells, want, what) => t.same(row(["Model"].concat(heads), ["gpt-5.6-terra"].concat(cells)), ["gpt-5.6-terra", ""].concat(want), what || heads.join(" and "));
+  tokens(["Output tokens in thousands", "Input tokens in thousands", "Requests"], [900, 5000, 7], [5000000, 0, 900000, 7]);
+  tokens(["Tokens (output)", "Tokens (input)", "Calls"], [900, 5000, 7], [5000, 0, 900, 7]);
+  tokens(["Input tokens (millions)", "Cached tokens (thousands)", "Output tokens (k)", "Requests"], [1.5, 700, 300, 7], [1500000, 700000, 300000, 7], "cached tokens in a smaller unit are still a part of the input");
+  // What a token costs is written with the same words as how many there are.
+  tokens(["USD per 1M input tokens", "USD per 1M output tokens", "Input tokens", "Output tokens", "Requests"], [2, 8, 5000, 900, 7], [5000, 0, 900, 7]);
+  tokens(["Input rate per 1,000 tokens", "Output token rate", "Input tokens", "Output tokens", "Requests"], [2, 8, 5000, 900, 7], [5000, 0, 900, 7]);
+  tokens(["Input tokens ($)", "Output tokens (€)", "Cached tokens (EUR)", "Input tokens", "Generated tokens", "Requests"], [2, 8, 1, 5000, 900, 7], [5000, 0, 900, 7]);
+  t.same(["Model", "input_tokens_cache_write_5m", "cache_creation.ephemeral_1h_input_tokens", "num_model_requests", "Requests (last 30 days)", "Tokens per 1,000 requests", "Network", "Requests (m2)"].map(page.unitOf), [1, 1, 1, 1, 1, 1, 1, 1], "headings without a unit");
+  t.same(page.withoutUnit("Requests (last 30 days)"), "Requests (last 30 days)", "and they stay as they are");
+});
 test("Several pages of a report count as one", t => {
   const one = JSON.parse(fixture("openai-completions.json")), two = JSON.parse(JSON.stringify(one));
   two.data.forEach(b => { b.start_time += 172800; b.end_time += 172800; });
@@ -179,6 +198,9 @@ test("A list that a person keeps means what its headings say", t => {
     ["Use case,Model,Task class,Tokens in,Requests per month", "Bot,GPT-5.6 Terra,Heavy,900,10", [900, heavy.tout, 10], without("output")], ["Use case,Model,Tokens in,Tokens out", "Bot,GPT-5.6 Terra,500,300", [500, 300, null], ["The table has no column for requests per month. Enter them for each use case."]]]
     .forEach(([head, cells, want, notes]) => { const f = one(head, cells), u = f.uses[0]; t.same([u.tokens_in, u.tokens_out, u.requests, f.notes], want.concat([notes]), head); });
   t.same(use(base + "Requests per month", ",GPT-5.6 Terra,500,300,10").name, "GPT-5.6 Terra", "a row without a name takes the one of its model");
+  [["Tokens in (thousands),Tokens out", "1.5,300"], ["Input tokens in thousands,Output tokens in thousands", "1.5,0.3"], ["Thousand input tokens,Output tokens", "1.5,300"], ["tokens_in_k,tokens_out", "1.5,300"], ["Tokens in / out (k)", "1.5 / 0.3"], ["Tokens in / out", "1500 / 300"]].forEach(([heads, cells]) => {
+    const x = use("Use case,Model," + heads + ",Requests per month", "Bot,GPT-5.6 Terra," + cells + ",2"); t.same([x.tokens_in, x.tokens_out, x.requests], [1500, 300, 2], heads);
+  });
   t.same(one("Use case,Model,Tokens in (k),Tokens out,Requests per month (millions)", "Bot,GPT-5.6 Terra,1.5,300,2").notes, ["“Tokens in (k)” is read in thousands.", "“Requests per month (millions)” is read in millions."], "larger units are named");
   const more = "abcdefghijklmn".split("").map(x => "Extra " + x), unused = one(base + "Requests per month," + more.join(), bot + "10" + ",x".repeat(14)).notes;
   t.same(unused, ["Not used: " + more.slice(0, 12).join(", ") + " and 2 more."], "a long list of unused columns");

@@ -36,5 +36,5 @@ date and the architecture are open where the table has no written rule for them
    parameters also changes the energy figure, its bounds and the `basis`
    (CONTRIBUTING.md, "Add a model").
 3. Set `state` to `applied`, or to `kept` when the table is to stay as it is.
-4. Add a line to `CHANGELOG.md` and run `make build` and `make test`. The tests compare
-   this file with the table.
+4. Add a line to `CHANGELOG.md`. Run `python3 tests/stated.py`, `make build` and
+   `make test`. The tests compare this file with the table.

@@ -10,6 +10,7 @@
 .btn.primary:hover { background: var(--accent-2); border-color: var(--accent-2); }
 .btn:is(:disabled, [aria-disabled]), .btn:is(:disabled, [aria-disabled]):hover { background: var(--sunken); border-color: var(--line-2); color: var(--ink-3); cursor: not-allowed; }
 .link, .term { display: inline; padding: 0; border: 0; background: none; color: var(--accent-2); text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.link.name { max-width: 100%; overflow-wrap: anywhere; vertical-align: top; }
 .link:hover { text-decoration-thickness: 2px; }
 .term { text-decoration-style: dotted; text-decoration-thickness: 2px; }
 .iconbtn, .x { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--r2); background: none; color: var(--ink-2); }

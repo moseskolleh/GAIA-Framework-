@@ -111,6 +111,7 @@ function previewUsage(job, box, view) {
     all.length > lines.length && h("p.hint", null, "Only the " + MOST_LINES + " lines with the most output tokens are shown and added."),
     open > 0 && h("p.hint", null, plural(open, "line") + " will not be added. Choose a model for " + (open === 1 ? "it" : "them") + ", or clear the tick."),
     parts.length > 1 && h("p.hint", null, "The input is the sum of " + parts.map(c => "“" + c + "”").join(" and ") + "."),
+    parts.concat(v.map.output, v.map.cached_inside ? v.map.cached : [], v.map.requests).filter(c => c && unitOf(c) > 1).map(c => h("p.hint", null, unitNote(c))),
     sum.skipped.other_operations > 0 && h("p.hint", null, plural(sum.skipped.other_operations, "row") + " left out: not a model call, or a repetition of the tokens of the calls below it."),
     sum.skipped.no_output > 0 && h("p.hint", null, plural(sum.skipped.no_output, "row") + " without output tokens left out."));
     view.say((named ? "Usage data from " + job.source + ". " : "") + (!any ? "No row has output tokens." : plural(all.length, "line") + " found. " + (v.days > 0 ? count(uses.length) + " can be added." : "Enter the days covered.")));

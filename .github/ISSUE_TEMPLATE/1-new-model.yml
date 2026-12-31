@@ -60,10 +60,10 @@ body:
       value: |
         Release date:
         Weights (open or closed) and licence:
-        Architecture (dense or mixture of experts):
+        Architecture (dense, mixture of experts, hybrid or not disclosed):
         Parameters, total and active, in billions:
         Context window:
-        Reasoning (always, optional, no):
+        Reasoning (always, optional, mixed, no):
     validations:
       required: true
   - type: checkboxes

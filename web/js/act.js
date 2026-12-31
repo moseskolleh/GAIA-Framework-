@@ -40,7 +40,7 @@ function effectOf(l) {
     const one = (name, d) => h("span", null, h("small", null, name), h("b", null, changeText(d, l.comparable)));
     return h("div.effects", null, one("Energy", l.change.energy), one("Carbon", l.change.carbon), one("Water", l.change.water));
   }
-  if (l.narrows) return h("p", null, "The bounds would narrow from a factor of " + sig(l.narrows.from) + " to a factor of " + sig(l.narrows.to) + " around the central value.");
+  if (l.narrows) return h("p", null, "The bounds would narrow from a factor of " + sig(l.narrows.from) + " to a factor of " + sig(l.narrows.to) + " around the central value. This counts every factor, as “How sure is this?” on Estimate does.");
   return h("p", null, l.row.effect + ".");
 }
 /* The page is built once per visit. What a person can type in stays where it

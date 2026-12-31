@@ -129,6 +129,15 @@ check("on a phone a model name in the list has the whole width", { size: [320, 6
   assert.ok(Math.min(...names) > 0.85 * row, "narrowest name: " + Math.min(...names) + " of " + row + " px"); assert.ok(tallest < 200, "tallest row: " + tallest + " px");
 });
 
+check("a name without a space breaks instead of widening the page", { store: stored([46, 120].map((n, i) => make({ name: "Kundenserviceautomatisierung_".repeat(5).slice(0, n), requests: 9e6 * (i + 1) }))) }, async ({ page, visit, settled }) => {
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const view of ["portfolio", "report"]) { await visit("#" + view); await page.locator("#view-" + view).waitFor(); await settled(); assert.deepEqual(await page.evaluate(spill), [], view + " at " + width + " px"); }
+    await visit("#portfolio"); await settled();
+    assert.deepEqual(await page.locator(".link.name").evaluateAll(list => list.filter(n => { const r = n.getBoundingClientRect(), p = n.parentNode.getBoundingClientRect(); return r.right > p.right + 1; }).map(n => n.textContent)), [], "names in their place at " + width + " px");
+  }
+});
+
 check("the notice on Act keeps its distance from the cards", { hash: linkOf(make({ task: "L", tokens_out: 212 })) }, async ({ page, go }) => {
   await go("act");
   const gap = await page.evaluate(() => document.querySelector("#act-body .bench").getBoundingClientRect().top - document.querySelector("#act-body .callout.warn").getBoundingClientRect().bottom);

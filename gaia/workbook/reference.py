@@ -64,10 +64,13 @@ def _check(table, r, groups, *more):
     name = next(iter(table.columns))
     own = "%s%d" % (table.letter(name), r)
     # The lookups compare trimmed texts, and Excel reads * ? ~ in them as wildcards.
+    # It looks for at most 255 letters. COUNTIF passes over an error value in the
+    # name of another row, where a comparison would hand it on to every row.
     tests = [("ISTEXT(%s)" % own, "Add a letter to the name: a number alone is not found"),
+             ("LEN({0})<=120".format(own), "Shorten the name to at most 120 letters"),
              ("LEN(TRIM({0}))=LEN({0})".format(own), "Remove the extra spaces from the name"),
              ('LEN(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE({0},"*",""),"?",""),"~",""))=LEN({0})'.format(own), "Remove * ? ~ from the name"),
-             ("SUMPRODUCT((%s=%s)*1)=1" % (_column(table, name), own), "This name stands here twice")]
+             ('COUNTIF(%s,"="&%s)=1' % (_column(table, name), own), "This name stands here twice")]
     for lo, mid, hi, limits, what, *reach in groups:
         lo, mid, hi = ("%s%d" % (table.letter(k), r) for k in (lo, mid, hi))
         inner = LIMITS[limits][:2]
@@ -83,7 +86,21 @@ def _check(table, r, groups, *more):
     for test, problem in reversed(tests + list(more)):
         out = "IF(%s,%s,%s)" % (test, out, text(problem))
     figures = ",".join("%s%d" % (table.letter(k), r) for g in groups for k in g[:3])
-    return '=IF(%s="",IF(COUNTA(%s)>0,%s,""),%s)' % (own, figures, text("Give this row a name in column A"), out)
+    return '=IF(%s,%s,IF(%s="",IF(COUNTA(%s)>0,%s,""),%s))' % (
+        refs.holds_error(*_typed(table, r)), text("A cell of this row " + refs.ERROR_HERE), own, figures, text("Give this row a name in column A"), out)
+
+
+def _typed(table, r):
+    """The cells of a row that hold no formula, as few areas."""
+    areas = []
+    for key, letter in table.columns.items():
+        if key in LOCKED:
+            areas.append(None)
+        elif areas and areas[-1]:
+            areas[-1][1] = letter
+        else:
+            areas.append([letter, letter])
+    return ["%s%d:%s%d" % (a[0], r, a[1], r) for a in areas if a]
 
 
 def _column(table, key):
@@ -92,6 +109,7 @@ def _column(table, key):
 
 
 LOCKED = ("check", "rank", "ci_ok", "ewif_ok")       # calculated, also in the rows of the user
+PRINTED = 5         # rows of the user that a printout of a long table holds. All of them would add eight empty pages
 
 
 def _own_rows(page, table, words):
@@ -124,7 +142,8 @@ def models(book):
         "has not disclosed it. Kind of figure: a placeholder stands for a class of closed models, a derived "
         "figure comes from the active parameters, a published one from a source."))
     page.merged("M3", "S3", "Your own models: fill in the yellow rows from row %d to row %d. The lists and all lookups "
-                "read them. Name, low, central, high and tier are needed, the rest can stay blank." % (MODEL.filled, MODEL.last), "plain_note")
+                "read them. Name, low, central, high and tier are needed, the rest can stay blank. A printout ends with row %d." % (
+                    MODEL.filled, MODEL.last, MODEL.filled + PRINTED), "plain_note")
     page.link("M2", "Go to the yellow rows", refs.MODELS, "A%d" % MODEL.filled)
     page.row(MODEL.head, [heads[k][0] for k in MODEL.columns], "head")
     page.height(MODEL.head, 60)
@@ -184,7 +203,7 @@ def models(book):
         page.choose(room(key), MODEL.col("model"), "Choose a model from the list, or leave the cell blank.")
     page.limit(room("ctx_tokens"), 0, 1000000000, "Enter the number of tokens, or leave it blank.", "Context window")
     # Three pages wide, so that the letters stay readable: the figures come first.
-    page.finish(area="A%d:%s%d" % (MODEL.head, c["source"], MODEL.filled), landscape=True, wide=3, columns="A:A",
+    page.finish(area="A%d:%s%d" % (MODEL.head, c["source"], MODEL.filled + PRINTED), landscape=True, wide=3, columns="A:A",
                 titles="%d:%d" % (MODEL.head, MODEL.head), freeze="B%d" % first, table=MODEL.area(), header="Model Database")
 
 
@@ -200,7 +219,8 @@ def regions(book):
         "Carbon intensity: grams of CO2 equivalent emitted per kWh of electricity, yearly average of the grid. "
         "EWIF, the electricity water intensity factor: litres consumed at power stations per kWh. “Global average” stands "
         "in when the region is not known. Where no source is recorded for a water factor, the row says so. Your own regions: fill in "
-        "the yellow rows from row %d to row %d. The lists and lookups read them." % (REGION.filled + 1, REGION.last)))
+        "the yellow rows from row %d to row %d. The lists and lookups read them. A printout ends with row %d." % (
+            REGION.filled + 1, REGION.last, REGION.filled + PRINTED)))
     page.row(REGION.head, [h for h, _ in heads], "head")
     page.height(REGION.head, 62)
     c, first, last = REGION.columns, REGION.first, REGION.last
@@ -241,7 +261,7 @@ def regions(book):
     for key in ("ewif_lo", "ewif", "ewif_hi"):
         page.limit("{0}{1}:{0}{2}".format(c[key], REGION.filled + 1, last), *LIMITS["own_ewif"],
                    "Off-site water")
-    page.finish(area="A%d:M%d" % (REGION.head, REGION.filled), landscape=True, wide=2, columns="A:A",
+    page.finish(area="A%d:M%d" % (REGION.head, REGION.filled + PRINTED), landscape=True, wide=2, tall=1, columns="A:A",
                 titles="%d:%d" % (REGION.head, REGION.head), freeze="B%d" % first, table=REGION.area(), header="Region Factors")
 
 
@@ -281,7 +301,7 @@ def facilities(book):
     for key in ("wue_lo", "wue", "wue_hi"):
         page.limit("{0}{1}:{0}{2}".format(c[key], FACILITY.filled + 1, last), *LIMITS["own_wue"],
                    "On-site water")
-    page.finish(area="A1:J%d" % FACILITY.filled, landscape=True, titles="%d:%d" % (FACILITY.head, FACILITY.head),
+    page.finish(area="A1:J%d" % last, landscape=True, titles="%d:%d" % (FACILITY.head, FACILITY.head),
                 freeze="B%d" % first, table=FACILITY.area())
 
 

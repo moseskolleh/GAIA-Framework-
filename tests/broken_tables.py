@@ -122,7 +122,7 @@ def rules():
     yield "regions", cells("France", vintage="Ember 2024"), [(france, "start with a year", "'Ember 2024'")]
     old_year = str(int(tables.VERSION_DATE[:4]) - 5)
     yield "regions", cells("France", vintage=old_year), [(france, "months old", "36")]
-    yield "regions", cells("France", vintage="2999"), [(france, "vintage 2999 lies in the future")]
+    yield "regions", cells("France", vintage="2099"), [(france, "vintage 2099 lies in the future")]
 
     place, legacy = "facilities.csv 'On-premises (legacy)'", "On-premises (legacy)"
     pue = float(next(r for r in csv_rows("facilities") if r["profile"] == legacy)["pue"])

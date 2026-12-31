@@ -69,14 +69,20 @@ def places_known():
     ]
 
 
+def no_errors(cells):
+    """The first test of a row: (test that is TRUE for a problem, message)."""
+    return refs.holds_error(cells), text("A cell of this row " + refs.ERROR_HERE)
+
+
 def left_out(status, model):
     """The number of rows that a total does not hold, without the examples. A row
-    inserted by hand has no formulas, so it has a model and no status."""
-    return 'SUMPRODUCT(({0}<>"OK")*(LEFT({0},7)<>"Example")*((({0}<>"")+({1}<>""))>0))'.format(status, model)
+    inserted by hand has no formulas, so it has a model and no status. The model is
+    what the user typed, so it is only asked whether something stands there."""
+    return 'SUMPRODUCT(({0}<>"OK")*(LEFT({0},7)<>"Example")*((({0}<>"")+(1-ISBLANK({1})))>0))'.format(status, model)
 
 
 def without_status(status, model):
-    return ('IF(SUMPRODUCT(({0}="")*({1}<>""))=0,""," A filled row without a Status has lost its formulas: copy them from the row above.")'
+    return ('IF(SUMPRODUCT(({0}="")*(1-ISBLANK({1})))=0,""," A filled row without a Status has lost its formulas: copy them from the row above.")'
             ).format(status, model)
 
 

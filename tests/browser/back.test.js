@@ -150,6 +150,15 @@ check("Back closes an open explanation", {}, async tab => {
   await back(tab, "models"); assert.equal(await page.locator("#explain").count(), 0);
 });
 
+check("Back closes an open dialog, which belongs to the view behind it", { store: stored([A]) }, async tab => {
+  const { go, press, page } = tab, dialogs = page.locator("dialog[open]");
+  await go("portfolio"); await go("estimate"); const model = await tab.text("[data-key=model]");
+  await press("model"); await dialogs.waitFor(); await back(tab, "portfolio");
+  assert.equal(await dialogs.count(), 0, "the list of models"); assert.equal(await page.evaluate(() => document.activeElement.textContent), "Portfolio");
+  await press("Import"); await dialogs.waitFor(); await page.goForward(); await page.locator("#view-estimate").waitFor();
+  assert.equal(await dialogs.count(), 0, "the import"); assert.equal(await tab.text("[data-key=model]"), model); assert.deepEqual(await saved(tab), [["A", 1000]]);
+});
+
 check("the focus goes on from the place where a dialog or a message was", { store: stored([A, B]) }, async tab => {
   const { press, focused, page, go } = tab;
   await press("model"); await page.getByRole("dialog").waitFor(); await page.keyboard.press("Escape"); assert.equal(await focused(), "model");

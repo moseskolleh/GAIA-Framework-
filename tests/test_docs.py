@@ -5,7 +5,8 @@
 
 1. One version and one date in every file that names them.
 2. The numbers of FRAMEWORK.md §4 to §6 are those of the tables the tools use.
-3. The counts in README.md and COMPARISON.md are those of the data.
+3. The counts in README.md and COMPARISON.md are those of the data, and so are
+   the numbers in the sentences that stated.py lists.
 4. Every line of evidence/ fits the table, and the documents count them right.
 5. Every relative link, file name, section and roadmap step that a document,
    the page or a table mentions exists.
@@ -22,6 +23,7 @@ import re
 
 from common import DATA, ROOT, Checks, csv_rows, read_text, walk
 from gaia import tables
+import stated
 
 LEAST = 1000        # a full run makes about 1,300 checks
 CUSTOM = "Custom / my own model"
@@ -524,6 +526,7 @@ def main():
     guidance(checks, spec)
     levers(checks, spec)
     counts(checks)
+    stated.check(checks)
     evidence(checks)
     links(checks)
     references(checks)

@@ -28,3 +28,19 @@ for (const [name, o] of [["in light colours", {}], ["in dark colours", { dark: t
     for (const [what, view, open] of OVER) { await tab.go(view); await open(tab); await tab.settled(); assert.deepEqual(await breaches(tab.page), [], what); await tab.page.evaluate(() => document.querySelectorAll("dialog").forEach(d => d.close())); await tab.page.keyboard.press("Escape"); }
   });
 }
+
+/* axe-core leaves out what stands in a box that scrolls. */
+for (const dark of [false, true]) {
+  check("the text of a row in the list of models stands out from it in " + (dark ? "dark" : "light") + " colours", { dark }, async ({ page, press, settled }) => {
+    await press("model"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown"); await settled();
+    const ratios = await page.evaluate(() => {
+      const behind = n => { while (/, 0\)$|^transparent$/.test(getComputedStyle(n).backgroundColor)) n = n.parentNode; return getComputedStyle(n).backgroundColor; };
+      const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const light = color => { pen.fillStyle = "#fff"; pen.fillRect(0, 0, 1, 1); pen.fillStyle = color; pen.fillRect(0, 0, 1, 1); return Array.from(pen.getImageData(0, 0, 1, 1).data).slice(0, 3).map(c => c / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0); };
+      const rows = [document.querySelector(".prow[aria-current]"), document.activeElement, document.querySelector(".prow:not([aria-current]):not(:focus)")];
+      return rows.map(r => [r.matches(".prow"), behind(r)].concat(Array.from(r.querySelectorAll("b, small, .v"), n => { const [a, b] = [light(getComputedStyle(n).color), light(behind(r))].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05); })));
+    });
+    assert.equal(new Set(ratios.map(r => r[1])).size, 3, "a chosen row, the one with the focus and a plain one look different: " + ratios.map(r => r[1]).join(", "));
+    ratios.forEach(r => assert.ok(r[0] && r.length > 4 && Math.min(...r.slice(2)) >= 4.5, r.slice(2).map(x => x.toFixed(2)).join(", ")));
+  });
+}

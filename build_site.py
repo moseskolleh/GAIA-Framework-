@@ -182,8 +182,9 @@ def build():
         "REGION_COUNT": str(len(data["regions"])),
     }
     fill.update(stats(data["models"]))
-    # The browser itself enforces "no external requests": the policy allows
-    # these three inline scripts by hash and forbids every connection.
+    # The browser itself holds the page to it: the policy lets these three
+    # inline scripts run and lets nothing be loaded or sent. It does not cover
+    # a link that a person follows.
     fill["SCRIPT_HASHES"] = " ".join(script_hash("\n" + fill[k] + "\n") for k in ("THEME_JS", "DATA", "JS"))
 
     def sub(match):

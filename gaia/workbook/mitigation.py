@@ -28,6 +28,8 @@ REGION_CHECK = {"api": "Possible only where your provider offers this model in t
                 "own": "Possible with new hardware, or when the work moves to a hosted service."}
 EVIDENCE = {"measured": "Measured effect", "modelled": "Modelled effect", "not quantified": "Direction only",
             "no saving": "Better evidence, no saving", "manufacturer": "Manufacturer figure"}
+# A measure can be proven in studies while the two figures of this case prove nothing.
+ONLY_PLACEHOLDERS = "Two placeholders, no measurement"
 
 HEAD, FIRST = 6, 7
 ROW = {lever["id"]: FIRST + i for i, lever in enumerate(LEVERS)}
@@ -41,22 +43,27 @@ END = FACTS + 1 + len(LEVERS) + 2
 COLUMN = {"lever": "A", "suggested": "B", "mine": "C", "energy": "D", "carbon": "E", "water": "F", "chosen": "G",
           "owner": "H", "target": "I", "review": "J", "note": "K",
           "used": "M", "why": "N", "pos": "O", "e_out": "P", "t_out": "Q", "share": "R", "ci": "S", "ewif": "T",
-          "energy_wh": "U", "carbon_g": "V", "water_ml": "W", "comparable": "X", "counts": "Y", "text": "Z"}
-WIDTHS = [30, 27, 27, 14, 12, 12, 10, 17, 24, 13, 60, 3] + [14] * 14
+          "energy_wh": "U", "carbon_g": "V", "water_ml": "W", "comparable": "X", "counts": "Y", "text": "Z", "evidence": "AA"}
+WIDTHS = [30, 27, 27, 14, 12, 12, 10, 17, 24, 13, 60, 3] + [14] * 15
 NAMES = {"used": "Setting used", "why": "Why it does not apply", "pos": "Row in the table", "e_out": "Wh per 1,000 output tokens",
          "t_out": "Output tokens", "share": "Cached share", "ci": "CI (g/kWh)", "ewif": "EWIF (L/kWh)", "energy_wh": "Energy (Wh)",
          "carbon_g": "Carbon (g)", "water_ml": "Water (mL)", "comparable": "Sizes can be compared", "counts": "Part of the plan",
-         "text": "In words"}
+         "text": "In words", "evidence": "Kind of evidence"}
 NAME = re.compile(r"\{([a-z0-9_:]+)(?:\.(low|high))?\}")
 
 
-# Chosen, but not part of the plan: the Note says why.
-IDLE = 'COUNTIF({0}!$G${1}:$G${2},"Yes")-SUM({0}!$Y${1}:$Y${2})'.format(refs.MITIGATION, FIRST, LAST)
+# Marked, but not part of the plan: the Note says why.
+IDLE = 'COUNTA({0}!$G${1}:$G${2})-COUNTIF({0}!$G${1}:$G${2},"No")-SUM({0}!$Y${1}:$Y${2})'.format(refs.MITIGATION, FIRST, LAST)
 
 
 def cell(lever, key, sheet=False):
     at = "$%s$%d" % (COLUMN[key], ROW[lever])
     return "%s!%s" % (refs.MITIGATION, at) if sheet else at
+
+
+def column(key):
+    """The cells of all measures, for other sheets."""
+    return "{0}!${1}${2}:${1}${3}".format(refs.MITIGATION, COLUMN[key], FIRST, LAST)
 
 
 def fill(template, lever):
@@ -141,8 +148,16 @@ def narrowing(tier):
     return now, then
 
 
+TYPED = refs.holds_error("{mine}", "{chosen}", "{owner}", "{target}", "{review}")
+MARK = 'IF(OR({chosen}="",{chosen}="Yes",{chosen}="No"),"","Write Yes in the column Chosen, or leave it blank. ")&'
+
+
 def templates(lever):
     kind = SETS.get(lever)
+    evidence = text(EVIDENCE[next(x["evidence_type"] for x in LEVERS if x["id"] == lever)])
+    broken = text("A cell of this row " + refs.ERROR_HERE)
+    # Counted only when nothing speaks against it, so a cell with an error value is not read.
+    counts = 'IF({why}<>"",0,IF({chosen}="Yes",1,0))'
     base = {"e_out": "{a:e_out}", "t_out": "{a:tokens_out}", "share": "{a:cache}", "ci": "{a:ci}", "ewif": "{a:ewif}"}
     suggested, why = suggestion(lever)
     ready = "{a:ok}=1"
@@ -151,16 +166,18 @@ def templates(lever):
                 "accelerators": text("Not calculated: the provider decides. Ask for it when you talk to the vendor.")}.get(lever)
         if lever in ("meter", "disclosure"):
             now, then = narrowing("T1" if lever == "meter" else "T2")
-            note = '"It saves no energy. The bounds would narrow from a factor of "&%s&" to a factor of "&%s&" around the central value."' % (figures(now), figures(then))
-        return {"why": "IF(%s,%s,%s)" % (ready, why, '""'),
-                "note": 'IF(%s,IF({why}<>"",{why},%s),%s)' % (ready, note, text("Correct the Assessment first.")),
-                "counts": 'IF(AND(%s,{chosen}="Yes",{why}=""),1,0)' % ready,
+            note = ('"It saves no energy. The bounds would narrow from a factor of "&%s&" to a factor of "&%s&" around the central value. '
+                    'This counts every factor, as part 9 of the Assessment does."') % (figures(now), figures(then))
+        return {"why": 'IF(%s,IF(%s,%s,%s),"")' % (ready, TYPED, broken, why),
+                "note": 'IF(%s,IF({why}<>"",{why},%s%s),%s)' % (ready, MARK, note, text("Correct the Assessment first.")),
+                "counts": "IF(%s,%s,0)" % (ready, counts), "evidence": evidence,
                 "text": '""', "energy": text(DASH), "carbon": text(DASH), "water": text(DASH)}
     out = {
         "suggested": "IF(%s,%s,%s)" % (ready, suggested, text(DASH)),
-        "used": 'IF({mine}="",{suggested},{mine})',
-        "why": 'IF(%s,IF({mine}="",IF({suggested}=%s,%s,""),%s),%s)' % (
-            ready, text(DASH), why, problem_of(kind), text("Correct the Assessment first.")),
+        "used": 'IF(ISERROR({mine}),%s,IF({mine}="",{suggested},{mine}))' % text(DASH),
+        "why": 'IF(%s,IF(%s,%s,IF({mine}="",IF({suggested}=%s,%s,""),%s)),%s)' % (
+            ready, TYPED, broken, text(DASH), why, problem_of(kind), text("Correct the Assessment first.")),
+        "evidence": evidence,
     }
     if kind in ("model", "region"):
         table = MODEL if kind == "model" else REGION
@@ -173,8 +190,10 @@ def templates(lever):
         host = 'IF(AND(%s="open",%s<>"open"),%s,"")' % (MODEL.at("openness", "{pos}"), MODEL.at("openness", CHAIN.cell("pos_model")), text(" " + HOST))
         both = 'IF({e_out}={a:e_out},%s,%s)' % (text(SAME_PLACEHOLDER), text(TWO_PLACEHOLDERS))
         note = 'IF(%s,"Same model as now.",IF({comparable}=0,%s,IF(%s="placeholder",%s,"")))&%s' % (same, text(OTHER_EVIDENCE), now_kind, both, host)
-        other = cell({"right_size": "sparse", "sparse": "right_size"}[lever], "chosen")
-        note = 'IF(AND({chosen}="Yes",%s="Yes"),"Only one new model fits into a plan. Keep one of the two measures. ","")&%s' % (other, note)
+        other = cell({"right_size": "sparse", "sparse": "right_size"}[lever], "counts")
+        note = 'IF(AND({counts}=1,%s=1),"Only one new model fits into a plan. Keep one of the two measures. ","")&%s' % (other, note)
+        out["evidence"] = 'IF({why}<>"",%s,IF(AND(NOT(%s),%s="placeholder",%s="placeholder"),%s,%s))' % (
+            evidence, same, new_kind, now_kind, text(ONLY_PLACEHOLDERS), evidence)
         out["text"] = on_assessment("model") + '&" → "&{used}'
     elif kind == "region":
         base["ci"], base["ewif"] = REGION.at("ci", "{pos}"), REGION.at("ewif", "{pos}")
@@ -211,8 +230,8 @@ def templates(lever):
         if kind in ("model", "region"):
             change = refs.change_shown(now, before, size_known(key, "{comparable}", kind))
         out[key] = 'IF({why}<>"",%s,%s)' % (text(DASH), change)
-    out["note"] = 'IF({why}<>"",{why},%s)' % note
-    out["counts"] = 'IF(AND({chosen}="Yes",{why}=""),1,0)'
+    out["note"] = 'IF({why}<>"",{why},%s%s)' % (MARK, note)
+    out["counts"] = counts
     return out
 
 
@@ -246,7 +265,7 @@ def _levers(page):
     page.height(HEAD, 24)
     for key, name in NAMES.items():
         page.put("%s%d" % (COLUMN[key], HEAD), name, "working")
-    page.merged("M5", "Z5", "Working columns. Nothing to fill in here.", "note")
+    page.merged("M5", "AA5", "Working columns. Nothing to fill in here.", "note")
     for lever in LEVERS:
         key, r = lever["id"], ROW[lever["id"]]
         kind, made = SETS.get(key), templates(key)
@@ -329,7 +348,7 @@ def _plan(page):
     page.grades("B%d:C%d" % (r["grade"], r["grade"]))
     page.digits("B%d:C%d" % (r["energy_month"], r["energy"]))
     page.merged("E%d" % r["energy_month"], "K%d" % r["grade"], (
-        '=IF({idle}=0,"",IF({idle}=1,"1 chosen measure does not apply here and is left out.",{idle}&" chosen measures do not apply here and are left out.")&" The column Note says why. ")&IF({conflict},"Two chosen measures change the model. Only one new model fits into a plan: keep one of the two.",IF(SUM({all})=0,'
+        '=IF({idle}=0,"",IF({idle}=1,"1 chosen measure is left out.",{idle}&" chosen measures are left out.")&" The column Note says why. ")&IF({conflict},"Two chosen measures change the model. Only one new model fits into a plan: keep one of the two.",IF(SUM({all})=0,'
         '"No measure is part of the plan yet, so both columns are the same.","The measures are calculated together, so this can be less than the sum of '
         'the single effects."&IF({size},""," The size of one of them is not known, so only the direction is shown.")))').format(
         conflict=conflict, idle="(%s)" % IDLE, all="$Y$%d:$Y$%d" % (FIRST, LAST), size=size("carbon")), "note")

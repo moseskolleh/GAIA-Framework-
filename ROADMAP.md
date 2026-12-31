@@ -29,7 +29,7 @@ missing.
 | **Constants written as literals** | None in the calculations. The 15 constants stand in `data/constants.csv`. A test searches the code for typed copies of the four whose value cannot mean anything else. |
 | **What the tool sees** | Workloads the user types in, and usage exports loaded in the browser. The import has been tested with constructed files, not with a real export. |
 | **Engine agreement** | The Python reference, the JavaScript engine and the Excel formulas agree. Each run compares them on 228 published vectors and every row of the tables, and Python with JavaScript on 10,000 random use cases. |
-| **Web page** | About 330 KB, one file, no external requests |
+| **Web page** | About 340 KB, one file, no external requests |
 
 **How to read this.** The engineering is ahead of the evidence. The method
 enforces its own rules: the build refuses bad data and three engines
@@ -114,7 +114,7 @@ its own error, says how to reduce it, and gets more accurate as it is used.
 
 | Phase | Theme | Ships as | Kind | Status |
 |---|---|---|---|---|
-| **0** | Foundations: one source for every number | 2.3.0 | Engineering only, no result changes | Shipped |
+| **0** | Foundations: one source for every number | 2.3.0 | Engineering only, no central result changes | Shipped |
 | **1** | Fresh and wider evidence | 2.4.0 | Data (minor) | Open, except the age check of 1.1 |
 | **2** | Real usage in, conforming reports out | 2.3.0 (first part) · 2.5.0 (rest) | Additive features (minor) | Partly shipped |
 | **3** | Honest numbers: probabilistic GAIA and physics model v2 | **3.0.0** | **Methodology (major)** | Preview of 3.1 to 3.4 in 2.3.0 |
@@ -152,7 +152,7 @@ rest of Phase 2 as 2.5.0. H2 2027: Phase 3 (release 3.0), then Phase 4. Tracks
 
 ## Phase 0: Foundations (2.3.0)
 
-*Goal: make every later step cheap and safe. No published number changes.*
+*Goal: make every later step cheap and safe. No published central value changes.*
 
 #### 0.1 One source for every constant · M
 **Status.** Shipped in 2.3.0 with 15 constants. A change of k and of the
@@ -258,14 +258,14 @@ text, compare the dumps, and fail on any difference.
 - axe-core finds no serious accessibility violations. axe is a CI-only
   dependency and is not shipped in the page.
 - The page is under a weight budget of 350 KB (263 KB in 2.2.0, about
-  330 KB in 2.3.0).
+  340 KB in 2.3.0).
 
 **Done when.** Breaking any one of those fails the build.
 
 #### 0.8 Split `gaia.js` into modules · M
-**Status.** Shipped in 2.3.0: 23 modules, none longer than 400 lines. The page
-was redesigned in the same release, so it was not compared with the old page as
-this step foresaw. Links and portfolios of 2.2.0 still open.
+**Status.** Shipped in 2.3.0: 24 files in `web/js`, and a test keeps every
+source file below 600 lines. The page was redesigned in the same release, so it was not compared with
+the old page as this step foresaw. Links and portfolios of 2.2.0 still open.
 
 **Why.** In 2.2, `gaia.js` was one 80 KB file holding eight sub-applications.
 
@@ -756,7 +756,8 @@ code.
 #### 3.8 A Monte Carlo cross-check (tests only) · S
 **Status.** Shipped in 2.3.0 in `tests/test_properties.py`, for the method of
 the preview. The allowed distance to the sampled percentiles is 10% for a
-bound, and 20% when the region is not known.
+bound, 20% when the region is not known, and 25% when an entered embodied
+share lies far above its usual range.
 
 **Build.** Draw 100,000 samples per case (seeded, stdlib) and compare the
 percentiles with the closed-form results of step 3.1, especially the

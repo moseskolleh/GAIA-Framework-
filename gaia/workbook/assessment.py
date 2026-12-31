@@ -5,8 +5,8 @@ of the Engine sheet. Results appear only while the status line starts with OK.
 """
 
 from .. import tables
-from . import refs
-from .chain import CHAIN, INPUT_ROWS, LIMITS, OWN_TIER, on_assessment
+from . import lines, refs
+from .chain import CHAIN, INPUT_AREA, INPUT_ROWS, LIMITS, OWN_TIER, on_assessment
 from .enginesheet import SIGNED
 from .layout import CHANCE, NUMBER, WHOLE, Page
 from .refs import DEPLOYMENT, FACILITY, MODEL, QUESTION, REGION, TASK, figures, percent, text
@@ -20,12 +20,16 @@ def ok(value, otherwise=text("–")):
     return '=IF(LEFT(%s,2)="OK",%s,%s)' % (STATUS, value, otherwise)
 
 
+def _without_factor(yes, no):
+    """A note about the market-based factor, blank while its cell holds an error value."""
+    return '=IF(ISERROR({x}),"",IF({x}="",{yes},{no}))'.format(x=on_assessment("market_ci"), yes=text(yes), no=text(no))
+
+
 def _rows():
     """Every result row: (key, label, unit, note, format). None starts a section."""
     c = CHAIN.cell
-    unknown_place = ('IF(AND(TRIM({r})={g},{o}=""),"The region is not known, so the real value can lie further away. See part 9.",'
-                     '"The bounds cover the energy figure of the model only.")').format(
-        r=on_assessment("region"), g=text(tables.DEFAULTS["region"]), o=on_assessment("own_ci"))
+    unknown_place = ('IF(%s=1,"The region is not known, so the real value can lie further away. See part 9.",'
+                     '"The bounds cover the energy figure of the model only.")') % c("region_open")
     return [
         ("main", "5. Results", [
             ("energy_wh", "Energy per request", "Wh", "Electricity of the servers and of the building.", "strong"),
@@ -36,14 +40,12 @@ def _rows():
                  o=c("region_open"), a='"&%s&"' % c("clean_region"), b='"&%s&"' % c("dirty_region"),
                  g=tables.DEFAULTS["region"]), "in"),
             ("carbon_market_kg", "Operational carbon, market-based", "kg CO2e per month",
-             '=IF(%s="","Not provided. GAIA does not guess it from the grid.","From your factor. Report it beside the location-based value.")'
-             % on_assessment("market_ci"), ""),
+             _without_factor("Not provided. GAIA does not guess it from the grid.", "From your factor. Report it beside the location-based value."), ""),
             ("embodied_kg", "Embodied carbon", "kg CO2e per month",
              "A share of location-based carbon, so it falls on a clean grid although the hardware is the same.", ""),
             ("carbon_total_kg", "Total carbon, location-based and embodied", "kg CO2e per month", "Training is not part of any result.", ""),
-            ("water_l", "Water, total", "L per month", '=IF(AND(TRIM({r})={g},{o}=""),"The region is not known, so the off-site part can lie further away.",'
-             '"The bounds cover the energy figure of the model only.")'.format(
-                 r=on_assessment("region"), g=text(tables.DEFAULTS["region"]), o=on_assessment("own_ewif")), "strong"),
+            ("water_l", "Water, total", "L per month", '=IF(%s=1,"The region is not known, so the off-site part can lie further away.",'
+             '"The bounds cover the energy figure of the model only.")' % c("water_open"), "strong"),
             ("water_on_site_l", "of which on site (WUE)", "L per month", "Evaporated at the data centre.", "in"),
             ("water_off_site_l", "of which off site (EWIF)", "L per month", "Consumed at the power stations.", "in"),
             ("sci_g_per_request", "Software Carbon Intensity (SCI)", "g CO2e per request",
@@ -110,16 +112,17 @@ def at(key, column="C"):
 def write(book):
     page = Page(book, refs.ASSESSMENT, WIDTHS, "work")
     page.heading("Assessment: one use case", last="F", height=34, note=(
-        "Fill in the yellow cells. Pale cells are optional: blank means the value named beside them. For more use cases take "
-        "the sheet Inventory, one row each. A copy of this sheet does not calculate, because the Engine reads this sheet."))
+        "Fill in the yellow cells. Pale cells are optional: blank means the value named beside them. The totals and the Report read the "
+        "sheet Inventory: enter every use case there, this one too, one row each. A copy of this sheet does not calculate."))
     page.link("D2", "Go to the Inventory", refs.INVENTORY)
     page.link("F2", "Go to the results", refs.ASSESSMENT, "A%d" % RESULT_ROWS["results"])
     own = '&"|"&'.join("$B$%d" % INPUT_ROWS[k] for k in SIGNED)
     page.merged("A5", "F5", ok(CHAIN.cell("headline"), text("No result yet. The line below says what to correct.")), "headline")
     page.height(5, 40)
     page.merged("A6", "F6", (
-        '=IF({own}<>{signed},"This sheet is a copy, and a copy does not calculate. Use the sheet Inventory for more use cases.",'
-        'IF({n}>0,"Check this input. "&{first},"OK. All inputs can be used."&IF({notices}>0," See the notices beside the grade.","")))').format(
+        '=IF({error},{words},IF({own}<>{signed},"This sheet is a copy, and a copy does not calculate. Use the sheet Inventory for more use cases.",'
+        'IF({n}>0,"Check this input. "&{first},"OK. All inputs can be used."&IF({notices}>0," See the notices beside the grade.",""))))').format(
+        error=refs.holds_error(INPUT_AREA), words=text("Check this input. Input cells: one of them " + refs.ERROR_HERE),
         own=own, signed=CHAIN.cell("signature"), n=CHAIN.cell("problems"), first=CHAIN.cell("first_problem"),
         notices=CHAIN.cell("notices")), "status")
     page.height(6, 22)
@@ -146,6 +149,8 @@ def _field(page, key, label, unit, note, value=None, optional=True, number=None,
     kind = ("optional" if optional else "input") + ("_num" if number else "")
     page.merged("B%d" % r, "D%d" % r, value, kind, number)
     page.put("E%d" % r, unit, "note")
+    if note.startswith("="):
+        note = "=IF(ISERROR(%s),%s,%s)" % (on_assessment(key), text("This cell " + refs.ERROR_HERE), note[1:])
     page.put("F%d" % r, note, "note")
     page.height(r, height)
     return "B%d" % r
@@ -186,14 +191,14 @@ def _inputs(page):
         tables.DEPLOYMENTS[0]["name"], height=46)
     page.choose(ref, DEPLOYMENT.col("name"), "Choose Provider API, Rented cloud servers or Own hardware.", "Deployment")
     ref = _field(page, "region", "Region of the electricity grid", "", (
-        '=IF({p}=0,"Choose from the list.",{ci}&" g CO2e per kWh. Off-site water (EWIF): "&{ew}&" L per kWh."&IF(TRIM({x})={g},'
-        '" This is the world average, for a region you do not know.","")&IF({src}={no}," No source is recorded for this water factor yet.",""))').format(
-        p=c("pos_region"), ci=figures(REGION.at("ci", c("pos_region"))), ew=figures(REGION.at("ewif", c("pos_region")), 2),
+        '=IF({p}=0,"Choose from the list.",IF({row}<>"OK",{open},{ci}&" g CO2e per kWh. Off-site water (EWIF): "&{ew}&" L per kWh."&IF(TRIM({x})={g},'
+        '" This is the world average, for a region you do not know.","")&IF({src}={no}," No source is recorded for this water factor yet.","")))').format(
+        p=c("pos_region"), row=c("row_region"), open=text(lines.UNFINISHED % ("region", refs.REGIONS)), ci=figures(REGION.at("ci", c("pos_region"))), ew=figures(REGION.at("ewif", c("pos_region")), 2),
         x=on_assessment("region"), g=text(d["region"]), src=REGION.at("ewif_source", c("pos_region")), no=text(refs.NO_SOURCE)), d["region"], height=46)
     page.choose(ref, REGION.col("region"), "Choose a region from the list. Your own regions go into the yellow rows of Region Factors.", "Region")
     ref = _field(page, "facility", "Data centre", "", (
-        '=IF({p}=0,"Choose from the list.","Overhead of the building (PUE): "&FIXED({pue},2)&". On-site water (WUE): "&FIXED({wue},2)&" L per kWh.")').format(
-        p=c("pos_facility"), pue=FACILITY.at("pue", c("pos_facility")), wue=FACILITY.at("wue", c("pos_facility"))), d["facility"], height=32)
+        '=IF({p}=0,"Choose from the list.",IF({row}<>"OK",{open},"Overhead of the building (PUE): "&FIXED({pue},2)&". On-site water (WUE): "&FIXED({wue},2)&" L per kWh."))').format(
+        p=c("pos_facility"), row=c("row_facility"), open=text(lines.UNFINISHED % ("facility", refs.FACILITIES)), pue=FACILITY.at("pue", c("pos_facility")), wue=FACILITY.at("wue", c("pos_facility"))), d["facility"], height=32)
     page.choose(ref, FACILITY.col("profile"), "Choose a facility profile. Your own go into the yellow rows of Facility Profiles.", "Data centre")
     for key, label, column, more in (
             ("tokens_in", "Input tokens per request", "tin", " Prompt, history and documents together."),
@@ -218,13 +223,15 @@ def _inputs(page):
 
     _section(page, 24, "3. My own values for this use case (optional). Blank means: use the table")
     in_use = '=IF({x}="","In use: "&{t}&{u}&" from the table.","In use: your value, not "&{t}&{u}&" from the table.")'
-    table = lambda pos, value: 'IF(%s=0,"no value",%s)' % (c(pos), value)
+    # The cell of the table can be a text while a row of the user is not finished.
+    table = lambda pos, cell, shown: 'IF(%s=0,"no value",IF(ISNUMBER(%s),%s,"no value"))' % (c(pos), cell, shown)
     ref = _field(page, "own_e", "Energy, measured or disclosed", "Wh per 1,000 output tokens", in_use.format(
-        x=on_assessment("own_e"), t=table("pos_model", figures(MODEL.at("e_out", c("pos_model")))), u=text(" Wh")), number="General", height=32)
+        x=on_assessment("own_e"), t=table("pos_model", MODEL.at("e_out", c("pos_model")), figures(MODEL.at("e_out", c("pos_model")))), u=text(" Wh")),
+        number="General", height=32)
     limit("own_e", "Own energy value", "At the servers, without the overhead of the building. "
                "Divide the energy by (output tokens + input tokens ÷ %g), times 1,000." % tables.constants()["k_in"]["value"])
     ref = _field(page, "own_tier", "Evidence tier of that value", "", (
-        '=IF({e}="","Only needed with an energy value of your own.",IF({t}="","Needed: it sets the bounds.","Bounds: ×/÷ "&{b}&" around your value."))').format(
+        '=IF(ISERROR({e}),"",IF({e}="","Only needed with an energy value of your own.",IF({t}="","Needed: it sets the bounds.","Bounds: ×/÷ "&{b}&" around your value.")))').format(
         e=on_assessment("own_e"), t=on_assessment("own_tier"), b=c("own_band")))
     page.choose(ref, tables.TIERS, OWN_TIER, "Evidence tier", "T1 you metered it, T2 the provider disclosed it, T3 a public benchmark, T4 a model.")
     for key, label, unit, pos, table_, column, digits, title in (
@@ -234,7 +241,7 @@ def _inputs(page):
             ("own_ewif", "Off-site water, EWIF", "L per kWh", "pos_region", REGION, "ewif", 2, "Own EWIF")):
         value = table_.at(column, c(pos))
         shown = "FIXED(%s,%d)" % (value, digits) if digits else figures(value)
-        _field(page, key, label, unit, in_use.format(x=on_assessment(key), t=table(pos, shown), u='""'), number="General")
+        _field(page, key, label, unit, in_use.format(x=on_assessment(key), t=table(pos, value, shown), u='""'), number="General")
         limit(key, title)
     _field(page, "own_source", "Source of my own values", "", "Name the meter, the report or the contract, with its date. For the Inventory, add a row to the table instead.", height=32)
 
@@ -298,8 +305,7 @@ def _units(page):
             page.put("A%d" % line, name, "label_in")
             _three(page, line, key, times=times)
             page.put("E%d" % line, measure, "note")
-            page.put("F%d" % line, (
-                '=IF(%s="","Not provided while the factor in part 2 is blank.","")' % on_assessment("market_ci")) if quantity == "carbon_market" else None, "note")
+            page.put("F%d" % line, _without_factor("Not provided while the factor in part 2 is blank.", "") if quantity == "carbon_market" else None, "note")
     page.digits("B%d:D%d" % (top + 2, RESULT_ROWS["outcome_water"]))
 
 

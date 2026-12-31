@@ -10,7 +10,7 @@
    it, and thousands of open brackets would take seconds. */
 const outsideBrackets = h => h.slice(0, 200).replace(/\(.*?\)|\[.*?\]/g, " ");
 /* A heading in plain words: "Input tokens (per request)" is "input tokens". */
-const plainHeading = h => outsideBrackets(h).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+const plainHeading = h => outsideBrackets(withoutUnit(h.slice(0, 200))).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
   .replace(/^(average|avg|mean|typical|number of|no of|expected|estimated) /, "").replace(/( per| a| each) (request|call|query)$/, "");
 
 /* The period of "Weekly requests", "Requests (per day)" or "Requests (last 30
@@ -71,10 +71,10 @@ const isListHead = cells => { const has = re => cells.some(c => re.test(plainHea
 /* The sheet "Inventory" of the workbook, saved as CSV, has a column that only its table fills. */
 const COUNTED = "Counted (1 = yes)";
 function splitTokens(rows) {
-  const both = columnsOf(rows).find(c => BOTH_TOKENS.test(plainHeading(c)));
+  const both = columnsOf(rows).find(c => BOTH_TOKENS.test(plainHeading(c))), unit = both && { 1000: " (thousands)", 1000000: " (millions)" }[unitOf(both)] || "";
   return !both ? rows : rows.map(r => {
     const two = String(r[both] === undefined ? "" : r[both]).split(/[/|;]/);
-    return Object.assign({ "Tokens in": two[0].trim(), "Tokens out": two.length === 2 ? two[1].trim() : "" }, r);
+    return Object.assign({ ["Tokens in" + unit]: two[0].trim(), ["Tokens out" + unit]: two.length === 2 ? two[1].trim() : "" }, r);
   });
 }
 
@@ -141,7 +141,7 @@ function listOf(table) {
     if (!at.requests_per_month) notes.push("The table has no column for requests per month. Enter them for each use case.");
     else if (per !== 1) notes.push("“" + at.requests_per_month + "” is converted to an average month of 30.4 days.");
     else if (!period) notes.push("“" + at.requests_per_month + "” is read as requests per month.");
-    Object.keys(at).filter(f => A_WHOLE.test(f) && unitOf(at[f]) > 1).forEach(f => notes.push("“" + at[f] + "” is read in " + (unitOf(at[f]) === 1e3 ? "thousands." : "millions.")));
+    Object.keys(at).filter(f => A_WHOLE.test(f) && unitOf(at[f]) > 1).forEach(f => notes.push(unitNote(at[f])));
     if (all.some(isTotal)) notes.push("The row of totals is left out.");
     if (!sheet && all.some(isExample)) notes.push("The example row is left out.");
     if (lost.names) notes.push(plural(lost.names, "name") + " shortened to 120 characters.");

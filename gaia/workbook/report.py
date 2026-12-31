@@ -69,6 +69,8 @@ def _place():
     ROW["plan_note"] = r + 4
     ROW["levers"] = r + 5
     r += 6 + len(mitigation.LEVERS)
+    ROW["joint"] = r
+    r += 1
     ROW["part_7"] = r + 1
     ROW["sources"] = r + 2
     r += 3 + SOURCES
@@ -77,50 +79,58 @@ def _place():
 
 
 # ------------------------------------------------------------ what is missing
-def _count(test):
-    """Number of counted use cases for which a test on their columns holds."""
-    return "SUMPRODUCT((%s=1)*%s)" % (inventory.col("ok"), test)
+def _count(key, value="1"):
+    """Number of counted use cases with this value in a column of the Inventory."""
+    return "COUNTIFS(%s,1,%s,%s)" % (inventory.col("ok"), inventory.col(key), value)
 
 
 def _gaps():
-    """[(number of cases, sentence for one, sentence for several with #)]."""
-    c = inventory.col
+    """[(number of cases, sentence for one, sentence for several with #)].
+
+    An input cell can hold an error value. So these formulas read the calculated
+    columns, and of an input they only ask whether something stands there."""
+    c, planned = inventory.col, mitigation.column("counts")
     status, counted = c("status"), "SUM(%s)" % c("ok")
-    chosen = "SUM(%s!$Y$%d:$Y$%d)" % (refs.MITIGATION, mitigation.FIRST, mitigation.LAST)
-    planned = lambda key: 'SUMPRODUCT((%s!$Y$%d:$Y$%d=1)*(%s!$%s$%d:$%s$%d=""))' % (
-        refs.MITIGATION, mitigation.FIRST, mitigation.LAST, refs.MITIGATION, mitigation.COLUMN[key], mitigation.FIRST,
-        mitigation.COLUMN[key], mitigation.LAST)
-    facts = '(%s)' % "+".join('IF($B$%d="",1,0)' % ROW[key] for key, _ in FACTS)
+    without = lambda key: "SUMPRODUCT((%s=1)*ISBLANK(%s))" % (planned, mitigation.column(key))
+    name = on_assessment("name")
     return [
         ("IF(%s=0,1,0)" % counted, "There is no use case yet. Fill in the sheet Inventory.", None),
         (lines.left_out(status, c("model")),
          "1 row of the Inventory cannot be computed and is left out of the totals.",
          "# rows of the Inventory cannot be computed and are left out of the totals."),
-        (facts, "1 line about the reporting organisation above is empty.", "# lines about the reporting organisation above are empty."),
-        (_count('(%s=%s)' % (c("path"), text(inventory.NOT_STATED))), "1 use case has no deployment, so its place in a greenhouse gas inventory is open.",
+        # The measures belong to the use case on the Assessment, the totals to the Inventory.
+        ('IF(OR(NOT(ISBLANK({n})),SUM({p})>0),IF(IFERROR(SUMPRODUCT(({c}<>"")*({c}=TRIM({n}))),0)=0,1,0),0)'.format(n=name, p=planned, c=c("called")),
+         "The use case on the sheet Assessment has no row of the same name on the sheet Inventory, so it may be missing from the totals.", None),
+        ("SUMPRODUCT(ISBLANK($B$%d:$B$%d)*1)" % (ROW[FACTS[0][0]], ROW[FACTS[-1][0]]),
+         "1 line about the reporting organisation above is empty.", "# lines about the reporting organisation above are empty."),
+        (_count("path", text(inventory.NOT_STATED)), "1 use case has no deployment, so its place in a greenhouse gas inventory is open.",
          "# use cases have no deployment, so their place in a greenhouse gas inventory is open."),
-        (_count('(%s="")' % c("market_ci")), "1 use case has no market-based carbon factor, so only location-based carbon is reported for it.",
+        (_count("hidden"), "1 use case has a model that always reasons, but not the Reasoning class. If its hidden reasoning tokens are not counted, "
+         "the result is too low.", "# use cases have a model that always reasons, but not the Reasoning class. If the hidden reasoning tokens are not "
+         "counted, the results are too low."),
+        (_count("too_long"), "1 use case has more tokens per request than its model can take.", "# use cases have more tokens per request than their model can take."),
+        (_count("no_market"), "1 use case has no market-based carbon factor, so only location-based carbon is reported for it.",
          "# use cases have no market-based carbon factor, so only location-based carbon is reported for them."),
-        (_count('(%s="Not assessed")' % c("flag")), "1 use case has an unanswered fit-for-purpose question.",
+        (_count("flag", text("Not assessed")), "1 use case has an unanswered fit-for-purpose question.",
          "# use cases have unanswered fit-for-purpose questions."),
-        (_count('(%s="Yes")*(%s="")' % (c("right_sizing"), c("evidence"))),
-         "1 use case passes the right-sizing question without a note of the test behind it.",
+        (_count("no_proof"), "1 use case passes the right-sizing question without a note of the test behind it.",
          "# use cases pass the right-sizing question without a note of the test behind it."),
-        (_count("(%s=MATCH(%s,%s,0))" % (c("pos_region"), text(tables.DEFAULTS["region"]), REGION.col("region"))),
+        (_count("pos_region", "MATCH(%s,%s,0)" % (text(tables.DEFAULTS["region"]), REGION.col("region"))),
          "1 use case uses the global average grid because its region is not known.",
          "# use cases use the global average grid because their region is not known."),
-        (_count("(%s=1)" % c("dry")), "1 use case is in a region whose off-site water factor has no recorded source.",
+        (_count("dry"), "1 use case is in a region whose off-site water factor has no recorded source.",
          "# use cases are in regions whose off-site water factor has no recorded source."),
-        ("IF(AND({0}>0,{1}=0),1,0)".format(counted, chosen), "No reduction measure is chosen on the sheet Mitigation.", None),
-        (mitigation.IDLE, "1 chosen measure does not apply to the use case on the Assessment and is left out. See the column Note on the sheet Mitigation.",
-         "# chosen measures do not apply to the use case on the Assessment and are left out. See the column Note on the sheet Mitigation."),
-        (planned("owner"), "1 chosen measure has no owner.", "# chosen measures have no owner."),
-        (planned("target"), "1 chosen measure has no target.", "# chosen measures have no target."),
-        (planned("review"), "1 chosen measure has no review date.", "# chosen measures have no review date."),
+        ("IF(AND(%s>0,SUM(%s)=0),1,0)" % (counted, planned), "No reduction measure is chosen on the sheet Mitigation.", None),
+        (mitigation.IDLE, "1 chosen measure is left out of the plan. The column Note on the sheet Mitigation says why.",
+         "# chosen measures are left out of the plan. The column Note on the sheet Mitigation says why."),
+        (without("owner"), "1 chosen measure has no owner.", "# chosen measures have no owner."),
+        (without("target"), "1 chosen measure has no target.", "# chosen measures have no target."),
+        (without("review"), "1 chosen measure has no review date.", "# chosen measures have no review date."),
+        ('COUNTIFS(%s,1,%s,"<"&TODAY())' % (planned, mitigation.column("review")), "1 review date has passed.", "# review dates have passed."),
     ]
 
 
-GAPS = range(14)
+GAPS = range(18)
 _place()
 GAPS = _gaps()
 
@@ -356,14 +366,14 @@ def _part_6(page):
     _part(page, 6, "Commitments")
     r = ROW["plan_note"]
     page.merged("A%d" % r, "%s%d" % (LAST, r), (
-        '="The changes are calculated for the use case on the sheet Assessment"&IF({name}="","",": "&{name})&". Each stands for one measure on its own."'
+        '="The changes are calculated for the use case on the sheet Assessment"&IF(ISERROR({name}),"",IF({name}="","",": "&{name}))&". Each stands for one measure on its own."'
         ).format(name=on_assessment("name")), "plain_note")
     head = ROW["levers"]
     for a, b, label, kind in (("A", "A", "Measure", "head"), ("B", "C", "Setting", "head"), ("D", "D", "Expected change in carbon per request", "head_num"),
                               ("E", "E", "Owner", "head"), ("F", "F", "Target", "head"), ("G", "G", "Review date", "head"), ("H", "H", "Kind of evidence", "head")):
         page.merged("%s%d" % (a, head), "%s%d" % (b, head), label, kind)
     page.height(head, 32)
-    counts = "%s!$Y$%d:$Y$%d" % (refs.MITIGATION, mitigation.FIRST, mitigation.LAST)
+    counts = mitigation.column("counts")
     for i in range(len(mitigation.LEVERS)):
         r = head + 1 + i
         # The k-th chosen lever: its row on Mitigation is found by counting.
@@ -372,9 +382,9 @@ def _part_6(page):
         own = "%s!$Y$%d" % (refs.MITIGATION, mitigation.FIRST + i)
         page.put("L%d" % r, '=IF(%s=1,SUM(%s!$Y$%d:$Y$%d),"")' % (own, refs.MITIGATION, mitigation.FIRST, mitigation.FIRST + i), "working")
         at = "$%s%d" % (AT, r)
-        pick = lambda key: "INDEX(%s!$%s$%d:$%s$%d,%s)" % (refs.MITIGATION, mitigation.COLUMN[key], mitigation.FIRST, mitigation.COLUMN[key], mitigation.LAST, at)
+        pick = lambda key: "INDEX(%s,%s)" % (mitigation.column(key), at)
         blank = lambda key: 'IF(%s="","–",%s)' % (pick(key), pick(key))
-        kinds = "INDEX(%s!$F$%d:$F$%d,%s)" % (refs.MITIGATION, mitigation.FACTS + 2, mitigation.FACTS + 1 + len(mitigation.LEVERS), at)
+        kinds = pick("evidence")
         for a, b, value, kind, fmt in (
                 ("A", "A", pick("lever"), "label", None), ("B", "C", blank("text"), "result_text", None),
                 ("D", "D", 'IF(OR(ISNUMBER({c}),{c}="no change"),{c},IF({c}<>"–",{c}&", size not known",IF({k}=%s,"no direct saving","not calculated")))'.format(
@@ -387,6 +397,21 @@ def _part_6(page):
         else:
             _filter(page, r, '%s=""' % at)
         page.height(r, 32)
+    _together(page)
+
+
+def _together(page):
+    """The joint effect, when two or more of the chosen measures have one."""
+    r = ROW["joint"]
+    several = "%s>1" % "+".join(mitigation.cell(lever, "counts", sheet=True) for lever in mitigation.SETS)
+    change = "%s!$D$%d" % (refs.MITIGATION, mitigation.PLAN_ROW["carbon_month"])
+    page.put("A%d" % r, '=IF(%s,"All these measures together","")' % several, "label_strong")
+    page.merged("B%d" % r, "C%d" % r, '=IF(%s,"Single effects do not add up. This line calculates them together.","")' % several, "note")
+    page.put("D%d" % r, '=IF({s},IF({d}="–","not calculated",IF(OR(ISNUMBER({d}),{d}="no change"),{d},{d}&", size not known")),"")'.format(
+        s=several, d=change), "result", CHANGE)
+    page.merged("E%d" % r, "%s%d" % (LAST, r), '=IF(AND(%s,%s="–"),"Two of the measures change the model. Only one new model fits into a plan.","")' % (several, change), "note")
+    _filter(page, r, '$A%d=""' % r)
+    page.height(r, 32)
 
 
 def _part_7(page):
@@ -430,5 +455,5 @@ def _part_7(page):
     r = ROW["source_note"]
     page.merged("A%d" % r, "%s%d" % (LAST, r), (
         '=IF({n}>{m},"There are more factors than this list holds. The others stand on the sheets Model Database, Region Factors and Facility Profiles.",'
-        '"Every factor stands with its source on the sheets Model Database, Region Factors and Facility Profiles.")&" The tables are those of version {v}, {d}."'
+        '"The sheets Model Database, Region Factors and Facility Profiles give the source of every factor, or say that none is recorded yet.")&" The tables are those of version {v}, {d}."'
         ).format(n=before[-1], m=SOURCES, v=tables.VERSION, d=tables.VERSION_DATE), "plain_note")
