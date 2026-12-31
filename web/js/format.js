@@ -34,7 +34,6 @@ function parseNumber(text, whole, most) {
   const suffix = (m[4] || "").toLowerCase(), dots = d.split(".").length - 1, commas = d.split(",").length - 1;
   if (dots && commas) {
     const decimal = d.lastIndexOf(".") > d.lastIndexOf(",") ? "." : ",";
-    if (d.split(decimal).length > 2) return null;
     d = d.split(decimal === "." ? "," : ".").join("").replace(",", ".");
   } else if (dots + commas > 1) {
     if (!/^\d{1,3}([.,]\d{3})+$/.test(d)) return null;

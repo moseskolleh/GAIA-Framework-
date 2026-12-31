@@ -1,5 +1,5 @@
-/* What has to fit: windows of every size, large fonts, wide text spacing and
-   paper. */
+/* What has to fit: windows of every size, wide and large fonts, wide text
+   spacing and paper. */
 "use strict";
 const { ADDRESS, PHONE, VIEWS, assert, check, linkOf, logic, make, says, stored } = require("./lib.js");
 
@@ -35,10 +35,19 @@ const split = selector => Array.from(document.querySelectorAll(selector)).flatMa
   return out;
 });
 
+/* The page uses the fonts of the system, so a text takes more room on one
+   machine than on another. These are the widest of the usual ones. */
+const WIDE = ':root { --sans: Verdana, "DejaVu Sans", "Bitstream Vera Sans", sans-serif; --serif: "DejaVu Serif", "Bitstream Vera Serif", Georgia, serif; }';
 const SPACING = "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }";
-for (const [name, o, widths] of [["", {}, [320, 360, 390, 430, 700, 760, 901, 1000, 1280, 1366, 1920]], [" with the text spacing of WCAG 1.4.12", {}, [320, 390, 700, 901, 1000, 1366, 1920]], [" with a text size of 32 px in the browser", { font: 32 }, [390, 700, 901, 1000, 1366, 1920]]]) {
+for (const [name, o, widths] of [
+  ["", {}, [320, 360, 390, 430, 700, 760, 901, 1000, 1280, 1366, 1920]],
+  [" in a wide font", {}, [320, 360, 390, 430, 700, 760, 901, 1000, 1280, 1366, 1920]],
+  [" in a wide font with the text spacing of WCAG 1.4.12", {}, [320, 390, 500, 700, 901, 1000, 1366, 1920]],
+  [" in a wide font with a text size of 32 px in the browser", { font: 32 }, [390, 700, 901, 1000, 1366, 1920]],
+]) {
   check("nothing is wider than the window" + name, Object.assign({ store: STORE }, o), async tab => {
     const { page, visit, settled } = tab;
+    if (/wide font/.test(name)) await page.addStyleTag({ content: WIDE });
     if (/spacing/.test(name)) await page.addStyleTag({ content: SPACING });
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
@@ -65,17 +74,19 @@ check("the grade, the numbers and the next steps are in sight beside the form, a
 });
 
 check("no word and no number of the result is broken on a small phone", { size: [320, 700], touch: true }, async ({ page, visit, settled }) => {
-  for (const width of [320, 328, 336, 344, 360, 390]) {
+  for (const [font, width] of ["", WIDE].flatMap(font => [320, 328, 336, 344, 360, 390].map(width => [font, width]))) {
+    if (font) await page.addStyleTag({ content: font });
     await page.setViewportSize({ width, height: 700 });
     // Ten digits, as in the largest entry, may break. Nobody runs a trillion requests a month.
     for (const hash of ["#estimate", linkOf(ENTRIES[0]), linkOf(ENTRIES[2])]) {
       await visit(hash); await settled();
-      assert.deepEqual(await page.evaluate("(" + split + ")('#estimate-result .figures')"), [], hash.slice(0, 90) + " at " + width + " px");
+      assert.deepEqual(await page.evaluate("(" + split + ")('#estimate-result .figures')"), [], hash.slice(0, 90) + " at " + width + " px" + (font && " in a wide font"));
     }
   }
 });
 
-check("an example in an empty field can be read to its end on a small phone", { size: [360, 780], touch: true }, async ({ page, go }) => {
+check("an example in an empty field can be read to its end on a small phone, also in a wide font", { size: [360, 780], touch: true }, async ({ page, go }) => {
+  await page.addStyleTag({ content: WIDE });
   for (const view of ["estimate", "act", "report", "models"]) {
     await go(view);
     assert.deepEqual(await page.locator("input[placeholder]:visible").evaluateAll(list => list.filter(n => {
@@ -115,6 +126,7 @@ check("a closed list shows its whole choice, also the longest one, and follows t
 });
 
 check("in a low window the way to an own figure stays in sight, and never covers what has the focus", {}, async ({ page, press }) => {
+  await page.addStyleTag({ content: WIDE });
   for (const [width, height] of [[640, 360], [844, 390], [320, 460]]) {
     await page.setViewportSize({ width, height }); await press("model");
     const seen = () => page.evaluate(() => { const box = n => n.getBoundingClientRect(), foot = box(document.querySelector("dialog[open] .sheet-foot")), at = box(document.activeElement); return { foot: foot.bottom <= innerHeight && foot.top > 0, focus: at.bottom <= foot.top + 1 && at.top >= -1 }; });

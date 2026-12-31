@@ -51,7 +51,7 @@ let form = null;
 function buildForm() {
   const u = () => state.use, one = (key, more) => numberField(Object.assign({ key, get: () => u()[key], set: v => setUse({ [key]: v }) }, more));
   const f = {};
-  f.name = textField({ key: "name", label: "Name of the use case", placeholder: "For example: support assistant", get: () => u().name, set: v => setUse({ name: v }) });
+  f.name = textField({ key: "name", label: "Name of the use case", placeholder: "For example: support bot", get: () => u().name, set: v => setUse({ name: v }) });
   f.task = choiceField({ key: "task", label: "What does one request do?", term: "task_class", cards: true, get: () => u().task, set: chooseTask,
     options: D.grading.map(g => ({ value: g.code, title: g.name, text: TASK_EXAMPLE[g.code], note: profile(g) })) });
   f.tokens_in = one("tokens_in", { label: "Input tokens per request", term: "token", whole: true, hint: "Prompt, history and documents together." });

@@ -66,6 +66,8 @@
 .minibar > span:nth-child(2) { flex: 1; min-width: 0; }
 .minibar .btn { flex: none; }
 @media (min-width: 56.3125em) and (min-height: 30.0625em), (max-height: 21.1875em) { .minibar { display: none; } }
+/* Text of double size leaves no room for the numbers beside the button. */
+@media (max-width: 18em) { .minibar { justify-content: space-between; } .minibar > span:nth-child(2) { display: none; } }
 
 /* ------------------------------------------------------------------ picker */
 .psearch { position: relative; }
@@ -215,7 +217,7 @@
 @media (max-width: 62em) { .models .c3 { display: none; } }
 @media (max-width: 47.5em) { .models .c2 { display: none; } }
 .narrow { display: none !important; }
-@media (max-width: 30em) {
+@media (max-width: 33em) {
   .models { table-layout: fixed; }
   .models .c1 { display: none; } .models .narrow { display: block !important; }
   .models thead .num { width: 8.6rem; } .models thead td { width: 4.6rem; }
@@ -254,6 +256,7 @@
   .rowactions { grid-column: 1 / -1; justify-content: flex-start; }
   .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .filters > :first-child { grid-column: 1 / -1; }
+  .models th, .models td { padding-inline: 8px; }
 }
 @media (max-width: 43.75em) {
   .tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.6rem, 34%)), 1fr)); }
@@ -275,7 +278,7 @@
   .group, .pad { padding: var(--s4); } .form > .more { padding-inline: var(--s4); }
   #estimate-result > * { padding-inline: var(--s4); }
   #estimate-result .onward { margin-inline: var(--s4); padding-inline: 0; }
-  .models th, .models td { padding-inline: 8px; } .models .btn { padding: 0 10px; }
+  .models .btn { padding: 0 10px; }
   .filters { grid-template-columns: minmax(0, 1fr); }
   .glossary { columns: 1; }
   .listhead { flex-direction: column; align-items: stretch; }
@@ -283,6 +286,8 @@
   .shares li { grid-template-columns: minmax(0, 1fr) auto; } .shares .rail { grid-column: 1 / -1; grid-row: 2; }
   .docfacts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
+/* On a phone the first column takes the longest of its words, also in a wide font. */
+@media (max-width: 26em) { .figures :is(th, td):first-child { width: 4.5rem; } }
 /* Very large text on a small screen: whole words before large numbers. */
 @media (max-width: 21.25em) {
   .figures :is(th, td):first-child { width: 31%; font-size: .8rem; } .figures small { font-size: .7rem; } .figures td b { font-size: .9rem; }

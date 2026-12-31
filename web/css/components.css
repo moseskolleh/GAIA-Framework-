@@ -139,14 +139,15 @@ details > summary { cursor: pointer; }
 .bands .on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); z-index: 1; border-radius: 4px; }
 .bar { display: flex; gap: 2px; height: 14px; }
 .bar i { min-width: 2px; } .bar i:first-child { border-radius: 4px 0 0 4px; } .bar i:last-child { border-radius: 0 4px 4px 0; } .bar i:only-child { border-radius: 4px; }
-.legend { list-style: none; display: grid; gap: 3px; font-size: .875rem; color: var(--ink-2); }
+.legend { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; font-size: .875rem; color: var(--ink-2); }
 .legend li { display: flex; align-items: center; gap: 8px; }
 .legend li > i:not(.mdot) { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-.legend .v { margin-left: auto; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
+.legend .v { max-width: 60%; margin-left: auto; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
 .legend.inline { display: flex; flex-wrap: wrap; gap: 4px var(--s5); }
-.parts { display: grid; gap: 8px; }
+.parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .parts + .parts { padding-top: var(--s4); border-top: 1px solid var(--line); }
 .parts-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); }
+.parts-head > b { max-width: 65%; text-align: right; }
 /* All rows share one set of columns, so every bar is drawn to the same scale. */
 * + .shares { margin-top: 6px; }
 .shares { list-style: none; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 9px var(--s3); font-size: .9rem; }
@@ -188,6 +189,7 @@ details > summary { cursor: pointer; }
 @media (min-height: 18em) and (max-height: 30em) {
   .sheet:not(:has(.toast)) { scroll-padding-bottom: 7.5rem; }
   .sheet:not(:has(.toast)) > .sheet-foot { position: sticky; bottom: 0; z-index: 1; }
+  .sheet-foot > .btn ~ .hint { display: none; }
 }
 @media (forced-colors: active) {
   .grade, .bands span, .odds span, .views a[aria-current], .choices input:checked + .choice, .toast { border: 2px solid; }

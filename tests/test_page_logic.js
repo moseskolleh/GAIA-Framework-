@@ -32,6 +32,7 @@ test("Numbers are shown with three digits and one unit", t => {
     [page.show("wh", 5e-6), "5 µWh"], [page.show("kwh", 5e-9), "5 µWh"], [page.show("kg", 5e-9), "5 µg CO₂e"], [page.show("g", 5e-6), "5 µg CO₂e"], [page.show("l", 5e-7), "0.5 µL"], [page.show("ml", 5e-4), "0.5 µL"],
     [page.show("g", 999), "999 g CO₂e"], [page.show("g", 1000), "1 kg CO₂e"], [page.show("g", 2.5e6), "2.5 t CO₂e"], [page.show("l", 0.099), "99 mL"], [page.show("l", 0.1), "0.1 L"], [page.show("l", 9900), "9,900 L"], [page.show("ml", 999), "999 mL"], [page.show("ml", 1000), "1 L"], [page.show("ml", 9.9e6), "9,900 L"], [page.show("ml", 2.5e7), "25 m³"],
     [page.range("wh", 1, 2, Infinity), "–"], [page.range("wh", NaN, 2, 3), "–"],
+    [page.sig(-0), "0"], [page.count(NaN), "–"], [page.pct(0.006), "+0.6%"], [page.pct(-0.0005), "−0.05%"], [page.show("kwh", 1000), "1 MWh"], [page.show("kwh", 1e6), "1 GWh"], [page.show("kwh", 1e9), "1 TWh"],
     [page.show("wh", 999.4), "999 Wh"], [page.show("wh", 999.6), "1 kWh"], [page.show("kg", 999.7), "1 t CO₂e"], [page.show("l", 9996), "10 m³"], [page.show("kwh", 0.09996), "0.1 kWh"],
   ];
   cases.forEach(([got, want], i) => t.same(got, want, "case " + (i + 1)));
@@ -46,6 +47,7 @@ test("Numbers are shown with three digits and one unit", t => {
   const list = (kind, values) => { const say = page.inOneUnit(kind, values); return values.map(x => say(x)); };
   t.same(list("kg", [0.0745, 0.00231, 0.9]), ["74.5 g CO₂e", "2.31 g CO₂e", "900 g CO₂e"], "a list with small and large values");
   t.same(list("kg", [900, 0.0004, 0, null]), ["900 kg CO₂e", "0.4 g CO₂e", "0 kg CO₂e", "–"], "a value far below all others brings its own unit");
+  t.same([list("kg", [5e-6, null]), list("kg", [1e-6, 5e-9]), list("kwh", [1e-12])], [["5 mg CO₂e", "–"], ["1,000 µg CO₂e", "5 µg CO₂e"], ["0.001 µWh"]], "the smallest units, down to a value below the last one");
   t.same([page.inOneUnit("wh", [1500, 90])(90, 30, 270), page.inOneUnit("wh", [0.126])(0.126, 0.0417, 0.3784)], ["0.09 kWh (0.03 to 0.27 kWh)", "0.126 Wh (0.042 to 0.38 Wh)"], "the bounds stand in the same unit, with two digits");
 });
 
@@ -61,7 +63,7 @@ test("A typed number is read the way people write it", t => {
   const read = [
     ["10,000", 10000], ["10 000", 10000], ["10\u202f000", 10000], ["10\u00a0000", 10000], ["10'000", 10000], ["10_000", 10000], ["250k", 250000], ["1.2M", 1.2e6], ["1.5bn", 1.5e9], ["1.5 billion", 1.5e9], ["2 Mrd", 2e9], ["2 Mn", 2e6],
     ["1.234,5", 1234.5], ["1,234.5", 1234.5], ["1.000,5", 1000.5], ["1.234.567", 1234567], ["1,234,567", 1234567], ["1,5", 1.5], ["1,500", 1500], ["0,5", 0.5], [".5", 0.5], ["12%", 12], ["1e6", 1e6], ["-5", -5], ["+7", 7], ["  42 ", 42],
-    ["", null], ["abc", null], ["250000 requests", 250000], ["1.5 million", 1500000], ["1.5 Mio", 1.5e6], ["1,5 Mio.", 1.5e6], ["250000/month", 250000], ["250 000 per month", 250000], ["1 trillion", 1e12], ["3 tsd", 3000], ["--5", null], ["1e400", null], ["1,2,3", null], ["1.2.3", null], ["Infinity", null], ["NaN", null], ["0x10", null], ["1k5", null], [".", null], ["%", null],
+    ["", null], ["abc", null], ["250000 requests", 250000], ["1.5 million", 1500000], ["1.5 Mio", 1.5e6], ["1,5 Mio.", 1.5e6], ["250000/month", 250000], ["250 000 per month", 250000], ["1 trillion", 1e12], ["3 tsd", 3000], ["--5", null], ["1e400", null], ["1,2,3", null], ["1.2.3", null], ["1,234.5.6", null], ["1.234,5,6", null], ["1,500e3", 1500], ["1.500e3", 1500], ["Infinity", null], ["NaN", null], ["0x10", null], ["1k5", null], [".", null], ["%", null],
   ];
   read.forEach(([text, want]) => t.same(page.parseNumber(text, true), want, "whole number field, " + say(text)));
   t.same(page.parseNumber("250.000", true), 250000, "250.000 in a field for whole numbers");
@@ -117,6 +119,8 @@ test("Figures of your own follow §4.5", t => {
   t.near(page.fromMeter(Object.assign({}, o, { boundary: "facility" })).e_out, 0.4, "the PUE is taken out");
   const gpu = page.fromMeter(Object.assign({}, o, { boundary: "gpu" }));
   t.near(gpu.e_out, 0.48 * 1.7, "the rest of the server is added"); t.near(gpu.lo, 0.48 * 1.4 / 1.15, "with the least it can be"); t.near(gpu.hi, 0.48 * 2 * 1.15, "and the most");
+  t.near(page.fromMeter({ kwh: 1, tokens_out: 1000, tokens_in: null, boundary: "it" }).e_out, 1000, "a reading without input tokens");
+  t.same(["it", "facility", "gpu"].map(boundary => page.meterWords(Object.assign({}, o, { boundary }))), ["the whole server", "the server and the building overhead (PUE 1.2)", "the accelerator alone"].map(where => "Metered: 12 kWh for 20,000,000 output and 50,000,000 input tokens, " + where), "a reading in words");
   const p = page.fromParameters(100);        // 1000 × 2 × 100e9 / (1.4e12 × 0.3) / 3600 × 1.7
   t.near(p.e_out, 0.22486772, "100 billion active parameters", 1e-7); t.near(p.hi / p.e_out, 3, "T4 band");
   t.near(page.fromFigure(0.6, "T3").lo, 0.3, "T3 band"); t.near(page.fromFigure(0.6, "T3").hi, 1.2, "T3 band");
@@ -167,6 +171,7 @@ test("Invalid input is named and never becomes a result", t => {
     [own("x", { e_out: 5e-324, lo: 1e-324, hi: 1e300 }), "model", "Enter your own energy figure, from 0.000001 to 10,000 Wh per 1,000 output tokens."], [own("x", { lo: 1e-6 }), "model", "The bounds of your own figure lie too far from it: at most 1,000 times lower or higher."],
   ];
   bad.forEach(([patch, field, message]) => { const e = run(patch); t.same([e.problems, e.result], [[{ field, message }], null], say(patch)); });
+  t.same([[0.001, 1000], [0.000999, 1000], [0.001, 1001]].map(([lo, hi]) => run(own("x", { e_out: 1, lo, hi })).problems.length), [0, 1, 1], "bounds of exactly 1,000 times are the widest");
   ["__proto__", "constructor", "toString"].forEach(k => t.ok(run({ model: k }).result === null && run({ region: k }).result === null && run({ facility: k }).result === null, k + " is not a row"));
   // Both ends of what may be entered, and the first step beyond them.
   const site = (k, v) => ({ facility: page.OWN, own_facility: Object.assign({ pue: 1.2, wue: 1 }, { [k]: v }) }), grid = (k, v) => ({ region: page.OWN, own_region: Object.assign({ label: "", ci: 400, ewif: 1 }, { [k]: v }) }), energy = v => own("x", { e_out: v, lo: v, hi: v });
@@ -273,6 +278,7 @@ test("Texts that look like numbers come back unchanged", t => {
 test("A figure of your own keeps its value when its name is also in a table", t => {
   const mine = make(Object.assign({ name: "Metered" }, own("Llama 3.1 8B"))), grid = make({ name: "Own grid", region: page.OWN, own_region: { label: "France", ci: 12, ewif: 1 } });
   t.same(reload([mine])[0].own_model, mine.own_model, "own model, JSON"); t.same(reload([grid])[0].own_region, grid.own_region, "own region, JSON");
+  const site = { pue: 1.05, wue: 0.1 }, report = page.buildReport([page.evaluate(make({ facility: page.OWN, own_facility: site }))], page.blankMeta()); report.use_cases[0].inputs.facility = D.facilities[1].profile; t.same(page.readUsage(JSON.stringify(report)).uses[0].own_facility, site, "own facility, JSON");
   const csv = page.readUsage(page.recordsCSV([mine, grid].map(page.evaluate), false)).uses;
   t.same(csv[0].own_model, mine.own_model, "own model, CSV"); t.same(csv[1].own_region, grid.own_region, "own region, CSV");
 });
@@ -289,12 +295,14 @@ test("A row that cannot be computed keeps what was entered", t => {
 });
 test("Files of 2.2 can be loaded", t => {
   const rows = JSON.parse(fixture("gaia-2.2/storage.json")), want = rows.map(r => make({ name: r.name, model: r.model, task: r.task, region: r.region, facility: r.facility, tokens_in: r.tIn, tokens_out: r.tOut, requests: r.q }));
-  t.same(rows.map(page.fromOldRow), want, "the stored portfolio");
+  t.same(rows.map(page.fromOldRow), want, "the stored portfolio"); t.same([null, undefined, 5, "x"].map(page.fromOldRow), [null, null, null, null], "damaged rows of it");
   t.same(page.readUsage(fixture("gaia-2.2/portfolio.json")).uses, want, "portfolio JSON"); t.same(page.readUsage(fixture("gaia-2.2/portfolio.csv")).uses, want, "portfolio CSV");
   const one = make({ model: "Claude Opus 5", task: "H", tokens_in: 1500, tokens_out: 800, requests: 25000, facility: "Hyperscale cloud (typical)", region: "France", adder: 0.3, cache: 0.4, market_ci: 41.5 });
   // Such a file carries the flag, and not the answers that lead to it.
   ["json", "csv"].forEach(end => { const f = page.readUsage(fixture("gaia-2.2/assessment." + end)); t.same(f.uses, [one], "assessment " + end); t.same(f.notes, ["The file gives the fit-for-purpose flag F1 without the answers behind it, so the three questions are open."], "its flag, " + end); });
   t.same(page.readUsage(fixture("gaia-2.2/portfolio.json")).notes, [], "a portfolio carries none");
+  // What the page wrote is taken literally: this is a use case and no example row, and nobody replaces the name of a model.
+  const literal = page.readUsage(fixture("gaia-2.2/portfolio.csv").replace("Customer support assistant,Gemma 4 26B-A4B", "Example: chat,gemma-4-26b-a4b")).uses; t.same([literal.length, literal[0].name, literal[0].model], [want.length, "Example: chat", "gemma-4-26b-a4b"], "a name that looks like an example");
   const cmp = page.readUsage(fixture("gaia-2.2/comparison.csv")).uses;
   t.same(cmp.map(u => u.name), ["Current setup", "Right-sized + clean grid", "Claude Opus 5 · France"], "names in the comparison CSV"); t.same(cmp.map(u => u.model), ["Claude Opus 5", "DeepSeek-V4-Flash", "Claude Opus 5"], "models in the comparison CSV");
 });
@@ -310,6 +318,7 @@ test("The CSV template can be filled in by hand", t => {
 });
 test("Other files are not taken for GAIA files", t => {
   ["{}", "[]", "null", "5", '"text"', '{"inputs":{}}', '{"inputs":{"model":"GPT-4o"}}', '{"use_cases":[]}', '[{"format":"gaia-report/1"}]'].forEach(s => t.same(page.usesFromGaia(JSON.parse(s)), null, s));
+  t.same(page.usesFromGaia({ format: "gaia-report/1", use_cases: [null, 5, "x", { name: "Bot", inputs: { model: "GPT-4o" } }] }).map(u => u.name), ["Bot"], "entries that are no use case are left out");
   t.throws(() => page.readUsage("  "), "The file is empty.", "empty file"); t.throws(() => page.readUsage('{"a":'), "This is not valid JSON.", "half a file"); t.throws(() => page.readUsage("model,tokens_out\n"), "No rows found in this file.", "only a header");
 });
 
@@ -402,6 +411,8 @@ test("The exports say what a reader needs", t => {
   // Version and date stand in every row, also where nothing could be computed.
   const rows = page.parseCSV(page.recordsCSV([run({ name: "A" }), run({ name: "B", tokens_out: 0 })], false));
   t.same(rows.map(r => [r.name, r.gaia_version, r.assessed_on]), [["A", D.version, day], ["B", D.version, day]], "version and date in the CSV");
+  const heads = page.recordsCSV([run({}), run({ tokens_out: 0 }), run(own("x"))], false).split("\r\n")[0].split(","); t.same(heads.filter((c, i) => heads.indexOf(c) !== i), [], "no heading stands twice");
+  t.same(page.toMarkdown([{ type: "list", items: ["a_b", "c"] }, { type: "table", head: ["Row", { label: "Value", num: 1 }], rows: [["a", "1"]] }, { type: "p", text: "End" }]), "- a\\_b\n- c\n\n| Row | Value |\n| --- | ---: |\n| a | 1 |\n\nEnd\n", "a list, a table and a paragraph as Markdown");
   // A viewer of Markdown shows a name and does not follow it.
   const text = doc([run({ name: "<img src=x> [click](https://example.org) \x60code\x60" })]);
   t.ok(text.indexOf("&lt;img src=x> \\[click](https://example.org) \\\x60code\\\x60") >= 0, "a name stays a name", text.split("\n").find(l => /img/.test(l)));
@@ -409,9 +420,10 @@ test("The exports say what a reader needs", t => {
   [["snake_case __init__ *new* ~~old~~ $5", "snake\\_case \\_\\_init\\_\\_ \\*new\\* \\~\\~old\\~\\~ \\$5"], ["R&D &lt;b&gt; & more", "R&D &amp;lt;b&amp;gt; & more"], ["see https://example.org/a_b/~c?x=1&y=2 and a_b", "see https://example.org/a_b/~c?x=1&y=2 and a\\_b"]].forEach(([name, want]) => t.same(line(name), want, "no sign of a name is lost"));
   t.same(page.volumeWords(make({ requests: null })), "requests per month not entered", "a blank number of requests in words");
   t.same([page.reviewWords(make({ review: "2020-01-31" })), page.gapsOf([run({ review: "2020-01-31" })]).filter(x => /review/.test(x))], ["The review was due on 2020-01-31.", ["1 review date has passed."]], "a review date that has passed");
+  t.same(page.gapsOf([run({ review: page.today() })]).filter(x => /review/.test(x)), [], "a review that is due today has not passed");
   // A meter figure of a model with closed weights keeps its reading, a class estimate keeps its class.
   const meter = { kwh: 12, tokens_out: 20e6, tokens_in: 50e6, boundary: "facility", pue: 1.2 }, mine = make({ name: "Metered", model: page.OWN, own_model: Object.assign({ label: "Unknown model, mid class", source: "Log" }, page.fromMeter(meter), { meter }) });
-  t.same(reload([mine])[0].own_model, page.cleanUseCase(mine).own_model, "a metered figure with the name of a class estimate");
+  t.same(reload([mine])[0].own_model, page.cleanUseCase(mine).own_model, "a metered figure with the name of a class estimate"); t.same(reload([mine])[0].own_model.meter, meter, "and its reading");
   const cls = make({ name: "Class", model: page.OWN, own_model: page.classEstimate("Mid") }); t.same(reload([cls])[0].own_model, cls.own_model, "a class estimate");
 });
 
@@ -476,6 +488,7 @@ test("Which model a measure names", t => {
     t.same(sparse.value ? page.MODEL_ROW[sparse.value].e_out : null, rivals.length ? Math.min(...rivals.map(x => x.e_out)) : null, "the sparse model with the least energy");
     t.same(sparse.why, rivals.length ? "" : "No sparse model in the " + m.cls.toLowerCase() + " class uses less energy than this one.", "why there is none");
   });
+  t.same([{ openness: "closed" }, { openness: "closed", cls: D.classes[D.classes.length - 1] }].map(page.smallerModel), [null, null], "nothing is smaller than a model without a class, or than the smallest class");
   const best = page.CLEANEST; t.ok(D.regions.every(r => r.ci > best.ci || (r.ci === best.ci && r.ewif >= best.ewif)), "the cleanest grid, and at a tie the one with less water");
 });
 test("What a measure says", t => {
@@ -495,6 +508,11 @@ test("What a measure says", t => {
   // A better source narrows the interval to that of the same figure with the better band.
   const wide = lever("disclosure", guess), e = run(guess), same = tier => { const u = page.engine.uncertainty("energy", run(Object.assign(own("x", page.fromFigure(e.config.model.e_out, tier)))).config); return Math.sqrt(u.high / u.low); };
   t.same(wide.narrows.tier, "T2", "a disclosure leads to T2"); t.near(wide.narrows.to, same("T2"), "the interval with a disclosed figure"); t.near(wide.narrows.from, same("T4"), "the interval of today"); t.near(lever("meter", { model: open.model }).narrows.to, lever("meter", Object.assign({}, disclosed)).narrows.to, "a meter gives every model the same interval", 1e-6);
+  // Two figures of a different kind compare in direction only, and open weights need a host.
+  const kind = (openness, basis, e_out) => Object.assign({ openness, e_out: e_out || 1 }, basis), stand = { anchored: true }, host = " The new model has open weights, so someone has to host it. An idle or inefficient server can cost more energy than the switch saves.";
+  [[kind("closed"), kind("closed"), true, ""], [kind("open"), kind("open"), true, ""], [kind("open"), kind("closed"), true, ""], [kind("closed"), kind("open"), true, host], [kind("closed", stand), kind("closed"), false, "The two figures rest on different evidence. Read the direction, not the size."],
+    [kind("closed", stand), kind("closed", stand), true, "Both models rest on the same class placeholder, so GAIA cannot tell them apart."], [kind("closed", stand), kind("open", stand, 0.5), true, "Both figures are class placeholders. This is the gap between two placeholders, not a measured difference between these models." + host]]
+    .forEach(([from, to, comparable, note], i) => t.same(page.swapNote(from, to), { comparable, note }, "the note on switch " + (i + 1)));
   // From zero to anything is more, and no percentage says how much.
   const grid = ci => run({ region: page.OWN, own_region: { label: "", ci, ewif: 0 } }), change = (a, b) => page.changeOf(grid(a), grid(b)).carbon;
   t.same([change(0, 400), change(0, 0), change(400, 0), page.changeText(change(0, 400), true)], [Infinity, 0, -1, "higher"], "a carbon-free grid before or after");

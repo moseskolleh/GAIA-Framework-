@@ -4,7 +4,7 @@
 header.site { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid var(--line); }
 .topbar { display: flex; align-items: center; gap: var(--s5); min-height: 64px; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; flex: none; }
-.mark { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: var(--accent); color: var(--on-fill); font: 700 1.1rem/1 var(--serif); }
+.mark { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: var(--accent); color: var(--on-fill); font: 700 18px/1 var(--serif); }
 .brandname { display: grid; line-height: 1.15; }
 .brandname b { font: 700 1.05rem/1.15 var(--serif); letter-spacing: .02em; }
 .brandname span { font-size: .78rem; color: var(--ink-3); }

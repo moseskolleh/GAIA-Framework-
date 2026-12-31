@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+/G8iGGV3uZ5txLGV6KigCkax4VH++0eMCa72OQZkY8=' 'sha256-xXnBhzEiYIkTodntVgygSZ3KV9lVexGjU5KZ7lv5QEY=' 'sha256-CeJ8AIwOm6dsNqG00B4+qtrD1R+/9/RVGUp9KLK3gNk='; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+/G8iGGV3uZ5txLGV6KigCkax4VH++0eMCa72OQZkY8=' 'sha256-xXnBhzEiYIkTodntVgygSZ3KV9lVexGjU5KZ7lv5QEY=' 'sha256-pBvgw9HUYurewNMWgYBce/VsJarvwddYMezlNYEALPQ='; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GAIA: Green AI Assessment</title>
 <meta name="description" content="Estimate the energy, carbon and water of AI use. GAIA covers 118 models with low and high bounds, a source for every factor and a plan to reduce the footprint. Free, open and private: nothing leaves your browser.">
@@ -83,7 +83,7 @@ thead td{border-bottom-color:var(--line-2)}
 header.site{position:sticky;top:0;z-index:30;border-bottom:1px solid var(--line)}
 .topbar{display:flex;align-items:center;gap:var(--s5);min-height:64px}
 .brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;flex:none}
-.mark{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:var(--accent);color:var(--on-fill);font:700 1.1rem/1 var(--serif)}
+.mark{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:var(--accent);color:var(--on-fill);font:700 18px/1 var(--serif)}
 .brandname{display:grid;line-height:1.15}
 .brandname b{font:700 1.05rem/1.15 var(--serif);letter-spacing:.02em}
 .brandname span{font-size:.78rem;color:var(--ink-3)}
@@ -296,14 +296,15 @@ details > summary{cursor:pointer}
 .bar i:first-child{border-radius:4px 0 0 4px}
 .bar i:last-child{border-radius:0 4px 4px 0}
 .bar i:only-child{border-radius:4px}
-.legend{list-style:none;display:grid;gap:3px;font-size:.875rem;color:var(--ink-2)}
+.legend{list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:3px;font-size:.875rem;color:var(--ink-2)}
 .legend li{display:flex;align-items:center;gap:8px}
 .legend li > i:not(.mdot){width:10px;height:10px;border-radius:3px;flex:none}
-.legend .v{margin-left:auto;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
+.legend .v{max-width:60%;margin-left:auto;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
 .legend.inline{display:flex;flex-wrap:wrap;gap:4px var(--s5)}
-.parts{display:grid;gap:8px}
+.parts{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .parts + .parts{padding-top:var(--s4);border-top:1px solid var(--line)}
 .parts-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s3)}
+.parts-head > b{max-width:65%;text-align:right}
 * + .shares{margin-top:6px}
 .shares{list-style:none;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:9px var(--s3);font-size:.9rem}
 .shares li{display:grid;grid-column:1 / -1;grid-template-columns:subgrid;row-gap:4px;align-items:center}
@@ -334,6 +335,7 @@ details > summary{cursor:pointer}
 }
 @media (min-height:18em) and (max-height:30em){.sheet:not(:has(.toast)){scroll-padding-bottom:7.5rem}
 .sheet:not(:has(.toast)) > .sheet-foot{position:sticky;bottom:0;z-index:1}
+.sheet-foot > .btn ~ .hint{display:none}
 }
 @media (forced-colors:active){.grade,.bands span,.odds span,.views a[aria-current],.choices input:checked + .choice,.toast{border:2px solid}
 .btn[aria-disabled]{color:GrayText;border-color:GrayText}
@@ -400,6 +402,9 @@ details > summary{cursor:pointer}
 .minibar > span:nth-child(2){flex:1;min-width:0}
 .minibar .btn{flex:none}
 @media (min-width:56.3125em) and (min-height:30.0625em),(max-height:21.1875em){.minibar{display:none}
+}
+@media (max-width:18em){.minibar{justify-content:space-between}
+.minibar > span:nth-child(2){display:none}
 }
 .psearch{position:relative}
 .psearch .icon{position:absolute;left:13px;top:13px;color:var(--ink-3)}
@@ -545,7 +550,7 @@ details > summary{cursor:pointer}
 @media (max-width:47.5em){.models .c2{display:none}
 }
 .narrow{display:none !important}
-@media (max-width:30em){.models{table-layout:fixed}
+@media (max-width:33em){.models{table-layout:fixed}
 .models .c1{display:none}
 .models .narrow{display:block !important}
 .models thead .num{width:8.6rem}
@@ -586,6 +591,7 @@ details > summary{cursor:pointer}
 .rowactions{grid-column:1 / -1;justify-content:flex-start}
 .filters{grid-template-columns:repeat(3,minmax(0,1fr))}
 .filters > :first-child{grid-column:1 / -1}
+.models th,.models td{padding-inline:8px}
 }
 @media (max-width:43.75em){.tiles{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(8.6rem,34%)),1fr))}
 .row,.actfor,.lever,.lever.plain{grid-template-columns:minmax(0,1fr)}
@@ -612,7 +618,6 @@ details > summary{cursor:pointer}
 .form > .more{padding-inline:var(--s4)}
 #estimate-result > *{padding-inline:var(--s4)}
 #estimate-result .onward{margin-inline:var(--s4);padding-inline:0}
-.models th,.models td{padding-inline:8px}
 .models .btn{padding:0 10px}
 .filters{grid-template-columns:minmax(0,1fr)}
 .glossary{columns:1}
@@ -621,6 +626,8 @@ details > summary{cursor:pointer}
 .shares li{grid-template-columns:minmax(0,1fr) auto}
 .shares .rail{grid-column:1 / -1;grid-row:2}
 .docfacts > div{grid-template-columns:minmax(0,1fr);gap:0}
+}
+@media (max-width:26em){.figures :is(th,td):first-child{width:4.5rem}
 }
 @media (max-width:21.25em){.figures :is(th,td):first-child{width:31%;font-size:.8rem}
 .figures small{font-size:.7rem}
@@ -1029,7 +1036,6 @@ if(!m||!/\d/.test(m[2]))return null;
 let d=m[2];
 const suffix=(m[4]||"").toLowerCase(),dots=d.split(".").length-1,commas=d.split(",").length-1;
 if(dots&&commas){const decimal=d.lastIndexOf(".")>d.lastIndexOf(",")?".":",";
-if(d.split(decimal).length>2)return null;
 d=d.split(decimal==="."?",":".").join("").replace(",",".");}else if(dots+commas>1){if(!/^\d{1,3}([.,]\d{3})+$/.test(d))return null;
 d=d.replace(/[.,]/g,"");}else if(dots+commas===1){const grouped=/^[1-9]\d{0,2}[.,]\d{3}$/.test(d)&&!suffix&&!m[3],all=d.replace(/[.,]/,"");
 d=grouped&&(commas||whole)&&!(Number(all)>most)?all:d.replace(",",".");}
@@ -2293,7 +2299,7 @@ setUse(Object.assign(next,{plan}),l.row.short+": "+l.text+".");}
 let form=null;
 function buildForm(){const u=()=>state.use,one=(key,more)=>numberField(Object.assign({key,get:()=>u()[key],set:v=>setUse({[key]:v})},more));
 const f={};
-f.name=textField({key:"name",label:"Name of the use case",placeholder:"For example: support assistant",get:()=>u().name,set:v=>setUse({name:v})});
+f.name=textField({key:"name",label:"Name of the use case",placeholder:"For example: support bot",get:()=>u().name,set:v=>setUse({name:v})});
 f.task=choiceField({key:"task",label:"What does one request do?",term:"task_class",cards:true,get:()=>u().task,set:chooseTask,options:D.grading.map(g=>({value:g.code,title:g.name,text:TASK_EXAMPLE[g.code],note:profile(g)}))});
 f.tokens_in=one("tokens_in",{label:"Input tokens per request",term:"token",whole:true,hint:"Prompt, history and documents together."});
 f.tokens_out=one("tokens_out",{label:"Output tokens per request",whole:true,term:"reasoning",hint:"Including hidden reasoning tokens."});

@@ -241,7 +241,8 @@ table does not hold every grid.
   entered embodied share lies far above its usual range.
 - New tests cover the validation rules, the data inside the page, the documents, the page
   logic, the workbook, and the published page in a browser. The browser tests also check
-  the use by keyboard, the layout from phone to desktop, and accessibility with axe-core.
+  the use by keyboard, accessibility with axe-core, and the layout from phone to desktop,
+  in the standard font of the system and in a wide one.
 - `python3 tests/stated.py` writes the numbers of today's tables into the sentences of the
   documents that state them. A test fails while one of them is out of date.
 - **Stricter validation.** The build now refuses a bound that is too narrow on one side and
