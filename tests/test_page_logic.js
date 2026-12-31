@@ -243,6 +243,12 @@ test("A link that another program has changed", t => {
   numbers.split("&").forEach((part, i, all) => { const [key, value] = part.split("="), before = all.slice(0, i).join("&"); if (!i || key === "v" || !(value && isFinite(value))) return; seen.push(key);
     for (let n = before.length + key.length + 3; n <= before.length + 1 + part.length; n++) t.same(page.decodeUseCase(numbers.slice(0, n)).use, page.decodeUseCase(before + "&n=N").use, "a number that is cut off: " + key); });
   t.same(seen.sort().join(" "), "a c ci ew mci oe oh ol po pue q ti to u wue xcache xoutput_length", "the numbers of a link");
+  // The start of a name can be the name of another model: GPT-5.4 of GPT-5.4 mini. What cannot be mistaken stays.
+  const longer = D.models.map(m => m.model).filter(name => D.models.some(m => m.model !== name && name.indexOf(m.model) === 0)), start = name => D.models.map(m => m.model).filter(x => x !== name && name.indexOf(x) === 0);
+  t.ok(longer.length > 5, "names that begin with another one"); longer.forEach(name => start(name).forEach(part => ["m", "xright_size", "xsparse"].forEach(key => {
+    const before = key === "m" ? "n=N" : "n=N&m=" + encodeURIComponent(name) + "&t=S", want = page.decodeUseCase(before), got = page.decodeUseCase(before + "&" + key + "=" + encodeURIComponent(part)); t.same([got.use, got.notices], [want.use, want.notices], key + " cut off in " + name); })));
+  const sure = D.models.map(m => m.model).find(name => !D.models.some(m => m.model !== name && m.model.indexOf(name) === 0) && name !== D.defaults.model); t.same(page.decodeUseCase("n=N&m=" + encodeURIComponent(sure)).use.model, sure, "a name that begins no other one is whole");
+  t.same(page.decodeUseCase("n=N&m=" + encodeURIComponent(full.model) + "&r=India&xclean_region=Norway").use.plan, { clean_region: "Norway" }, "a region at the cut is whole");
   // The answers stay answers, wherever the end is lost behind them.
   const link = page.encodeUseCase(full), answered = link.indexOf("&fr=10-") + 7;
   for (let n = answered; n <= link.length; n++) { const got = page.decodeUseCase(link.slice(0, n)); t.same([got.use.frugality, got.use.requests, got.notices.filter(x => x !== LATE && !/^The plan in|review date belongs|version/.test(x))], [[true, false, null], 250000, []], "the answers in a link that is cut off behind them"); }
@@ -527,7 +533,7 @@ test("Which model a measure names", t => {
 });
 test("What a measure says", t => {
   const lever = (id, patch) => page.leversFor(run(patch)).find(l => l.id === id), closed = page.CURRENT.find(m => m.openness === "closed" && m.reasoning === "no") || page.CURRENT.find(m => m.openness === "closed"), open = page.CURRENT.find(m => m.openness === "open" && m.reasoning === "no"), always = page.CURRENT.find(m => m.reasoning === "always");
-  const disclosed = own("x", { tier: "T2", lo: 0.3, hi: 0.8 }), guess = { model: page.OWN, own_model: page.classEstimate("Mid") }, clean = page.CLEANEST, here = { region: page.OWN, own_region: { label: "Our grid", ci: 400, ewif: 1 } };
+  const disclosed = own("x", { tier: "T2", lo: 0.3, hi: 0.8 }), guess = { model: page.OWN, own_model: page.classEstimate("Mid") }, standard = D.class_estimates.find(m => m.cls === "Mid"), clean = page.CLEANEST, here = { region: page.OWN, own_region: { label: "Our grid", ci: 400, ewif: 1 } };
   [["cache", { tokens_in: 0 }, "There is no input to cache."], ["cache", { cache: 0.8 }, "The cached share is already 80% or more."], ["output_length", { tokens_out: 1 }, "The output is already minimal."], ["reasoning_budget", { tokens_out: 2000, task: "R" }, "This use case has no long reasoning output to cap."], ["clean_region", { region: clean.region }, "This is already the cleanest grid in the table."],
     ["right_size", own("x"), "Your own figure has no capability class. Look for a smaller model on the Compare page."], ["sparse", own("x"), "Your own figure has no capability class to search in."], ["meter", own("x"), "This figure is already a measurement."], ["disclosure", own("x"), "This figure is already a measurement."], ["disclosure", disclosed, "The provider already discloses this figure."],
     ["meter", { model: closed.model }, "Closed weights: only the provider can meter this model (§4.8)."], ["meter", guess, "Find out first which model this is."], ["meter", disclosed, ""], ["meter", { model: open.model }, ""], ["disclosure", { model: closed.model }, ""], ["disclosure", guess, ""]]
@@ -555,7 +561,7 @@ test("What a measure says", t => {
   t.ok(list.every((o, i) => !i || list[i - 1].lever.comparable > o.lever.comparable || (list[i - 1].lever.comparable === o.lever.comparable && list[i - 1].saves >= o.saves)), "and the largest one comes first");
   const ask = patch => page.disclosureRequest(run(patch)).split("\n"), last = patch => ask(patch).pop();
   t.same([ask(guess)[0], ask(own("Our model"))[0]], ["Request for environmental data: the model behind your service", "Request for environmental data: Our model"], "who is asked for what");
-  t.same([last(own("x", { lo: 0.4123, hi: 0.6123 })), last(own("x", { source: "" })), last(guess)], ["Today our assessment uses 0.5 Wh per 1,000 output tokens (0.41 to 0.61). Source: Meter log.", "Today our assessment uses 0.5 Wh per 1,000 output tokens (0.4 to 0.6).", "Today our assessment has to use a placeholder with bounds from one third to three times the central value, because no figure has been published."], "what the assessment uses today");
+  t.same([last(own("x", { lo: 0.4123, hi: 0.6123 })), last(own("x", { source: "" })), last(guess)], ["Today our assessment uses 0.5 Wh per 1,000 output tokens (0.41 to 0.61). Source: Meter log.", "Today our assessment uses 0.5 Wh per 1,000 output tokens (0.4 to 0.6).", "Today our assessment uses a placeholder of " + page.sig(standard.e_out) + " Wh per 1,000 output tokens (" + page.sig(standard.lo, 2) + " to " + page.sig(standard.hi, 2) + "), because no figure has been published."], "what the assessment uses today");
 });
 
 finish("page logic", 30000);

@@ -123,14 +123,14 @@ PATTERN = re.compile(r"/(?:[^/\\\[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+/[a-z]*")
 # After these a slash opens a regular expression. After a value it divides.
 OPENS_AFTER = set("(,=:[!&|?{;+-*/%~^<>") | {"", "return", "typeof", "case", "in", "else", "do"}
 # No statement ends after the first signs or before the second ones, so a line
-# break there means nothing. The others stay: one statement stands on one line.
+# break there means nothing.
 GOES_ON, STILL_ON = set("(,[{=:?&|+*<>"), set(".,)]}?:&|")
-STYLE = re.compile(TEXT + r"|(?P<end>\s*;?\s*\}\s*)|(?P<sign>\s*[{;,]\s*)|(?P<colon>:\s+)|(?P<blank>\s+)")
+STYLE = re.compile(TEXT + r"|(?P<end>\s*;?\s*\}\s*)|(?P<sign>\s*[{;,>]\s*)|(?P<colon>:\s+)|(?P<blank>\s+)")
 
 
-def squeeze_script(text):
+def squeeze_script(text, names=()):
     out, heads, head, before, last, gap, at = [], [], False, "", "", "", 0
-    const = [False]     # for each open bracket: does its statement begin with "const"?
+    const = [False]     # for each open bracket: does its statement begin with "const" or "let"?
     while at < len(text):
         match = TOKEN.match(text, at)
         kind, token = match.lastgroup, match.group(0)
@@ -143,14 +143,25 @@ def squeeze_script(text):
         if kind in ("blank", "comment"):
             gap = "\n" if "\n" in gap + token else " "
             continue
-        # "const a = 1; const b = 2;" is one statement: "const a = 1, b = 2;".
-        if token == "const" and last == ";" and const[-1]:
-            out[-1], last, gap = ",\n" if gap == "\n" else ",", ",", ""
+        # "const a = 1; const b = 2;" is one statement. "const" guards the source
+        # against a second value. In the page the shorter "let" does the same.
+        declares = token in ("const", "let") and last != "."
+        if declares and last == ";" and const[-1]:
+            out[-1], last, gap = ",\n" if gap == "\n" and len(const) == 1 else ",", ",", ""
             continue
-        # A line break can end a statement, so most of them stay. A blank stays
-        # where two words, or two signs like "+ +", would grow together.
-        ends = gap == "\n" and last and last not in GOES_ON and token not in STILL_ON
-        const[-1] = last != "." if token == "const" else const[-1] and last != ";" and not ends
+        token = "let" if declares else token
+        # "!0" says true and "!1" says false. A name before a colon stays as it is.
+        if token in ("true", "false") and last != "." and not re.match(r"\s*:", text[at:at + 40]):
+            token = "!0" if token == "true" else "!1"
+        # The last statement of a block needs no semicolon, unless it is an empty one: "for (…);".
+        if token == "}" and last == ";" and not (before == ")" and head):
+            out.pop()
+        # A line break can end a statement, so it stays, unless a semicolon has
+        # ended it already. Outside of all brackets each statement has its own
+        # line. A blank stays where two words, or two signs like "+ +", would
+        # grow together.
+        ends = gap == "\n" and last and last not in GOES_ON and token not in STILL_ON and (last != ";" or len(const) == 1)
+        const[-1] = declares or (const[-1] and last != ";" and not ends)
         if ends:
             out.append("\n")
         elif gap and (re.match(r"\w\w|\+\+|--|//|\d\.", last[-1:] + token[0]) or "$" in (last[-1:], token[0])):
@@ -166,12 +177,53 @@ def squeeze_script(text):
         elif token == ")":
             head = bool(heads) and heads.pop()
         before, last, gap = last, token, ""
-    return "".join(out)
+    return "".join(shorten(out, names))
+
+
+# The names of functions and constants are written to be read, and the longer
+# ones stand in the page a hundred times. There they get two signs. Which two
+# depends on the name alone, so a new function does not rename the others.
+LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+SHORT = [a + b for a in LETTERS for b in LETTERS + "0123456789"]
+# After these a "{" opens a block. After anything else it opens an object.
+BLOCK_AFTER = {"", ")", ";", "{", "}", "else", "do", "try", "finally"}
+
+
+def shorten(out, names):
+    """The pieces of a script with short names. A local variable that has the
+    name of a function gets the same short name, so it still hides the function.
+    A property keeps its name. Where one word is both a property and a value, as
+    in "{ name }", nothing is renamed."""
+    places = [i for i, token in enumerate(out) if token.strip()]
+    tokens = [out[i].strip() for i in places]
+    found, both, inside = [], set(), [False]     # for each open bracket: does it belong to an object?
+    for n, token in enumerate(tokens):
+        last, then = tokens[n - 1] if n else "", tokens[n + 1] if n + 1 < len(tokens) else ""
+        if token in ("(", "[", "{"):
+            inside.append(token == "{" and last not in BLOCK_AFTER and tokens[max(0, n - 2):n] != ["=", ">"])
+        elif token in (")", "]", "}") and len(inside) > 1:
+            inside.pop()
+        elif token in names and (last != "." or tokens[max(0, n - 3):n] == ["."] * 3):
+            opens = last in ("{", ",", "")
+            if opens and then == ":" and inside[-1]:
+                continue
+            if then == ":" and (opens or last in (";", "}")) or (inside[-1] and opens and then in (",", "}", "=", "(")):
+                both.add(token)
+            found.append((places[n], token))
+    taken = {token for token in tokens if re.fullmatch(r"[\w$]+", token)} | {"do", "if", "in", "of", "as"}
+    short = {}
+    for name in sorted({token for _, token in found if len(token) > 2} - both):
+        at = int.from_bytes(hashlib.sha256(name.encode("utf-8")).digest()[:4], "big")
+        short[name] = next(s for s in (SHORT[(at + i) % len(SHORT)] for i in range(len(SHORT))) if s not in taken)
+        taken.add(short[name])
+    for i, token in found:
+        out[i] = short.get(token, token)
+    return out
 
 
 def squeeze_style(text):
     def sub(match):
-        return {"text": match.group(0), "end": "}\n", "sign": match.group(0).strip(), "colon": ":", "blank": " "}[match.lastgroup]
+        return {"text": match.group(0), "end": "}", "sign": match.group(0).strip(), "colon": ":", "blank": " "}[match.lastgroup]
     return STYLE.sub(sub, re.sub(TEXT + r"|/\*.*?\*/", lambda m: m.group("text") or " ", text, flags=re.S)).strip()
 
 
@@ -198,15 +250,15 @@ def build():
     parts = modules()
     # "</script>" or "<!--" inside a string would end or change the inline block.
     blob = compact(pack(data)).replace("<", "\\u003c")
-    app = "\n".join(read("js", name + ".js") for name in parts["logic"] + parts["view"])
-    small = squeeze_script(app)
+    app = "\n".join(["const D = unpack(window.GAIA_DATA);"] + [read("js", name + ".js") for name in parts["logic"] + parts["view"]])
+    small = squeeze_script(app, set(re.findall(r"^(?:async )?(?:const|let|function) ([\w$]+)", app, re.M)))
     if "`" in app or re.search(r"</script|<!--", app + small, re.I):
         raise SystemExit("build_site.py: web/js must not contain a template literal, </script or <!--")
     fill = {
         "CSS": squeeze_style("\n".join(read("css", name + ".css") for name in parts["css"])),
         "THEME_JS": squeeze_script(read("js", "theme.js")),
         "DATA": "window.GAIA_DATA = " + blob + ";",
-        "JS": '(function () {\n"use strict";\nconst D = unpack(window.GAIA_DATA);\n' + small + "\n})();",
+        "JS": '(function () {\n"use strict";\n' + small + "\n})();",
         "VERSION": tables.VERSION, "VERSION_DATE": tables.VERSION_DATE,
         "REGION_COUNT": str(len(data["regions"])),
     }

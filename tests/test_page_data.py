@@ -303,7 +303,8 @@ def closed(checks, text, page):
         hit = re.search(call, code)
         checks("no script uses %s" % call, not hit, code[hit.start() - 60:hit.end() + 60] if hit else "")
     size = len(text.encode("utf-8"))
-    checks("the page weighs at most %d bytes" % BUDGET, size <= BUDGET, "%d bytes" % size)
+    checks("the page weighs at most %d bytes" % BUDGET, size <= BUDGET, "%d bytes. ROADMAP.md step 0.7 sets this budget. "
+           "Make room in the page. If new rows of a table need more, say so in the pull request, so that the maintainer decides" % size)
     checks("no placeholder is left", not re.search(r"\{\{[A-Z_]+\}\}", text))
     local = [a["href"] for t, a in page.tags if t == "a" and not re.match(r"#|https?:|mailto:", a.get("href", "#"))]
     checks("the page links to the workbook", "GAIA_Assessment_Tool.xlsx" in local, str(local))
@@ -378,20 +379,46 @@ SCRIPTS = [
     ("return\n(a)", "return\n(a)"),
     ("a\n++b\nc--\nd", "a\n++b\nc--\nd"),
     ("a +\n+b", "a+ +b"),
-    ("if (a) {\n  b(1,\n    2);\n  c\n}\nd", "if(a){b(1,2);\nc}\nd"),
+    ("if (a) {\n  b(1,\n    2);\n  c\n}\nd", "if(a){b(1,2);c}\nd"),
+    ("f(() => {\n  const a = 1;\n  const b = 2;\n  c();\n  d()\n  e();\n});\ng();", "f(()=>{let a=1,b=2;c();d()\ne()});\ng();"),
+    # The last semicolon of a block goes, but not the one that is all a loop does.
+    ("() => { a(); b(); };\nif (c) { return; }", "()=>{a();b()};\nif(c){return}"),
+    ("{ for (;;); } { while (a()); } { if (b);\n}", "{for(;;);}{while(a());}{if(b);}"),
+    ("{ f(a);\n}\n{ if (b) f(a); }", "{f(a)}\n{if(b)f(a)}"),
+    ("return true || a.true, { true: false, b: true } ? false : true;", "return!0||a.true,{true:!1,b:!0}?false:!0;"),
+    ("x = true\n  && 'true'; case false: y", "x=!0&&'true';case false:y"),
     ("a =>\n  b\n    .c(d &&\n e\n || f)\n[g]", "a=>b.c(d&&e||f)\n[g]"),
     ('x = {\n  y: "z"\n}\nw', 'x={y:"z"}\nw'),
-    # Neighbours with "const" become one statement, and only they.
-    ("const a = 1;\nconst b = 2, c = 3; const d = 4;\ne", "const a=1,\nb=2,c=3,d=4;\ne"),
-    ("const a = () => { const b = 1; const c = [b]; return c; };\nconst d = { e: 1 };", "const a=()=>{const b=1,c=[b];return c;},\nd={e:1};"),
-    ("a();\nconst b = 1;\nc();\nconst d = 2;", "a();\nconst b=1;\nc();\nconst d=2;"),
-    ("const a = 1\nb();\nconst c = 2;", "const a=1\nb();\nconst c=2;"),
-    ("a.const = 1;\nconst b = 2;", "a.const=1;\nconst b=2;"),
-    ("for (const a of b) c(a);\nconst d = 1;", "for(const a of b)c(a);\nconst d=1;"),
-    ("let a = 1;\nconst b = 2;\nlet c = 3;", "let a=1;\nconst b=2;\nlet c=3;"),
+    # Neighbours with "const" or "let" become one statement, and only they.
+    ("const a = 1;\nconst b = 2, c = 3; const d = 4;\ne", "let a=1,\nb=2,c=3,d=4;\ne"),
+    ("const a = () => { const b = 1; const c = [b]; return c; };\nconst d = { e: 1 };", "let a=()=>{let b=1,c=[b];return c},\nd={e:1};"),
+    ("a();\nconst b = 1;\nc();\nconst d = 2;", "a();\nlet b=1;\nc();\nlet d=2;"),
+    ("const a = 1\nb();\nconst c = 2;", "let a=1\nb();\nlet c=2;"),
+    ("a.const = 1;\nconst b = 2;", "a.const=1;\nlet b=2;"),
+    ("const a = b.let; const { c } = a;\nconst [d] = c;", "let a=b.let,{c}=a,\n[d]=c;"),
+    ("for (const a of b) c(a);\nconst d = 1;", "for(let a of b)c(a);\nlet d=1;"),
+    ("let a;\nconst b = 2;\nlet c = 3;", "let a,\nb=2,\nc=3;"),
+]
+# Functions and constants get short names. "#list" stands for the one that "list" gets.
+SHORTER = [
+    ("const list = 1;\nconst o = { list: list, b: list, c: a.list, d: a?.list };", "let #list=1,\no={list:#list,b:#list,c:a.list,d:a?.list};"),
+    ("f(...list, [...list], b => list, { ...list });", "f(...#list,[...#list],b=>#list,{...#list});"),
+    ("x = a ? list : b ? c : list;\ny = { z: a ? list : 1 };", "x=a?#list:b?c:#list;\ny={z:a?#list:1};"),
+    ("function list(a) { list(); }\nif (a) { list(); } else { list(1); }\nb(() => { list(); });", "function #list(a){#list()}\nif(a){#list()}else{#list(1)}\nb(()=>{#list()});"),
+    ("list('list', /list/, list.list);", "#list('list',/list/,#list.list);"),
+    ("switch (a) { case list: list(); }", "switch(a){case #list:#list()}"),
+    # A variable with the same name hides the function, also in the page.
+    ("function other(list) { let a = 1, list = 2, b; list = [a, list, b]; return list; }\nlist();", "function #other(#list){let a=1,#list=2,b;#list=[a,#list,b];return #list}\n#list();"),
+    # One word that is a property and a value at once keeps its name everywhere, and so does a label.
+    ("const list = 1;\nconst o = { list };\nother(list);", "let list=1,\no={list};\n#other(list);"),
+    ("const { a, list } = b;\nlist(a);", "let{a,list}=b;\nlist(a);"),
+    ("function other({ a, list = 1 }) { return list; }", "function #other({a,list=1}){return list}"),
+    ("const o = { list() { return 1; } };\nlist();", "let o={list(){return 1}};\nlist();"),
+    ("a();\nlist: for (;;) { other(); break list; }", "a();\nlist:for(;;){#other();break list}"),
+    ("const ab = 1;\nab();", "let ab=1;\nab();"),
 ]
 STYLES = [
-    ('a { content: "} /* x */ ;  " ; }  /* note */\nb  >  c { d: 1px  2px }', 'a{content:"} /* x */ ;  "}\nb > c{d:1px 2px}'),
+    ('a { content: "} /* x */ ;  " ; }  /* note */\nb  >  c { d: 1px  2px }', 'a{content:"} /* x */ ;  "}b>c{d:1px 2px}'),
     ("a::before { content: ' ;  } ' ; margin: 0/**/1px }", "a::before{content:' ;  } ';margin:0 1px}"),
 ]
 
@@ -404,6 +431,23 @@ def squeezed(checks):
     for source, want in STYLES:
         got = build_site.squeeze_style(source)
         checks("the style %r" % source, got == want, got)
+    names = {"list", "other", "ab"}
+    for source, want in SHORTER:
+        got, seen = build_site.squeeze_script(source, names), set()
+        pattern = re.sub(r"\\#(\w+)", lambda m: "(?P=%s)" % m[1] if m[1] in seen else seen.add(m[1]) or "(?P<%s>[a-zA-Z]\\w)" % m[1], re.escape(want))
+        checks("short names in the script %r" % source, re.fullmatch(pattern, got), got)
+    alone, both = build_site.shorten(["list"], {"list"})[0], build_site.shorten(["other", " ", "list"], {"list", "other"})
+    checks("another function changes no short name", both[2] == alone != both[0], str(both))
+    got = build_site.squeeze_script("list(%s);" % alone, names)
+    checks("a short name is none that the script has", re.fullmatch(r"([a-zA-Z]\w)\(%s\);" % alone, got) and not got.startswith(alone), got)
+    # In the page, a function that is called by its long name has that name.
+    script, code = read_text("index.html").rpartition("<script>")[2], "\n".join(read_text("web", "js", f) for f in os.listdir(os.path.join(ROOT, "web", "js")) if f != "theme.js")
+    long = {n for n in re.findall(r"^(?:async )?(?:const|let|function) (\w{3,})", code, re.M)}
+    script = re.sub(build_site.TEXT, '""', script)
+    kept = {n for n in long if re.search(r"(?:function |let |,\n)%s\b" % n, script)}
+    lost = {n for n in long - kept if re.search(r"(?<![\w.$])%s\(" % n, script)}
+    checks("no function of the page is called by a name that it does not have", len(long) > 400 and not lost, str(sorted(lost)))
+    checks("nearly all functions of the page have short names", len(kept) < 20, str(sorted(kept)))
     for source in ("x = {}\n/a/.test(b)", "of / 2"):
         try:
             got = build_site.squeeze_script(source)

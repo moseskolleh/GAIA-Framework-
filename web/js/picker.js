@@ -21,7 +21,7 @@ const modelFacts = m => [m.provider, m.cls && m.cls + " class", m.openness === "
   m.reasoning === "always" ? "always reasons" : null, m.status === "legacy" ? "superseded" : null].filter(Boolean).join(" · ");
 
 const TIER_WORDS = { T1: "Metered on your own deployment", T2: "Published by the provider for its own service", T3: "From a public benchmark, on the same boundary", T4: "Calculated from the size, or a class placeholder" };
-const tierLegend = () => h("p.tierline", null, D.tiers.map(t => h("span", null, tierBadge(t), " " + TIER_NAME[t])));
+const tierLegend = () => h("p.tierline", D.tiers.map(t => h("span", tierBadge(t), " " + TIER_NAME[t])));
 
 /* o: title, current (model name or null), own (the user's own figure), use
    (the use case it is for), listed (only models of the table), onpick(patch).
@@ -34,15 +34,15 @@ function pickModel(o) {
   const list = h("div.plist"), found = h("p.hint", { role: "status" });
   const done = patch => { s.close(); if (patch.model !== OWN) rememberModel(patch.model); o.onpick(patch); };
   const row = m => h("button.prow", { type: "button", tabindex: "-1", "aria-current": m.model === o.current ? "true" : null, onclick: () => done({ model: m.model, own_model: null }) },
-    h("span", null, h("b", null, m.model), h("small", null, modelFacts(m))),
-    h("span.v", null, whText(m.e_out), h("small", null, m.anchored ? "placeholder" : "per 1,000 tokens")), tierBadge(m.tier));
+    h("span", h("b", m.model), h("small", modelFacts(m))),
+    h("span.v", whText(m.e_out), h("small", m.anchored ? "placeholder" : "per 1,000 tokens")), tierBadge(m.tier));
   const mine = o.own && !o.own.cls ? o.own : null, own = () => { s.close(); ownFigure(o); };
   const classes = () => !o.listed && group("I do not know the exact model", D.class_estimates.map(m => h("button.prow", { type: "button", tabindex: "-1", onclick: () => done({ model: OWN, own_model: classEstimate(m.cls) }) },
-    h("span", null, h("b", null, CLASS_HINT[m.cls][0]), h("small", null, CLASS_HINT[m.cls][1])), h("span.v", null, whText(m.e_out), h("small", null, "placeholder")), tierBadge("T4"))),
-  "Take the class that fits best. The bounds run from one third to three times the value.");
+    h("span", h("b", CLASS_HINT[m.cls][0]), h("small", CLASS_HINT[m.cls][1])), h("span.v", whText(m.e_out), h("small", "placeholder")), tierBadge("T4"))),
+  "Take the class that fits best. The bounds are the value divided by " + sig(D.constants.band_t4.value) + " and multiplied by " + sig(D.constants.band_t4.value) + ".");
   const named = m => joined(m.model) === joined(query.value);
   let sure = false;
-  const group = (title, rows, hint) => rows.length > 0 && h("section", null, h("h3", null, title), hint && h("p.hint", null, hint), rows);
+  const group = (title, rows, hint) => rows.length > 0 && h("section", h("h3", title), hint && h("p.hint", hint), rows);
 
   function draw() {
     const q = query.value.trim(), all = q ? findModels(q) : MODELS.slice().sort(latest), now = all.filter(m => m.status === "current");
@@ -76,8 +76,8 @@ function pickModel(o) {
     ev.preventDefault();
     if (by < 0 && rows().indexOf(at) === 0) query.focus(); else step(at, by);
   });
-  add(s.body, [h("div.psearch", null, icon("search"), query), h("label.check", null, legacy, "Show superseded models too"), tierLegend(), found, list]);
-  add(s.foot, o.listed ? h("p.hint", null, "A plan names a model of this list.") : [button(mine ? "Edit my own figure" : "Enter my own figure", own, { icon: "edit" }), h("p.hint", null, mine ? "“" + (mine.label || "My own figure") + "”, " + whText(mine.e_out) + " per 1,000 output tokens." : "For a model that is not in the list, or one you have metered yourself.")]);
+  add(s.body, [h("div.psearch", icon("search"), query), h("label.check", legacy, "Show superseded models too"), tierLegend(), found, list]);
+  add(s.foot, o.listed ? h("p.hint", "A plan names a model of this list.") : [button(mine ? "Edit my own figure" : "Enter my own figure", own, { icon: "edit" }), h("p.hint", mine ? "“" + (mine.label || "My own figure") + "”, " + whText(mine.e_out) + " per 1,000 output tokens." : "For a model that is not in the list, or one you have metered yourself.")]);
   draw();
   query.focus();
 }
@@ -144,11 +144,11 @@ function ownFigure(o) {
     Object.keys(sets).forEach(k => sets[k].forEach(x => { x.node.hidden = k !== v.way; x.sync(problems); }));
     sets.meter[4].node.hidden = v.way !== "meter" || v.boundary !== "facility";
     redraw(outcome, !f ? (problems.length ? "Correct the marked field to see the figure." : "Fill in the fields above to see the figure.")
-      : [h("b", null, whText(f.e_out) + " per 1,000 output tokens"), odd ? ". No server is anywhere near this, so check the units." : " (" + sig(f.lo, 2) + " to " + sig(f.hi, 2) + "), " + f.tier + " " + TIER_NAME[f.tier].toLowerCase()],
-    f && !odd && v.way === "meter" && v.boundary === "facility" && v.pue !== place.pue && h("p", null, "The data centre of this use case gets the PUE of the reading, " + sig(v.pue) + "."));
+      : [h("b", whText(f.e_out) + " per 1,000 output tokens"), odd ? ". No server is anywhere near this, so check the units." : " (" + sig(f.lo, 2) + " to " + sig(f.hi, 2) + "), " + f.tier + " " + TIER_NAME[f.tier].toLowerCase()],
+    f && !odd && v.way === "meter" && v.boundary === "facility" && v.pue !== place.pue && h("p", "The data centre of this use case gets the PUE of the reading, " + sig(v.pue) + "."));
     use.disabled = !f || odd;
   }
-  add(s.body, [way.node, h("div.grid2", null, Object.keys(sets).map(k => sets[k].map(f => f.node))), outcome, h("div.grid2", null, label.node, source.node)]);
+  add(s.body, [way.node, h("div.grid2", Object.keys(sets).map(k => sets[k].map(f => f.node))), outcome, h("div.grid2", label.node, source.node)]);
   add(s.foot, [use, button("Cancel", s.close)]);
   draw();
   (way.node.querySelector("input:checked") || way.node).focus();

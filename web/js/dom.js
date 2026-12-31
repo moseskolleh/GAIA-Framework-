@@ -20,12 +20,12 @@ function add(node, kids) {
   });
   return node;
 }
-/* h("button.btn.primary", { type: "button", onclick: save }, "Save") */
+/* h("button.btn.primary", { type: "button", onclick: save }, "Save"), or without attributes h("p.hint", "Saved.") */
 const AS_PROPERTY = ["value", "checked", "disabled", "hidden", "open", "selected"];
-function h(tag, attrs, ...kids) {
-  const parts = tag.split("."), node = document.createElement(parts[0]);
+function h(tag, ...kids) {
+  const parts = tag.split("."), node = document.createElement(parts[0]), attrs = kids[0] && kids[0].constructor === Object ? kids.shift() : {};
   if (parts.length > 1) node.className = parts.slice(1).join(" ");
-  Object.keys(attrs || {}).forEach(k => {
+  Object.keys(attrs).forEach(k => {
     const v = attrs[k];
     if (v === null || v === undefined) return;
     if (k.slice(0, 2) === "on") node.addEventListener(k.slice(2), v);
@@ -55,7 +55,7 @@ function icon(name) {
   return s;
 }
 /* A button that opens a list has the arrow of the lists beside it. */
-const listButton = (attrs, ...inside) => h("button.cellbtn", Object.assign({ type: "button" }, attrs), h("span", null, inside), icon("chevron"));
+const listButton = (attrs, ...inside) => h("button.cellbtn", Object.assign({ type: "button" }, attrs), h("span", inside), icon("chevron"));
 /* idle: there is nothing to do now, but the control keeps the focus.
    twin: the same word on two buttons that stand in for each other. */
 const button = (label, onclick, o) => h("button.btn" + (o && o.kind ? "." + o.kind : ""), {
@@ -78,10 +78,11 @@ function giveFocus(node) {
   if (node.matches(":focus-visible")) node.scrollIntoView({ block: "nearest" });
 }
 /* A message or a bar that comes up at the lower edge must not cover what has
-   the focus. What someone has scrolled away from stays away. */
-function uncover() {
-  const node = document.activeElement, r = node.getBoundingClientRect();
-  if (node.matches(":focus-visible") && r.bottom > 0 && r.top < innerHeight) node.scrollIntoView({ block: "nearest" });
+   the focus. What it does not cover stays where it is, and so does what someone
+   has scrolled away from. */
+function uncover(by) {
+  const node = document.activeElement, r = node.getBoundingClientRect(), c = by.getBoundingClientRect();
+  if (node.matches(":focus-visible") && r.bottom > c.top && r.top < innerHeight && r.right > c.left && r.left < c.right) node.scrollIntoView({ block: "nearest" });
 }
 /* Gives the focus to the first of these controls that is still there, or to
    its twin. In a closed menu that is the button of the menu. The heading of
@@ -111,7 +112,7 @@ function redraw(box, ...kids) {
    for messages of its own. A screen reader only speaks what arrives in a place
    that was there before. */
 const surface = () => topDialog() || document.body;
-const messages = () => h("div.messages", null, h("div.toasts", { role: "status" }), h("p.sr.live", { "aria-live": "polite" }));
+const messages = () => h("div.messages", h("div.toasts", { role: "status" }), h("p.sr.live", { "aria-live": "polite" }));
 const placeFor = name => surface().querySelector(":scope > .messages > ." + name);
 
 let liveTimer = 0;
@@ -158,16 +159,16 @@ function toast(text, undo, from) {
   const away = ev => { if (!box.contains(ev.target)) visited = true; };
   endToast = () => { stop(); document.removeEventListener("keydown", tab, true); document.removeEventListener("pointerdown", away, true); box.textContent = ""; endToast = () => {}; };
   box.appendChild(h("div.toast", { onmouseenter: stop, onmouseleave: later, onfocusin: stop, onfocusout: later },
-    h("span", null, text),
+    h("span", text),
     undo && h("button.link", { type: "button", onclick: () => { endToast(); const said = undo(); focusAgain([from, last]); if (said) toast(said); else announce("Undone."); } }, "Undo"),
     h("button.x", { type: "button", "aria-label": "Close message", onclick: close }, icon("close"))));
   document.addEventListener("keydown", tab, true); document.addEventListener("pointerdown", away, true);
   document.documentElement.style.setProperty("--message", box.offsetHeight + "px");
-  uncover();
+  uncover(box);
   later();
 }
 function callout(kind, ...kids) {
-  return h("div.callout" + (kind ? "." + kind : ""), null, icon(kind ? "warn" : "info"), h("div", null, kids));
+  return h("div.callout" + (kind ? "." + kind : ""), icon(kind ? "warn" : "info"), h("div", kids));
 }
 
 /* ------------------------------------------------------------------ files */
@@ -208,7 +209,7 @@ let sheets = 0;
 function sheet(title, o) {
   const opt = o || {}, id = "sheet-" + (++sheets), box = h("dialog.sheet" + (opt.wide ? ".wide" : ""), { "aria-labelledby": id }), body = h("div.sheet-body"), foot = h("div.sheet-foot");
   const from = document.activeElement;
-  add(box, [h("div.sheet-head", null, h("h2", { id, tabindex: "-1" }, title), h("button.iconbtn", { type: "button", "aria-label": "Close", onclick: () => box.close() }, icon("close"))), body, messages(), foot]);
+  add(box, [h("div.sheet-head", h("h2", { id, tabindex: "-1" }, title), h("button.iconbtn", { type: "button", "aria-label": "Close", onclick: () => box.close() }, icon("close"))), body, messages(), foot]);
   box.addEventListener("close", () => {
     if (box.querySelector(".toast")) endToast();
     box.remove();
@@ -238,7 +239,7 @@ function explain(at, g) {
   const old = byId("explain"), again = old && old.owner === at;
   if (old) old.shut();
   if (again) return;
-  const box = h("div.explain", { id: "explain" }, h("b", null, g.term + (g.short ? " (" + g.short + ")" : "")), " ", g.text);
+  const box = h("div.explain", { id: "explain" }, h("b", g.term + (g.short ? " (" + g.short + ")" : "")), " ", g.text);
   box.owner = at;
   box.shut = () => {
     box.remove(); at.setAttribute("aria-expanded", "false"); at.removeAttribute("aria-describedby");
@@ -277,15 +278,15 @@ function table(caption, head, rows, o) {
   const opt = o || {}, stack = opt.stack || head.length > 3, cols = head.map(c => typeof c === "object" ? c : { label: c }), role = name => stack ? name : null;
   // Only a word that no column can hold, such as a web address, may be cut.
   const long = v => /\S{23}/.test(v) ? "long" : null;
-  const cell = (v, i) => i || opt.plain ? h("td", { class: cols[i].num ? "num" : /^\d{4}-\d\d/.test(v) ? "date" : long(v), role: role("cell"), "data-label": stack ? cols[i].label : null }, stack ? h("div", null, v) : v)
+  const cell = (v, i) => i || opt.plain ? h("td", { class: cols[i].num ? "num" : /^\d{4}-\d\d/.test(v) ? "date" : long(v), role: role("cell"), "data-label": stack ? cols[i].label : null }, stack ? h("div", v) : v)
     : h("th", { scope: "row", role: role("rowheader"), class: long(v) }, v);
   return scroller(caption, h("table" + (opt.cls ? "." + opt.cls : "") + (stack ? ".stacked" : ""), { role: role("table") },
-    h("caption" + (opt.caption ? "" : ".sr"), null, caption),
+    h("caption" + (opt.caption ? "" : ".sr"), caption),
     h("thead", { role: role("rowgroup") }, h("tr", { role: role("row") }, cols.map(c => h("th", { scope: "col", role: role("columnheader"), class: c.num ? "num" : null }, c.label)))),
     h("tbody", { role: role("rowgroup") }, rows.map(r => h("tr", { role: role("row") }, r.map(cell))))));
 }
 
-const gradeChip = (letter, big) => h("span.grade.g-" + letter + (big ? ".big" : ""), null, h("span.sr", null, "Grade "), letter);
+const gradeChip = (letter, big) => h("span.grade.g-" + letter + (big ? ".big" : ""), h("span.sr", "Grade "), letter);
 /* Four steps, more filled in for better evidence. The label always says it too. */
 function tierBadge(tier) {
   const n = 5 - Number(tier[1]);

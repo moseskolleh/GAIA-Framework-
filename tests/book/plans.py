@@ -17,7 +17,7 @@ from gaia import engine, tables
 from gaia.workbook import compare, mitigation, report, usage
 
 from book.base import (
-    DASH, FACILITIES, FILE, GLOBAL, MODELS, REGIONS, SCOPES, TASKS, assess, basis, bounds, change, draw, figures, half_up, label,
+    DASH, FACILITIES, FILE, GLOBAL, MODELS, REGIONS, SCOPES, TASKS, agree, assess, basis, bounds, change, draw, either, figures, half_up, label,
     on_rows, rows_of, same, three, tokens_of)
 from book.cases import LIMITS, on_assessment
 
@@ -41,6 +41,15 @@ def scenarios(checks, part):
     r, own, shared = random.Random(300 + part), compare.OWN, compare.SHARED
     for key, words in COMPARE_HEADS.items():
         same(checks, "Compare: label of %s" % key, words, label("Scenario Compare", "A%d" % compare.ROW[key]))
+    # Two sentences that readers had asked for. The first is short, because its cell is narrow.
+    model, get = tables.DEFAULTS["model"], lambda run, o, key: run["Scenario Compare", compare.cell(o, key)]
+    run = FILE["model"].run(on_assessment(dict(draw(r, "Nobody 1"), task="Standard")))
+    same(checks, "Compare: a wrong Assessment", ["Correct the Assessment first. Its row 6 says what is wrong."] * 4, [get(run, o, "status") for o in compare.OPTIONS])
+    for requests in (0, 7):
+        run = FILE["model"].run({**on_assessment(dict(draw(r, model), requests=requests)), ("Scenario Compare", "%s%d" % (compare.COLUMNS[2][0], compare.OWN["o_tokens_out"])): 1})
+        same(checks, "Compare: the changes per request and per month are the same with %d requests" % requests, requests > 0, agree(get(run, 2, "d_energy"), get(run, 2, "d_e_month")))
+    note = label("Scenario Compare", "%s%d" % (compare.NOTE, compare.ROW["d_e_month"]))
+    checks("Compare: the note on the change per month says when it differs", "same number of requests, and more than 0" in note, note)
     names, pick = list(MODELS), r.choice
     for n in range(45):
         use = dict(draw(r, pick(names), more=("own",) if n % 2 else ()), requests=pick((1, 900, 1e6)))
@@ -106,7 +115,7 @@ def check_options(checks, name, options, run):
         place, wet = (x == y for x, y in zip(this["open"], one["open"]))
         for key, source, ok in (("d_energy", "energy", sized), ("d_carbon", "carbon", sized and place), ("d_water", "water", sized and wet),
                                 ("d_e_month", "e_month", sized), ("d_c_month", "c_month", sized and place), ("d_w_month", "w_month", sized and wet)):
-            same(checks, "%s: %s" % (here, key), change(res[RESULT_OF[source]], one["res"][RESULT_OF[source]], ok), get(o, key))
+            either(checks, "%s: %s" % (here, key), change(res[RESULT_OF[source]], one["res"][RESULT_OF[source]], ok), get(o, key))
         ranges = [(x["res"]["energy_wh"] * x["res"]["factor_low"], x["res"]["energy_wh"] * x["res"]["factor_high"]) for x in (this, one)]
         meet = ranges[0][0] <= ranges[1][1] and ranges[1][0] <= ranges[0][1]
         words = "Same model" if alike else "Yes" if meet else "No"
@@ -263,6 +272,7 @@ def levers(checks):
         chosen = [x for x in mitigation.ROW if r.random() < (0.5 if i % 7 else 0.15)]
         if i % 6 and "right_size" in chosen and "sparse" in chosen:
             chosen.remove("sparse")
+        chosen = {0: ["meter", "disclosure"], 1: ["batch"], 2: []}.get(i % 23, chosen)            # chance gives these too seldom
         uses.append((use, typed, chosen))
     sent = []
     for use, typed, chosen in uses:
@@ -286,7 +296,7 @@ def levers(checks):
         changes.update({("Mitigation", mitigation.cell(k, "chosen").replace("$", "")): "Yes" if k in chosen else None for k in mitigation.ROW})
         joint += check_levers(checks, "levers %d, %s" % (i, use["model"]), use, typed, page, FILE["model"].run(changes))
     checks("a use case without requests still shows what its measures do together", joint >= 10, str(joint))
-    checks("the plans show every note", len(KINDS) == 5, str(KINDS))
+    checks("the plans show every note", len(KINDS) == 6, str(KINDS))
 
 
 def check_levers(checks, name, use, typed, page, run):
@@ -305,14 +315,12 @@ def check_levers(checks, name, use, typed, page, run):
                 figures(l["narrows"]["from"]), figures(l["narrows"]["to"]))
             checks(here + ": how far the interval narrows", words in get(lever, "note"), get(lever, "note"))
         for key in ("energy", "carbon", "water"):
-            want = DASH
+            wants = [DASH]
             if l["change"] and not l["why"]:
                 x, sized = l["change"][key], l["comparable"] or (kind == "model" and l["value"] == use["model"])
-                want = change(1 + x, 1, sized)
-                if kind in ("tokens", "share") and want == "no change":
-                    want = 0
+                wants = [0 if want == "no change" and kind in ("tokens", "share") else want for want in change(1 + x, 1, sized)]
             shown[lever, key] = get(lever, key)
-            same(checks, "%s: change of %s" % (here, key), want, shown[lever, key])
+            either(checks, "%s: change of %s" % (here, key), wants, shown[lever, key])
         if kind in ("model", "region") and l["change"] and not l["why"] and l["value"] != use["model"]:
             words = l["note"]
             same(checks, here + ": note", words.strip(), get(lever, "note").replace("Only one new model fits into a plan. Keep one of the two measures. ", "").strip())
@@ -328,7 +336,7 @@ def check_levers(checks, name, use, typed, page, run):
         sized = all(moves[x] or shown[x, moved] == "no change" for x in plan if SETS.get(x) in ("model", "region"))
         same(checks, "%s: plan, %s now" % (name, key), now, got[0])
         same(checks, "%s: plan, %s with the levers" % (name, key), DASH if clash else after, got[1])
-        same(checks, "%s: plan, change of %s" % (name, key), DASH if clash else change(after, now, sized), got[2])
+        either(checks, "%s: plan, change of %s" % (name, key), [DASH] if clash else change(after, now, sized), got[2])
     same(checks, name + ": plan, grades", [page["now"]["grade"], DASH if clash else page["after"]["grade"]], [run["Mitigation", "%s%d" % (c, rows["grade"])] for c in "BC"])
     W = report.ROW["levers"]
     counted = [x for x in mitigation.ROW if x in plan]
@@ -340,9 +348,11 @@ def check_levers(checks, name, use, typed, page, run):
     same(checks, name + ": the steps to better evidence", "Steps to better evidence: %s." % " and ".join(steps) if steps else "No step to better evidence is part of the plan." if left
          else "No step to better evidence has been chosen yet.", run["Report", "A%d" % report.ROW["steps"]])
     # The note beside the plan: what is left out, and what the two columns are.
+    proof_of = {x["id"]: x["evidence_type"] for x in tables.mitigation()}
     known = all(moves[x] or shown[x, "carbon"] == "no change" for x in plan if SETS.get(x) in ("model", "region"))
     note = ("Two chosen measures change the model. Only one new model fits into a plan: keep one of the two." if clash
             else "No measure is part of the plan yet, so both columns are the same." if not counted
+            else "The chosen measures bring better evidence and save no energy, so both columns are the same." if all(proof_of[x] == "no saving" for x in plan)
             else "The effect of the chosen measures is not calculated, so both columns are the same." if not set(plan) & set(SETS)
             else "The measures with a calculated effect are taken together, so this can be less than the sum of the single effects." + (
                 "" if known else " The size of one of them is not known, so only the direction is shown."))

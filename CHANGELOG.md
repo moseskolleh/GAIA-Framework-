@@ -34,7 +34,8 @@ result easier to use and to check.
   so, and offers undo. Counts that a person typed stay as they are.
 - **Wrong inputs give a message and no grade.** Version 2.2.0 turned an empty or
   negative number into zero, limited the cached share to 0 to 100% without a word, and
-  went on.
+  went on. On the page a wrong number of requests takes away only the totals, because the
+  grade does not need it.
 - **A file with your usage can be loaded, and a report comes out** (see Web page and
   Workbook below).
 - **Links and saved portfolios of 2.2.0 still open.** In that version the three
@@ -205,14 +206,24 @@ table does not hold every grid.
 
 - Eight views: Estimate, Compare, Portfolio, Act, Report, Models, Method and Data.
 - **Import of usage data**: the usage exports of the OpenAI and Anthropic APIs,
-  OpenTelemetry GenAI traces, and any table once its columns are named. A heading such as
-  "Requests (thousands)" is read in its unit, and the page says so. Tokens written to a
-  prompt cache count as input, and the thinking tokens that Google lists beside the answer
-  count as output. The page names what it leaves out: rows with totals or examples, a second
-  table in the same file, cells that are no number, and columns with counts that it does not
-  use. It says when there is no column for input tokens. It also names a heading with a word
-  that it does not know, and a cell such as 1.250 when the file does not settle whether that
-  is 1,250 or 1.25. The file is read in the browser and is not sent anywhere.
+  OpenTelemetry GenAI traces, and any table once its columns are named.
+  - A unit can stand in the heading, as in "Requests (thousands)", in a title such as "Usage
+    in thousands of tokens", in the line below the headings, or in a cell such as "1.2M".
+  - Tokens written to a prompt cache count as input, and the thinking tokens that Google
+    lists beside the answer count as output.
+  - Rows that add up others are found by their label or by their numbers, also when a table
+    has a sum for each team and one for all of them.
+  - Dates are days, weeks such as 2026-W45, months or times. Rows that begin at midnight in
+    another time zone are days too, also where the clocks change. A count per day is added up
+    only when the rows are days.
+  - The page names what it leaves out: sums, examples, a second table in the same file, cells
+    that are no number, and columns with counts that it does not use. It says when there is no
+    column for input tokens.
+  - It also names a heading with a word that it does not know, and a cell such as 1.250 when
+    the file does not settle whether that is 1,250 or 1.25.
+  - It ends with the sums that it read, so that you can compare them with your file.
+
+  The file is read in the browser and is not sent anywhere.
 - **Compare**: the current estimate against up to four alternatives.
 - **Portfolio**: totals with bounds, a list of what to do first, import and export as CSV
   and JSON, and undo. A list of use cases from a spreadsheet can be loaded too. The page
@@ -234,7 +245,7 @@ table does not hold every grid.
 - A page opened as a file on the computer keeps a second copy of the portfolio in its tab.
   Chromium browsers sometimes show such a page an empty store after a reload.
 - A Content-Security-Policy forbids the page to load anything from the network and to
-  send requests in the background. The page weighs about 349 KB (2.2.0: 263 KB) and has a
+  send requests in the background. The page weighs about 337 KB (2.2.0: 263 KB) and has a
   budget of 350 KB.
 
 ### Tests and build
@@ -244,7 +255,7 @@ table does not hold every grid.
   validation rules and the sheets of the workbook. The page is built from the modules in
   `web/js/` and `web/css/` in the order of `web/modules.json`. They replace one script of
   1,753 lines and one stylesheet of 706. The page stores a value that stands in several rows
-  of a table only once.
+  of a table only once, and its functions have short names there.
 - **Published test vectors.** `tests/vectors/engine-v2.json` holds 230 cases with plain
   inputs, results and a tolerance. A tool that reproduces them implements the method.
 - The three engines are compared on these cases and on every row of the tables, Python and
@@ -252,7 +263,8 @@ table does not hold every grid.
   properties of these use cases.
 - 1,500 random usage tables and 1,500 random lists of use cases go through the import, with
   headings, dates, units and number formats of different programs and languages. What went in
-  has to come out.
+  has to come out. The length of a period is checked for days, weeks and months in ten time
+  zones.
 - The closed form of the preview is compared with 100,000 random draws per case. The
   allowed difference for a bound is 10%, 20% when the region is not known, and 25% when an
   entered embodied share lies far above its usual range.

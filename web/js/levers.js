@@ -259,8 +259,7 @@ function disclosureRequest(e) {
     "6. The market-based emission factor of the electricity, in g CO₂e per kWh, and the instruments behind it.",
     "7. Whether a third party has assured the figures.",
     "",
-    m.anchored
-      ? "Today our assessment has to use a placeholder with bounds from one third to three times the central value, because no figure has been published."
-      : "Today our assessment uses " + sig(m.e_out) + " Wh per 1,000 output tokens (" + sig(m.lo, 2) + " to " + sig(m.hi, 2) + ")" + (m.energy_source === NO_SOURCE ? "." : ". Source: " + m.energy_source + "."),
+    "Today our assessment uses " + (m.anchored ? "a placeholder of " : "") + sig(m.e_out) + " Wh per 1,000 output tokens (" + sig(m.lo, 2) + " to " + sig(m.hi, 2) + ")" +
+      (m.anchored ? ", because no figure has been published." : m.energy_source === NO_SOURCE ? "." : ". Source: " + m.energy_source + "."),
   ].join("\n");
 }

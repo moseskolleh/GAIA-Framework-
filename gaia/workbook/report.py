@@ -164,7 +164,9 @@ def write(book):
     for r in range(5, ROW["end"] + 1):
         if page.ws["%s%d" % (FILTER, r)].value is None:
             page.put("%s%d" % (FILTER, r), "keep", "working")
-    page.finish(area="A1:%s%d" % (LAST, ROW["end"]), landscape=True, freeze="A5", table="%s4:%s%d" % (FILTER, FILTER, ROW["end"]))
+    # The filter hides rows, so where a page ends is not known here. These parts begin on a new page, with their tables.
+    page.finish(area="A1:%s%d" % (LAST, ROW["end"]), landscape=True, freeze="A5", table="%s4:%s%d" % (FILTER, FILTER, ROW["end"]),
+                breaks=[ROW["part_%d" % n] - 1 for n in (2, 4, 7)])
 
 
 def _part(page, n, title):
@@ -310,7 +312,7 @@ def _part_3(page):
         have = "ISNUMBER(%s)" % central
         for column, value in (("B", low), ("C", central), ("D", high)):
             page.put("%s%d" % (column, r), '=IF(%s,%s/%s,"–")' % (have, value, shown), "result_strong" if column == "C" else "result", NUMBER)
-        page.put("E%d" % r, "=IF(%s,%s,%s)" % (have, unit, text("not provided for every use case")), "note")
+        page.put("E%d" % r, "=IF(%s,%s,%s)" % (have, unit, text("not provided for every use case" if key == "market" else DASH)), "note")
         page.put("F%d" % r, '=IF(%s,12*%s/%s,"–")' % (have, central, shown), "result", NUMBER)
         page.height(r, 32 if key == "market" else 18)
     page.digits("B%d:D%d" % (ROW["total_energy"], ROW["total_off"]))

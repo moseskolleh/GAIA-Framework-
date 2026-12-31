@@ -126,7 +126,7 @@ def write(book):
         error=refs.holds_error(INPUT_AREA), words=text("Check this input. Input cells: one of them " + refs.ERROR_HERE),
         own=own, signed=CHAIN.cell("signature"), n=CHAIN.cell("problems"), first=CHAIN.cell("first_problem"),
         notices=CHAIN.cell("notices")), "status")
-    page.height(6, 22)
+    page.height(6, 32)
     page.alert("A5:F6", 'LEFT(%s,2)<>"OK"' % STATUS)
     _inputs(page)
     _answers(page)
@@ -284,6 +284,7 @@ def _results(page):
     top = RESULT_ROWS["results"]
     _section(page, top, _rows()[0][1])
     page.merged("A%d" % (top + 1), "F%d" % (top + 1), "=" + STATUS, "status")
+    page.height(top + 1, 32)
     page.alert("A%d:F%d" % (top + 1, top + 1), 'LEFT(%s,2)<>"OK"' % STATUS)
     _heads(page, top + 2)
     for key, label, unit, note, look in _rows()[0][2]:

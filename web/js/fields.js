@@ -11,7 +11,7 @@ function frame(o, id, control, extra) {
   const bad = h("p.bad", { id: id + "-bad", hidden: true });
   if (o.hint) control.setAttribute("aria-describedby", id + "-hint");
   const node = h("div.field" + (o.cls ? "." + o.cls : ""), null,
-    h("div.label", null, h("label", { for: id }, o.label), o.term && helpFor(o.term)),
+    h("div.label", h("label", { for: id }, o.label), o.term && helpFor(o.term)),
     control.parentNode || control, extra, o.hint && h("p.hint", { id: id + "-hint" }, o.hint), bad);
   const tell = problem => {
     bad.hidden = !problem; bad.textContent = problem || "";
@@ -34,9 +34,9 @@ function numberField(o) {
   let text = "", value = null, opened = -1;
   const input = h("input", { id, type: "text", inputmode: o.whole ? "numeric" : "decimal", autocomplete: "off", spellcheck: "false", "data-key": o.key, placeholder: o.placeholder });
   const echo = h("span.echo", { "aria-hidden": "true" });
-  const box = h("div.input", null, input, o.unit && h("span.unit", { "aria-hidden": "true" }, o.unit));
+  const box = h("div.input", input, o.unit && h("span.unit", { "aria-hidden": "true" }, o.unit));
   const f = frame(o, id, input, echo);
-  if (o.unit) f.node.querySelector("label").appendChild(h("span.sr", null, ", in " + o.unit));
+  if (o.unit) f.node.querySelector("label").appendChild(h("span.sr", ", in " + o.unit));
   const read = () => {
     if (input.value === text) return value;
     const n = parseNumber(input.value, o.whole, o.percent ? 100 : o.max);
@@ -86,7 +86,7 @@ function selectField(o) {
     add(input, list.map(x => x.group ? h("optgroup", { label: x.group }, x.options.map(one)) : one(x)));
   };
   fill(o.options);
-  const f = frame(o, id, h("div.select", null, input, face, icon("chevron")).firstChild);
+  const f = frame(o, id, h("div.select", input, face, icon("chevron")).firstChild);
   return { node: f.node, input, fill, sync(problems) {
     const v = o.get();
     // A value from a link or a file that the table does not have stays visible.
@@ -105,7 +105,7 @@ function choiceField(o) {
   const inputs = o.options.map(x => h("input", { type: "radio", name, value: x.value, "data-key": o.key + "-" + x.value, onchange: ev => { if (ev.target.checked) o.set(x.value); } }));
   const node = h("fieldset." + (o.cards ? "cards" : "segments"), { "aria-describedby": hint },
     h("legend", { class: o.quiet ? "sr" : null }, o.label), o.term && helpFor(o.term),
-    h("div.choices", null, o.options.map((x, i) => h("label", null, inputs[i], h("span.choice", null, h("b", null, x.title.split("/").map((t, j) => j ? ["/", h("wbr"), t] : t)), x.text && h("span", null, x.text), x.note && h("small", null, x.note))))),
+    h("div.choices", o.options.map((x, i) => h("label", inputs[i], h("span.choice", h("b", x.title.split("/").map((t, j) => j ? ["/", h("wbr"), t] : t)), x.text && h("span", x.text), x.note && h("small", x.note))))),
     o.hint && h("p.hint", { id: hint }, o.hint));
   return { node, sync() { const v = String(o.get()); inputs.forEach(i => { i.checked = i.value === v; }); } };
 }
@@ -117,8 +117,8 @@ function questionField(q, i, o) {
     get: () => o.answer(i), set: v => o.setAnswer(i, v === "true" ? true : v === "false" ? false : null),
   });
   const note = textField({ key: "evidence-" + q.id, label: "Evidence", hint: q.evidence + ".", max: 500, long: 2, get: () => o.evidence(i), set: v => o.setEvidence(i, v) });
-  const advice = h("p.advice", null, q.if_no + ".");
-  const node = h("div.question", null, h("p.qname", null, h("b", null, q.name)), pick.node, note.node, advice);
+  const advice = h("p.advice", q.if_no + ".");
+  const node = h("div.question", h("p.qname", h("b", q.name)), pick.node, note.node, advice);
   return { node, sync() {
     pick.sync(); note.sync();
     note.node.hidden = o.answer(i) !== true && !o.evidence(i) && !note.node.contains(document.activeElement);
@@ -126,7 +126,7 @@ function questionField(q, i, o) {
   } };
 }
 
-const section = (title, intro, ...kids) => h("section.group", null, h("h2", null, title), intro && h("p.hint", null, intro), kids);
+const section = (title, intro, ...kids) => h("section.group", h("h2", title), intro && h("p.hint", intro), kids);
 
 /* Month or year, the same switch on every view. */
 function periodSwitch() {

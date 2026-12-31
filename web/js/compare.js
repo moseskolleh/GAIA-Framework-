@@ -50,7 +50,7 @@ function optionField(o, i, key) {
   const base = { key: key + "-" + o.id, field: key, label, cls: "quiet", get: () => get()[key], set: v => setOption(o.id, { [key]: v }) };
   if (key === "model") {
     const id = fieldId(), bad = h("p.bad", { id }), b = listButton({ "data-key": base.key, "aria-describedby": id, onclick: () => pickModel({ title: "Model for " + letterOf(i).toLowerCase(), current: get().model, own: get().own_model, use: get(), onpick: p => setOption(o.id, p) }) });
-    return { node: h("div", null, b, bad), sync(problems) {
+    return { node: h("div", b, bad), sync(problems) {
       b.firstChild.textContent = modelName(get()); b.setAttribute("aria-label", label + ", " + modelName(get()) + ". Change");
       bad.textContent = messageFor(problems, key); b.toggleAttribute("data-bad", !!bad.textContent);
     } };
@@ -72,18 +72,18 @@ function optionField(o, i, key) {
 
 function buildMatrix() {
   const cols = options, fields = {}, cells = {}, base = {};
-  const cell = (row, id, node) => { const td = h("td", null, node); (cells[row] = cells[row] || {})[id] = td; return td; };
+  const cell = (row, id, node) => { const td = h("td", node); (cells[row] = cells[row] || {})[id] = td; return td; };
   const baseCell = row => { const td = h("td.base"); base[row] = td; return td; };
-  const inputs = COMPARE_INPUTS.map(([label, key]) => h("tr", null, h("th", { scope: "row" }, label), baseCell(key),
+  const inputs = COMPARE_INPUTS.map(([label, key]) => h("tr", h("th", { scope: "row" }, label), baseCell(key),
     cols.map((o, i) => { const f = optionField(o, i, key); fields[key + o.id] = f; return cell(key, o.id, f.node); })));
-  const out = (label, row, note) => h("tr", null, h("th", { scope: "row" }, label, note && h("small", null, note)), baseCell(row), cols.map(o => cell(row, o.id)));
-  const band = text => h("tr.band", null, h("th", { colspan: cols.length + 2, scope: "colgroup" }, h("span", null, text))), total = band("");
-  matrix = { key: cols.map(o => o.id).join(), fields, cells, base, total, chart: h("div.card.chartcard", { id: "compare-chart" }), notes: h("div", { id: "compare-notes" }), adder: h("div", { id: "compare-adder" }), node: scroller("Comparison", h("table.matrix", null, h("caption.sr", null, "Your estimate and the alternatives side by side"),
-    h("thead", null, h("tr", null, h("td"), h("th", { scope: "col" }, h("b", null, "Your estimate"), h("a", { href: "#estimate" }, "Edit")),
-      cols.map((o, i) => h("th", { scope: "col" }, h("b", null, letterOf(i)), h("span.colactions", null,
+  const out = (label, row, note) => h("tr", h("th", { scope: "row" }, label, note && h("small", note)), baseCell(row), cols.map(o => cell(row, o.id)));
+  const band = text => h("tr.band", h("th", { colspan: cols.length + 2, scope: "colgroup" }, h("span", text))), total = band("");
+  matrix = { key: cols.map(o => o.id).join(), fields, cells, base, total, chart: h("div.card.chartcard", { id: "compare-chart" }), notes: h("div", { id: "compare-notes" }), adder: h("div", { id: "compare-adder" }), node: scroller("Comparison", h("table.matrix", h("caption.sr", "Your estimate and the alternatives side by side"),
+    h("thead", h("tr", h("td"), h("th", { scope: "col" }, h("b", "Your estimate"), h("a", { href: "#estimate" }, "Edit")),
+      cols.map((o, i) => h("th", { scope: "col" }, h("b", letterOf(i)), h("span.colactions",
         button("Use", () => takeOption(o.id, i), { key: "use-" + o.id, name: "Use " + letterOf(i).toLowerCase() + " as your estimate" }),
         h("button.x", { type: "button", "data-key": "remove-" + o.id, "aria-label": "Remove " + letterOf(i).toLowerCase(), onclick: () => removeOption(options.find(x => x.id === o.id), i) }, icon("close"))))))),
-    h("tbody", null, band("What you change"), inputs, band("Result per request"), out("Energy grade", "grade"), out("Fit for purpose", "fit"), out("Evidence", "tier"), out("Energy", "energy"), out("Carbon", "carbon", "location-based"), out("Water", "water"),
+    h("tbody", band("What you change"), inputs, band("Result per request"), out("Energy grade", "grade"), out("Fit for purpose", "fit"), out("Evidence", "tier"), out("Energy", "energy"), out("Carbon", "carbon", "location-based"), out("Water", "water"),
       band("Against your estimate, per request"), out("Energy", "d_energy"), out("Carbon", "d_carbon"), out("Water", "d_water"), out("Chance of lower carbon", "chance", "preview of version 3.0"),
       total, out("Energy", "t_energy"), out("Carbon", "t_carbon", "location-based"), out("Water", "t_water")))) };
 }
@@ -109,7 +109,7 @@ function versus(base, e) {
 const compareLink = () => linkTo("compare", [state.use].concat(options.map(o => o.use)).map(u => "s=" + encodeURIComponent(encodeUseCase(u))).join("&"));
 function changeCell(d, comparable) {
   const way = changeWord(d);
-  return [icon({ "no change": "same", lower: "lower", higher: "higher" }[way]), " ", way !== "no change" && comparable && isFinite(d) ? h("b", null, pct(d)) : way];
+  return [icon({ "no change": "same", lower: "lower", higher: "higher" }[way]), " ", way !== "no change" && comparable && isFinite(d) ? h("b", pct(d)) : way];
 }
 function drawCompare() {
   readOptions();
@@ -119,15 +119,15 @@ function drawCompare() {
     button("Copy as table", () => copyText(compareText(base, list), "Table copied as Markdown."), { icon: "copy" })]);
   if (!base.result) {
     matrix = null;
-    redraw(box, callout("warn", h("p", null, "Your estimate has no result yet, so there is nothing to compare with. " + base.problems[0].message), h("a", { href: "#estimate" }, "Complete the estimate")));
+    redraw(box, callout("warn", h("p", "Your estimate has no result yet, so there is nothing to compare with. " + base.problems[0].message), h("a", { href: "#estimate" }, "Complete the estimate")));
     return;
   }
   const full = options.length >= MAX_OPTIONS, same = (o, l) => DECIDES.every(k => sameValue(o.use[k], l.after.use[k])), tips = topLevers(base, 4).filter(l => !options.some(o => same(o, l)));
-  const adder = h("div.adder", null, h("h2", null, options.length ? "Add an alternative" : "Choose an alternative to begin"),
-    full ? h("p.hint", null, "Four alternatives fit side by side. Remove one to add another.") : h("div.chips", null,
-      tips.map(l => h("button.chip", { type: "button", "data-key": "tip-" + l.id, onclick: () => addOption(withLever(state.use, l.id, l.value)) }, h("b", null, l.row.short), h("small", null, l.text))),
-      h("button.chip", { type: "button", "data-key": "tip-model", onclick: () => pickModel({ title: "Model to compare with", current: null, use: state.use, onpick: addOption }) }, h("b", null, "Another model"), h("small", null, "Choose from the list")),
-      h("button.chip", { type: "button", "data-key": "tip-copy", onclick: () => addOption({}) }, h("b", null, "A copy"), h("small", null, "Change it yourself"))));
+  const adder = h("div.adder", h("h2", options.length ? "Add an alternative" : "Choose an alternative to begin"),
+    full ? h("p.hint", "Four alternatives fit side by side. Remove one to add another.") : h("div.chips",
+      tips.map(l => h("button.chip", { type: "button", "data-key": "tip-" + l.id, onclick: () => addOption(withLever(state.use, l.id, l.value)) }, h("b", l.row.short), h("small", l.text))),
+      h("button.chip", { type: "button", "data-key": "tip-model", onclick: () => pickModel({ title: "Model to compare with", current: null, use: state.use, onpick: addOption }) }, h("b", "Another model"), h("small", "Choose from the list")),
+      h("button.chip", { type: "button", "data-key": "tip-copy", onclick: () => addOption({}) }, h("b", "A copy"), h("small", "Change it yourself"))));
   if (!options.length) { matrix = null; redraw(box, adder); return; }
   const fresh = !matrix || matrix.key !== options.map(o => o.id).join() || !box.contains(matrix.node);
   const begins = !matrix && box.contains(document.activeElement), left = matrix ? matrix.node.scrollLeft : 0;
@@ -153,7 +153,7 @@ function syncMatrix(base, list) {
   });
   const value = (row, kind, key, k) => {
     const scale = commonScale(kind, ok.map(e => e.result[key] * k));
-    const text = e => { if (!e.result) return "–"; const x = e.result[key] * k, s = fitScale(scale, kind, x); return [h("b", null, inScale(s, x) + " " + s[1]), h("small", null, inScale(s, e.low(x)) + " to " + inScale(s, e.high(x)))]; };
+    const text = e => { if (!e.result) return "–"; const x = e.result[key] * k, s = fitScale(scale, kind, x); return [h("b", inScale(s, x) + " " + s[1]), h("small", inScale(s, e.low(x)) + " to " + inScale(s, e.high(x)))]; };
     put(m.base[row], text(base));
     list.forEach(({ o, e }) => put(m.cells[row][o.id], text(e)));
   };
@@ -161,18 +161,18 @@ function syncMatrix(base, list) {
   QUANTITIES.forEach(q => { const x = METRICS[q]; value(q, x.kind, x.key, 1); value("t_" + q, x.total[0], x.total[1], n); put(m.base["d_" + q], "–"); });
   put(m.base.chance, "–");
   m.total.querySelector("span").textContent = "Total " + per;
-  put(m.base.grade, gradeChip(base.result.grade), h("small", null, gradeSpan(base))); put(m.base.fit, base.flag);
-  const tier = e => { const x = e.config.model; return [tierBadge(x.tier), h("small", null, evidenceWords(x))]; };
+  put(m.base.grade, gradeChip(base.result.grade), h("small", gradeSpan(base))); put(m.base.fit, base.flag);
+  const tier = e => { const x = e.config.model; return [tierBadge(x.tier), h("small", evidenceWords(x))]; };
   put(m.base.tier, tier(base));
   list.forEach(({ o, e }, i) => {
     const v = e.result && versus(base, e), to = (row, ...kids) => put(m.cells[row][o.id], v ? kids : "–");
     to("fit", v && fitOf(base, e)); to("tier", v && tier(e)); to("chance", v && v.lower);
     QUANTITIES.forEach(q => to("d_" + q, v && changeCell(v.d[q], v.sure(q))));
-    put(m.cells.grade[o.id], v ? [gradeChip(e.result.grade), h("small", null, gradeSpan(e))] : h("span.bad", null, "Check the marked entries above"));
+    put(m.cells.grade[o.id], v ? [gradeChip(e.result.grade), h("small", gradeSpan(e))] : h("span.bad", "Check the marked entries above"));
     spoken.push(letterOf(i) + ": " + (v ? QUANTITIES.map(q => q + " " + v.change(q)).join(", ") + ", grade " + e.result.grade + ", " + show("kg", e.result.carbon_kg * n) + " " + per + "." : e.problems[0].message));
     if (v) v.notes.forEach(t => { (notes[t] = notes[t] || []).push(letterOf(i)); });
   });
-  redraw(m.notes, Object.keys(notes).map(t => callout("", h("p", null, h("b", null, notes[t].join(", ") + ": "), t))));
+  redraw(m.notes, Object.keys(notes).map(t => callout("", h("p", h("b", notes[t].join(", ") + ": "), t))));
   // Only what is new is read out, not all alternatives after each key.
   const news = spoken.filter(t => said.indexOf(t) < 0);
   said = spoken;
@@ -181,7 +181,7 @@ function syncMatrix(base, list) {
 function drawCompareChart(base, list) {
   const pick = choiceField({ key: "metric", label: "Quantity in the chart", quiet: true, get: () => metric, set: v => { metric = v; drawCompare(); }, options: QUANTITIES.map(k => ({ value: k, title: METRICS[k].name })) }), q = METRICS[metric];
   pick.sync();
-  const row = (e, label, isBase) => ({ label: [h("b", null, label), h("small", null, modelName(e.use) + ", " + regionWords(e.use))], base: isBase, low: e.low(e.result[q.key]), central: e.result[q.key], high: e.high(e.result[q.key]) });
+  const row = (e, label, isBase) => ({ label: [h("b", label), h("small", modelName(e.use) + ", " + regionWords(e.use))], base: isBase, low: e.low(e.result[q.key]), central: e.result[q.key], high: e.high(e.result[q.key]) });
   redraw(matrix.chart, pick.node, intervalChart(q.name + " per request", q.kind, [row(base, "Your estimate", true)].concat(list.filter(x => x.e.result).map(x => row(x.e, letterOf(options.indexOf(x.o)), false)))));
 }
 /* Everything the table and the notes on the page say. */

@@ -31,22 +31,22 @@ function gradeAxis(e) {
   const from = [lo].concat(edges), to = edges.concat(hi), low = e.low(r.energy_wh), high = e.high(r.energy_wh);
   return h("figure.axis", { role: "img", "aria-label": "Energy per request on the bands of the " + g.name + " class: " + spanWords("wh", low, r.energy_wh, high)
       + ". " + engine.GRADES.map((x, i) => x + (i < 4 ? " up to " + sig(edges[i]) : " above " + sig(g.d))).join(", ") + " Wh." },
-    h("div.bands", null, engine.GRADES.map((x, i) => h("span.g-" + x + (x === r.grade ? ".on" : ""), { style: { width: percent(at(to[i]) - at(from[i])) } }, x))),
-    h("div.track", null,
+    h("div.bands", engine.GRADES.map((x, i) => h("span.g-" + x + (x === r.grade ? ".on" : ""), { style: { width: percent(at(to[i]) - at(from[i])) } }, x))),
+    h("div.track",
       h("i.whisker", { style: { left: percent(at(low)), width: percent(Math.max(at(high) - at(low), 0.004)) } }),
       h("i.dot", { style: { left: percent(at(r.energy_wh)) } })),
-    h("div.ticks", null, edges.map((x, i) => h("span", { style: { left: percent(at(x)) } }, sig(x) + (i === 3 ? " Wh" : "")))));
+    h("div.ticks", edges.map((x, i) => h("span", { style: { left: percent(at(x)) } }, sig(x) + (i === 3 ? " Wh" : "")))));
 }
 
 /* Parts of one total. parts: [{ label, value }], at most three. */
 function partsBar(title, kind, parts, note) {
   const total = parts.reduce((s, p) => s + p.value, 0), scale = commonScale(kind, parts.map(p => p.value).concat(total));
-  return h("div.parts", null,
-    h("div.parts-head", null, h("h3", null, title), h("b", null, inScale(scale, total) + " " + scale[1])),
+  return h("div.parts",
+    h("div.parts-head", h("h3", title), h("b", inScale(scale, total) + " " + scale[1])),
     total > 0 && h("div.bar", { "aria-hidden": "true" }, parts.map((p, i) => p.value > 0 && h("i.p" + (i + 1), { style: { "flex-grow": String(p.value / total) } }))),
-    h("ul.legend", null, parts.map((p, i) => h("li", null, h("i.p" + (i + 1), { "aria-hidden": "true" }), h("span", null, p.label),
-      h("span.v", null, inScale(scale, p.value) + " " + scale[1] + (total > 0 ? " (" + sig(100 * p.value / total, 2) + "%)" : ""))))),
-    note && h("p.note", null, note));
+    h("ul.legend", parts.map((p, i) => h("li", h("i.p" + (i + 1), { "aria-hidden": "true" }), h("span", p.label),
+      h("span.v", inScale(scale, p.value) + " " + scale[1] + (total > 0 ? " (" + sig(100 * p.value / total, 2) + "%)" : ""))))),
+    note && h("p.note", note));
 }
 
 /* One line per row: low, central and high on a shared logarithmic axis. The
@@ -54,34 +54,34 @@ function partsBar(title, kind, parts, note) {
    rows: [{ label, low, central, high, base }] */
 function intervalChart(caption, kind, rows) {
   const seen = rows.filter(r => r.central > 0);
-  if (!seen.length) return h("p.note", null, "Every value is zero.");
+  if (!seen.length) return h("p.note", "Every value is zero.");
   const lo = Math.min(...seen.map(r => r.low)) / 1.25, hi = Math.max(...seen.map(r => r.high)) * 1.25, at = logScale(lo, hi);
   const ticks = logTicks(lo, hi), scale = commonScale(kind, seen.map(r => r.central));
   const own = r => fitScale(scale, kind, r.central), unit = s => s === scale ? "" : " " + s[1];
   const grid = () => ticks.map(t => h("i.gridline", { style: { left: percent(at(t)) } }));
-  return h("figure.intervals", null, h("figcaption", null, caption + ", " + scale[1] + ", logarithmic axis. The line runs from the low to the high bound."),
-    rows.map(r => h("div.irow", null, h("span.name", null, r.label),
+  return h("figure.intervals", h("figcaption", caption + ", " + scale[1] + ", logarithmic axis. The line runs from the low to the high bound."),
+    rows.map(r => h("div.irow", h("span.name", r.label),
       h("div.track", { "aria-hidden": "true" }, grid(), r.central > 0 && [
         h("i.whisker", { style: { left: percent(at(r.low)), width: percent(at(r.high) - at(r.low)) } }),
         h("i.dot" + (r.base ? ".base" : ""), { style: { left: percent(at(r.central)) } })]),
-      h("span.v", null, h("b", null, inScale(own(r), r.central) + unit(own(r))), h("small", null, inScale(own(r), r.low) + " to " + inScale(own(r), r.high) + unit(own(r)))))),
-    h("div.irow.foot", { "aria-hidden": "true" }, h("span.name"), h("div.ticks", null, ticks.map(t => h("span", { style: { left: percent(at(t)) } }, sig(t / scale[2])))), h("span.v")));
+      h("span.v", h("b", inScale(own(r), r.central) + unit(own(r))), h("small", inScale(own(r), r.low) + " to " + inScale(own(r), r.high) + unit(own(r)))))),
+    h("div.irow.foot", { "aria-hidden": "true" }, h("span.name"), h("div.ticks", ticks.map(t => h("span", { style: { left: percent(at(t)) } }, sig(t / scale[2])))), h("span.v")));
 }
 
 /* Lengths from zero. rows: [{ label, share, value, mark }] */
 function shareBars(rows) {
   const top = Math.max(...rows.map(r => r.share), 1e-12);
-  return h("ul.shares", null, rows.map(r => h("li", null,
-    h("span.name", null, r.mark, r.label),
+  return h("ul.shares", rows.map(r => h("li",
+    h("span.name", r.mark, r.label),
     h("span.rail", { "aria-hidden": "true" }, h("i", { style: { width: percent(r.share / top) } })),
-    h("span.v", null, r.value))));
+    h("span.v", r.value))));
 }
 
 /* The probability of each letter, for the 3.0 preview. */
 function oddsBar(odds) {
   const said = engine.GRADES.filter(g => odds[g] >= 0.005);
-  return h("div", null, h("div.odds", { "aria-hidden": "true" }, said.map(g => h("span.g-" + g, { style: { "flex-grow": String(odds[g]) } }, odds[g] >= 0.07 && h("b", null, g)))),
-    h("p", null, said.map(g => g + " " + chance(odds[g])).join(", ") + "."));
+  return h("div", h("div.odds", { "aria-hidden": "true" }, said.map(g => h("span.g-" + g, { style: { "flex-grow": String(odds[g]) } }, odds[g] >= 0.07 && h("b", g)))),
+    h("p", said.map(g => g + " " + chance(odds[g])).join(", ") + "."));
 }
 
 /* Every model as a dot: one row per class, one shared logarithmic axis. Dots
@@ -121,7 +121,7 @@ function modelStrip(models, pick) {
       const list = shared[v], go = () => pick(null, cls), x = at(Number(v)); go.n = String(list.length);
       marks.push(mark(x, place(x, 28, 22 / 13), plural(list.length, "closed " + cls + " model") + " without a published figure " + (list.length > 1 ? "share" : "has") + " the placeholder " + sig(Number(v)) + " Wh", "shared", go));
     });
-    return h("div.srow", null, h("span.name", null, h("b", null, cls), h("small", null, plural(mine.length, "model"))),
+    return h("div.srow", h("span.name", h("b", cls), h("small", plural(mine.length, "model"))),
       h("div.track", { style: { height: (28 + deep * 13) + "px" } }, ticks.map(t => h("i.gridline", { style: { left: percent(at(t)) } })), marks));
   });
   const walk = ev => {
@@ -132,7 +132,7 @@ function modelStrip(models, pick) {
     dots[i].tabIndex = -1; next.tabIndex = 0; next.focus();
   };
   return h("figure.strip", { onkeydown: walk },
-    h("figcaption", null, h("b", null, "Wh per 1,000 output tokens"), h("span", null, "Logarithmic axis. Each step to the right is a multiple, not an addition.")),
-    h("ul.legend.inline", { "aria-hidden": "true" }, h("li", null, h("i.mdot.open"), "Open weights"), h("li", null, h("i.mdot.closed"), "Closed weights"), h("li", null, h("i.mdot.shared", null, "n"), "Placeholder shared by n closed models")),
-    rows, h("div.srow.foot", { "aria-hidden": "true" }, h("span.name"), h("div.ticks", null, ticks.map(t => h("span", { style: { left: percent(at(t)) } }, sig(t))))), tip);
+    h("figcaption", h("b", "Wh per 1,000 output tokens"), h("span", "Logarithmic axis. Each step to the right is a multiple, not an addition.")),
+    h("ul.legend.inline", { "aria-hidden": "true" }, h("li", h("i.mdot.open"), "Open weights"), h("li", h("i.mdot.closed"), "Closed weights"), h("li", h("i.mdot.shared", "n"), "Placeholder shared by n closed models")),
+    rows, h("div.srow.foot", { "aria-hidden": "true" }, h("span.name"), h("div.ticks", ticks.map(t => h("span", { style: { left: percent(at(t)) } }, sig(t))))), tip);
 }

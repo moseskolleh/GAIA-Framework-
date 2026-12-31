@@ -130,7 +130,7 @@ def versions(checks):
     sitemap = read_text("sitemap.xml")
     checks("sitemap.xml has the date of the release", re.findall(r"<lastmod>(.*?)</lastmod>", sitemap) == [date],
            str(re.findall(r"<lastmod>(.*?)</lastmod>", sitemap)))
-    names("the foot of the page", " ".join(re.findall(r"<b>GAIA [^<]*</b>[^<]*", read_text("index.html"))))
+    names("the foot of the page", " ".join(re.sub("<.*?>", "", p) for p in re.findall(r"<p><b>GAIA [^<]*</b>.*?</p>", read_text("index.html"))))
     home = re.findall(r'rel="canonical" href="([^"]+)"', read_text("web", "template.html"))
     checks("sitemap.xml names the address of the page", re.findall(r"<loc>(.*?)</loc>", sitemap) == home, str(home))
     checks("robots.txt points to the sitemap", home and home[0] + "sitemap.xml" in read_text("robots.txt"))
@@ -156,9 +156,9 @@ class Spec:
         """Every place that matches has to hold the number, and one has to exist."""
         text = plain(self.part(where).replace("|", " "))
         found = [number(x if isinstance(x, str) else x[0]) for x in re.findall(pattern, text, re.I)]
-        self.checks("§%s states %s" % (where, what), bool(found), "no match for %s, the data says %g" % (pattern, want))
+        self.checks("FRAMEWORK.md §%s states %s" % (where, what), bool(found), "no match for %s, the data says %g" % (pattern, want))
         for got in found:
-            self.checks("§%s, %s" % (where, what), abs(got - want) <= 1e-9 * want,
+            self.checks("FRAMEWORK.md §%s, %s" % (where, what), abs(got - want) <= 1e-9 * want,
                         "the document says %g, the data %g" % (got, want))
 
     def spans(self, where, what, low, high, percent=False):
@@ -166,7 +166,7 @@ class Spec:
         text = plain(self.part(where))
         mark = r"\s*%?" if percent else ""
         both = [r"%g(?:\.0+)?0*" % x if x == int(x) else re.escape("%g" % x) + "0*" for x in (low, high)]
-        self.checks("§%s states the range of %s" % (where, what),
+        self.checks("FRAMEWORK.md §%s states the range of %s" % (where, what),
                     re.search(r"(?<![\d.])" + both[0] + mark + TO + both[1] + r"(?![\d.]*\d)", text) is not None,
                     "the data says %g to %g" % (low, high))
 
@@ -201,12 +201,12 @@ def constants(checks, spec):
                 fleet = "_fleet" if "fleet" in cls[2].lower() else ""
                 classes.setdefault("anchor_" + cls[1].lower() + fleet, []).append(number(row[anchor]))
                 if band is not None and band != anchor:
-                    checks("§4.5, the band of the anchor for %s" % row[0], number(row[band]) == k["band_t4"][0], row[band])
+                    checks("FRAMEWORK.md §4.5, the band of the anchor for %s" % row[0], number(row[band]) == k["band_t4"][0], row[band])
     for what, found in (("tier", tiers), ("anchor", classes)):
         for key in (x for x in k if x.startswith("band_t" if what == "tier" else "anchor_")):
-            checks("§4.5 has a row for %s" % key, key in found)
+            checks("FRAMEWORK.md §4.5 has a row for %s" % key, key in found)
             for got in found.get(key, ()):
-                checks("§4.5, %s" % key, got == k[key][0], "the document says %s, the data %g" % (got, k[key][0]))
+                checks("FRAMEWORK.md §4.5, %s" % key, got == k[key][0], "the document says %s, the data %g" % (got, k[key][0]))
 
 
 def defaults(checks, spec):
@@ -256,10 +256,13 @@ def grade_tables(checks, spec):
             want = [r["tokens_out_min"]] if r["tokens_out_min"] != "0" else []
             want += [r["tokens_out_max"]] if r["tokens_out_max"] else []
             got = [str(int(number(x))) for x in re.findall(r"\d[\d,]*", typical)]
-            checks("§5.1, the typical output of class %s" % code[1], got[:len(want)] == want,
+            checks("FRAMEWORK.md §5.1, the typical output of class %s" % code[1], got[:len(want)] == want,
                    "%r, the data says %s" % (typical, want))
-            checks("§5.1, the name of class %s" % code[1], r["task_class"].lower() in row[0].lower(), row[0])
-    checks("§5.1 has a row per task class", found == len(rows), str(found))
+            checks("FRAMEWORK.md §5.1, the name of class %s" % code[1], r["task_class"].lower() in row[0].lower(), row[0])
+            tokens = "%s / %s" % (r["tokens_in_default"], r["tokens_out_default"])
+            checks("FRAMEWORK.md §5.1, the default tokens of class %s" % code[1], row[-1] == tokens,
+                   "the document says %s, the data %s" % (row[-1], tokens))
+    checks("FRAMEWORK.md §5.1 has a row per task class", found == len(rows), str(found))
 
     found = 0
     for grid in grids(spec.part("5.2")):
@@ -272,11 +275,11 @@ def grade_tables(checks, spec):
                 if code and letter in "ABCDE":
                     found += 1
                     limit = float(rows[code[1]]["grade_%s_max_wh" % ("d" if letter == "E" else letter.lower())])
-                    checks("§5.2, grade %s in class %s" % (letter, code[1]), number(cell) == limit,
+                    checks("FRAMEWORK.md §5.2, grade %s in class %s" % (letter, code[1]), number(cell) == limit,
                            "%r, the data says %g" % (cell, limit))
-                    checks("§5.2, the sign of grade %s in class %s" % (letter, code[1]),
+                    checks("FRAMEWORK.md §5.2, the sign of grade %s in class %s" % (letter, code[1]),
                            re.match(r">|above|over" if letter == "E" else r"≤|<=|up to|to\b", cell) is not None, cell)
-    checks("§5.2 has the limits of four classes and five grades", found == 20, str(found))
+    checks("FRAMEWORK.md §5.2 has the limits of four classes and five grades", found == 20, str(found))
 
 
 def letters(text):
@@ -315,7 +318,7 @@ def guidance(checks, spec):
         for letter in row["grades"]:
             for flag in row["flags"].split("|"):
                 got = said.get((letter, flag.strip()), [])
-                checks("§5.4, grade %s with %s" % (letter, flag), [same_words(x) for x in got]
+                checks("FRAMEWORK.md §5.4, grade %s with %s" % (letter, flag), [same_words(x) for x in got]
                        == [same_words(row["guidance"])], "the document says %s, the data %r" % (got, row["guidance"]))
 
 
@@ -325,24 +328,24 @@ def levers(checks, spec):
         for row in grid[1:]:
             if re.fullmatch(r"\d+", row[0]):
                 shown[int(row[0])] = row
-    checks("§6 has a row per lever", sorted(shown) == [int(r["rank"]) for r in rows], str(sorted(shown)))
+    checks("FRAMEWORK.md §6 has a row per lever", sorted(shown) == [int(r["rank"]) for r in rows], str(sorted(shown)))
     for r in rows:
         cells = [same_words(c) for c in shown.get(int(r["rank"]), [])]
         for column in ("lever", "measured_effect", "evidence"):
             # Inside FRAMEWORK.md a section needs no file name before it.
-            checks("§6, lever %s: %s" % (r["rank"], column), same_words(r[column].replace("FRAMEWORK.md §", "§")) in cells,
+            checks("FRAMEWORK.md §6, lever %s: %s" % (r["rank"], column), same_words(r[column].replace("FRAMEWORK.md §", "§")) in cells,
                    "the data says %r, the document %s" % (r[column], shown.get(int(r["rank"]))))
 
     names = [same_words(r["framework"]) for r in csv_rows("frameworks")]
     first = [same_words(row[0]) for grid in grids(section(spec.text, "7")) for row in grid[1:]]
     for name in names:
-        checks("§7 lists %s" % name, any(c.startswith(name) or name.startswith(c) for c in first if c), str(first))
-    checks("§7 lists nothing more than frameworks.csv", len(first) == len(names), "%d and %d" % (len(first), len(names)))
+        checks("FRAMEWORK.md §7 lists %s" % name, any(c.startswith(name) or name.startswith(c) for c in first if c), str(first))
+    checks("FRAMEWORK.md §7 lists nothing more than frameworks.csv", len(first) == len(names), "%d and %d" % (len(first), len(names)))
 
     part = plain(spec.part("8"))
     for d in tables.DEPLOYMENTS:
         scope = re.match(r"Scope \d(?:, category \d+)?", d["scope"])[0]
-        checks("§8 names %s for %s" % (scope, d["name"]), same_words(scope) in same_words(part))
+        checks("FRAMEWORK.md §8 names %s for %s" % (scope, d["name"]), same_words(scope) in same_words(part))
 
 
 # -------------------------------------------------------- 3. counts of the data

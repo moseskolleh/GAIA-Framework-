@@ -23,10 +23,12 @@ function count(x) {
    "10,000", "10 000", "250k", "1.5 million", "250,000 requests" and "1.234,5"
    all work. One separator followed by three digits is a thousands separator in
    a whole-number field, so "250.000" is 250 thousand there and 250 in a decimal
-   field. "1,125" is over a thousand, unless the field ends below that. */
+   field. "1,125" is over a thousand, unless the field ends below that, and so is
+   the 1,250 of "1,250k". */
 const UNIT_NAMES = { 1000: "thousands", 1000000: "millions", 1000000000: "billions", 1000000000000: "trillions" };
 const SCALE_WORDS = [[1e3, "k|ktok|tsd|tausend|thousands?"], [1e6, "m|mm|mn|mio|mln|mtok|millions?|millionen"], [1e9, "b|bn|mrd|billions?|milliarden?"], [1e12, "tn|trillions?"]].map(w => [w[0], w[1], new RegExp("^(" + w[1] + ")$", "i")]);
 const scaleOf = word => (SCALE_WORDS.find(w => w[2].test(word)) || [])[0];
+const UNITS = "(" + SCALE_WORDS.map(w => w[1]).join("|") + ")\\.?";
 const UNIT_WORDS = /(tokens?|requests?|calls?|users?|people|days?)?((per|a|\/)(request|month))?$/i;
 function parseNumber(text, whole, most) {
   const m = /^([+-]?)([\d.,]+)(e[+-]?\d+)?([a-z]*)\.?$/i
@@ -41,8 +43,8 @@ function parseNumber(text, whole, most) {
     if (!/^\d{1,3}([.,]\d{3})+$/.test(d)) return null;
     d = d.replace(/[.,]/g, "");
   } else if (dots + commas === 1) {
-    const grouped = /^[1-9]\d{0,2}[.,]\d{3}$/.test(d) && !suffix && !m[3], all = d.replace(/[.,]/, "");
-    d = grouped && (commas || whole) && !(Number(all) > most) ? all : d.replace(",", ".");
+    const grouped = /^[1-9]\d{0,2}[.,]\d{3}$/.test(d) && !m[3], all = d.replace(/[.,]/, "");
+    d = grouped && (commas || (whole && !suffix)) && !(Number(all) > most) ? all : d.replace(",", ".");
   }
   const n = Number(m[1] + d + (m[3] || "")) * (suffix ? scaleOf(suffix) : 1);
   return isFinite(n) ? n : null;

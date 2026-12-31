@@ -94,15 +94,21 @@ function drawNotices() {
   const now = JSON.stringify([state.notices, row && [nameOf(row.use), open], waits && callIt(waits)]);
   if (box.now === now) return;       // a screen reader hears each of them once
   box.now = now;
-  redraw(box, state.notices.length > 0 && callout("warn", state.notices.map(n => h("p", null, n)), textLink("Dismiss", () => { state.notices = []; drawNotices(); })),
-    row ? callout("", h("p", null, "You are editing “" + nameOf(row.use) + "” from your portfolio." + (open ? " Your changes are not saved yet." : "")),
-      h("p.links", null, open && textLink("Save changes", saveEdited, "save-row"), textLink(waits ? "Stop editing and go back to your estimate" : "Stop editing and start a new estimate", () => { if (mayLeave()) closeRow(); }, "stop")))
-      : waits && callout("", h("p", null, "Your estimate “" + callIt(waits) + "” is still waiting."), textLink("Go back to it", () => giveWay(waits, ""), "stop")));
+  redraw(box, state.notices.length > 0 && callout("warn", state.notices.map(n => h("p", n)), textLink("Dismiss", () => { state.notices = []; drawNotices(); })),
+    row ? callout("", h("p", "You are editing “" + nameOf(row.use) + "” from your portfolio." + (open ? " Your changes are not saved yet." : "")),
+      h("p.links", open && textLink("Save changes", saveEdited, "save-row"), textLink(waits ? "Stop editing and go back to your estimate" : "Stop editing and start a new estimate", () => { if (mayLeave()) closeRow(); }, "stop")))
+      : waits && callout("", h("p", "Your estimate “" + callIt(waits) + "” is still waiting."), textLink("Go back to it", () => giveWay(waits, ""), "stop")));
 }
 
 /* On a phone the result leaves the screen while the form is being filled in. A
-   bar at the bottom then repeats its headline. box is what the bar stands for. */
-const bar = { box: null, parts: null, label: "", inSight: true };
+   bar at the bottom then repeats its headline. box is what the bar stands for.
+   moved: the focus has moved since the bar came up. The browser may have brought
+   the control to the very place of the bar. Whoever scrolls is left alone, also
+   with the focus on the result itself. */
+const bar = { box: null, parts: null, label: "", inSight: true, moved: false };
+addEventListener("focusin", () => { bar.moved = true; });
+["wheel", "touchmove"].forEach(name => addEventListener(name, () => { bar.moved = false; }, { passive: true }));
+addEventListener("keydown", ev => { if (/^(Arrow|Page|Home|End)/.test(ev.key) && !ev.target.matches("input, select, textarea")) bar.moved = false; });
 const barWatch = typeof IntersectionObserver === "function" ? new IntersectionObserver(list => {
   bar.inSight = list[list.length - 1].isIntersecting;
   drawBar();
@@ -122,7 +128,8 @@ function drawBar() {
   document.documentElement.classList.toggle("has-minibar", !node.hidden);
   if (node.hidden) return;
   redraw(node, b.parts, button(b.label, () => jumpTo(b.box), { key: "see" }));
-  if (was) uncover();
+  if (was && b.moved && !b.box.contains(document.activeElement)) uncover(node);
+  bar.moved = false;
 }
 
 function drawTheme() {
@@ -136,7 +143,7 @@ function drawTheme() {
 function drawTally() {
   const n = state.rows.length, t = byId("portfolio-tally");
   t.hidden = !n; t.textContent = "";
-  if (n) add(t, [h("span", { "aria-hidden": "true" }, String(n)), h("span.sr", null, ", " + plural(n, "use case"))]);
+  if (n) add(t, [h("span", { "aria-hidden": "true" }, String(n)), h("span.sr", ", " + plural(n, "use case"))]);
 }
 function watchHeader() {
   const head = document.querySelector("header.site");

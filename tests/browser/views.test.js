@@ -106,6 +106,7 @@ check("the numbers printed in the text match the tables", {}, async ({ page, go,
   const tiers = await page.locator("#method-tiers tbody tr").evaluateAll(rows => rows.map(r => [r.cells[0].innerText.trim().slice(0, 2), r.cells[2].innerText, r.cells[3].innerText]));
   assert.deepEqual(tiers, D.tiers.map(t => [t, "×/÷ " + logic.tierBand(t), String(count(m => m.tier === t))]));
   assert.equal((await page.locator("#method-grades tbody tr").count()), 4);
+  const roles = await page.locator("#method-standards tbody tr").evaluateAll(rows => rows.map(r => r.cells[1].innerText)); assert.deepEqual([roles.length, roles.filter(x => !/^\p{Lu}/u.test(x))], [D.standards.length, []], "the role of each standard begins with a capital letter");
   assert.deepEqual(await page.locator("#method-grades tbody tr").evaluateAll(rows => rows.map(r => Array.from(r.cells, c => c.innerText).slice(3).map(Number))), D.grading.map(g => [g.a, g.b, g.c, g.d, g.d]));
   await go("data");
   for (const [id, n] of [["d-regions", D.regions.length], ["d-facilities", D.facilities.length], ["d-constants", Object.keys(D.constants).length], ["d-levers", 10], ["d-everyday", D.equivalents.length]]) assert.equal(await page.locator("#" + id + " tbody tr").count(), n, id);

@@ -30,8 +30,8 @@ function importSheet() {
   file.addEventListener("change", () => { if (file.files[0]) textOf(file.files[0]).then(read, err => fail(err.message || "The file could not be read.")); });
   let wait = 0;
   paste.addEventListener("input", () => { clearTimeout(wait); wait = setTimeout(() => { if (paste.value.trim()) read(paste.value); else empty(); }, 400); });
-  add(s.body, [h("p", null, "The file is read in this browser and is not sent anywhere. GAIA recognises its own exports, a table with one use case per row, the usage reports of the OpenAI and Anthropic APIs, and OpenTelemetry traces. For any other table you name the columns."),
-    h("div.grid2", null, h("div.field", null, h("div.label", null, h("label", { for: "import-file" }, "Choose a file")), file), h("div.field", null, h("div.label", null, h("label", { for: "import-text" }, "Or paste its content")), paste)), status, out]);
+  add(s.body, [h("p", "The file is read in this browser and is not sent anywhere. GAIA recognises its own exports, a table with one use case per row, the usage reports of the OpenAI and Anthropic APIs, and OpenTelemetry traces. For any other table you name the columns."),
+    h("div.grid2", h("div.field", h("div.label", h("label", { for: "import-file" }, "Choose a file")), file), h("div.field", h("div.label", h("label", { for: "import-text" }, "Or paste its content")), paste)), status, out]);
   empty();
   file.focus();
 }
@@ -60,15 +60,15 @@ function finish(view, uses) {
   const done = () => { view.close(); location.hash = "#portfolio"; }, full = state.rows.length + uses.length > MOST_USES;
   redraw(view.foot, button("Add " + plural(uses.length, "use case"), () => { if (readRows().length + uses.length > MOST_USES) { rowsElsewhere(); return; } done(); addUses(uses, plural(uses.length, "use case") + " added."); }, { key: "add", kind: "primary", icon: "plus", disabled: !uses.length || full }),
     state.rows.length > 0 && uses.length > 0 && button("Replace the portfolio", () => { if (!mayLeave()) return; done(); changeRows(() => withUses([], uses), "Portfolio replaced by " + plural(uses.length, "use case") + "."); }, { key: "replace" }),
-    button("Cancel", view.close, { key: "cancel" }), full && h("p.bad", null, tooMany()));
+    button("Cancel", view.close, { key: "cancel" }), full && h("p.bad", tooMany()));
 }
 function previewList(uses, notes, box, view) {
   const checked = uses.map(u => ({ u, bad: problemsOf(u) })), wrong = checked.filter(x => x.bad.length).length;
   redraw(box, table("Use cases in this file", ["Name", "Model", "Task class", { label: "Tokens in / out", num: 1 }, { label: "Requests per month", num: 1 }, "Check"],
-    checked.slice(0, MOST_SHOWN).map(({ u, bad }) => [nameOf(u), modelName(u), TASK_ROW[u.task].name, count(u.tokens_in) + " / " + count(u.tokens_out), count(u.requests), bad.length ? h("span.bad", null, bad[0].message) : "Ready"])),
-    uses.length > MOST_SHOWN && h("p.hint", null, "The first " + MOST_SHOWN + " are shown. The other " + count(uses.length - MOST_SHOWN) + " are added too."),
-    wrong > 0 && h("p.hint", null, "Rows with a problem are added too. You can correct them in the portfolio."),
-    notes.map(n => h("p.hint", null, n)));
+    checked.slice(0, MOST_SHOWN).map(({ u, bad }) => [nameOf(u), modelName(u), TASK_ROW[u.task].name, count(u.tokens_in) + " / " + count(u.tokens_out), count(u.requests), bad.length ? h("span.bad", bad[0].message) : "Ready"])),
+    uses.length > MOST_SHOWN && h("p.hint", "The first " + MOST_SHOWN + " are shown. The other " + count(uses.length - MOST_SHOWN) + " are added too."),
+    wrong > 0 && h("p.hint", "Rows with a problem are added too. You can correct them in the portfolio."),
+    notes.map(n => h("p.hint", n)));
   view.say(plural(uses.length, "use case") + " found." + (wrong ? " " + plural(wrong, "row") + (wrong === 1 ? " needs" : " need") + " a correction." : ""));
   finish(view, uses);
 }
@@ -87,8 +87,8 @@ function previewUsage(job, box, view) {
   const month = textLink("It covers one month", () => { v.days = MONTH_DAYS; v.own = true; draw(); giveFocus(days.input); }, "one-month"), period = h("p.hint");
   const per = numberField({ key: "per", label: "Output tokens per request", whole: true, hint: "The file has no request count. This estimate decides the grade, not the monthly totals.", get: () => v.perRequest, set: x => { v.perRequest = x; draw(); } });
   const body = h("div.preview"), named = job.source !== "Table";
-  redraw(box, h("details.more", { open: !named }, h("summary", null, named ? "Columns" : "Which column is which?"), h("div.grid2", null, cols.map(c => c.node), inside.node)),
-    h("div.grid2", null, h("div.field", null, days.node, period, month), per.node), body);
+  redraw(box, h("details.more", { open: !named }, h("summary", named ? "Columns" : "Which column is which?"), h("div.grid2", cols.map(c => c.node), inside.node)),
+    h("div.grid2", h("div.field", days.node, period, month), per.node), body);
   function draw() {
     const sum = summarise(job.rows, v.map), all = sum.lines, any = all.length > 0;
     if (!v.own) v.days = sum.days ? Number(sum.days.toPrecision(sum.days < 10 ? 2 : 4)) : null;
@@ -108,23 +108,25 @@ function previewUsage(job, box, view) {
     const uses = lines.filter(x => x.use && x.on).map(x => x.use), open = lines.filter(x => !x.model && x.on).length, what = x => (x.l.model || "the line without a name") + (x.l.group ? ", " + x.l.group : "");
     redraw(body, any ? table("What will be added", ["Add", "In the file", "Model in GAIA", { label: "Requests per month", num: 1 }, { label: "Tokens in / out", num: 1 }, "Task class"], lines.map(x => [
       h("input", { type: "checkbox", checked: x.on, "data-key": "skip-" + x.l.key, "aria-label": "Add " + what(x), onchange: ev => { v.skip[x.l.key] = !ev.target.checked; draw(); } }),
-      [x.l.model || "(no name)", x.l.group && h("small", null, x.l.group)],
+      [x.l.model || "(no name)", x.l.group && h("small", x.l.group)],
       listButton({ "data-key": "model-" + x.l.key, "aria-label": x.model ? "Model in GAIA for " + what(x) + ": " + modelName(x.model) + (x.sure ? "" : ", please check") + ". Change" : "Choose a model for " + what(x) + ", not recognised",
-        onclick: () => pickModel({ title: "Which model is “" + x.l.model + "”?", current: x.model && x.model.model, own: x.model && x.model.own_model, use: x.use || blankUseCase(), onpick: p => { v.choice[x.l.model] = p; draw(); } }) }, x.model ? modelName(x.model) : "Choose a model", !x.sure && h("small", null, x.model ? "Please check" : "Not recognised")),
+        onclick: () => pickModel({ title: "Which model is “" + x.l.model + "”?", current: x.model && x.model.model, own: x.model && x.model.own_model, use: x.use || blankUseCase(), onpick: p => { v.choice[x.l.model] = p; draw(); } }) }, x.model ? modelName(x.model) : "Choose a model", !x.sure && h("small", x.model ? "Please check" : "Not recognised")),
       x.use ? count(x.use.requests) : "–", x.use ? count(x.use.tokens_in) + " / " + count(x.use.tokens_out) : "–", x.use ? TASK_ROW[x.use.task].name : "–"]), { plain: true })
       : callout("warn", "No row has output tokens. Check which column holds them."),
-    all.length > lines.length && h("p.hint", null, "Only the " + MOST_LINES + " lines with the most output tokens are shown and added."),
-    open > 0 && h("p.hint", null, plural(open, "line") + " will not be added. Choose a model for " + (open === 1 ? "it" : "them") + ", or clear the tick."),
-    [["input", parts], ["output", outs]].map(([what, list]) => list.length > 1 && h("p.hint", null, "The " + what + " is the sum of " + list.map(c => "“" + c + "”").join(" and ") + ".")),
-    any && !parts.length && h("p.hint", null, "The file has no column for input tokens, so they count as 0."),
-    inUse.filter(c => unitOf(c) > 1).map(c => h("p.hint", null, unitNote(c))),
-    strange.length > 0 && h("p.hint", null, wordsNote(strange)),
-    left.length > 0 && h("p.hint", null, leftNote(left)),
-    unread > 0 && h("p.hint", null, plural(unread, "row") + (unread === 1 ? " has a date" : " have dates") + " that cannot be read, so check the number of days."),
-    [sum.doubt, lostNote(sum.lost)].map(x => x && h("p.hint", null, x)),
-    sum.skipped.rows.length > 0 && h("p.hint", null, rowsNote(sum.skipped.rows)),
-    sum.skipped.other_operations > 0 && h("p.hint", null, plural(sum.skipped.other_operations, "row") + " left out: not a model call, or a repetition of the tokens of the calls below it."),
-    sum.skipped.no_output > 0 && h("p.hint", null, plural(sum.skipped.no_output, "row") + " without output tokens left out."));
+    all.length > lines.length && h("p.hint", "Only the " + MOST_LINES + " lines with the most output tokens are shown and added."),
+    open > 0 && h("p.hint", plural(open, "line") + " will not be added. Choose a model for " + (open === 1 ? "it" : "them") + ", or clear the tick."),
+    [["input", parts], ["output", outs]].map(([what, list]) => list.length > 1 && h("p.hint", "The " + what + " is the sum of " + list.map(c => "“" + c + "”").join(" and ") + ".")),
+    any && h("p.hint", "Read in all: " + [["input", " input tokens, "], ["output", " output tokens and "], ["requests", " requests"]].map(([k, what]) => count(all.reduce((s, l) => s + l[k], 0)) + what).join("") + ". Compare these sums with your file."),
+    any && !parts.length && h("p.hint", "The file has no column for input tokens, so they count as 0."),
+    job.rows.wide > 0 && h("p.hint", wideNote(job.rows.wide)),
+    inUse.filter(c => unitOf(c) > 1).map(c => h("p.hint", unitNote(c))),
+    strange.length > 0 && h("p.hint", wordsNote(strange)),
+    left.length > 0 && h("p.hint", leftNote(left)),
+    unread > 0 && h("p.hint", plural(unread, "row") + (unread === 1 ? " has a date" : " have dates") + " that cannot be read, so check the number of days."),
+    [sum.doubt, lostNote(sum.lost)].map(x => x && h("p.hint", x)),
+    sum.skipped.rows.length > 0 && h("p.hint", rowsNote(sum.skipped.rows)),
+    sum.skipped.other_operations > 0 && h("p.hint", plural(sum.skipped.other_operations, "row") + " left out: not a model call, or a repetition of the tokens of the calls below it."),
+    sum.skipped.no_output > 0 && h("p.hint", plural(sum.skipped.no_output, "row") + " without output tokens left out."));
     view.say((named ? "Usage data from " + job.source + ". " : "") + (!any ? "No row has output tokens." : plural(all.length, "line") + " found. " + (v.days > 0 ? count(uses.length) + " can be added." : "Enter the days covered.")));
     finish(view, uses);
   }

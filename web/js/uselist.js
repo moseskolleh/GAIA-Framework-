@@ -22,12 +22,12 @@ function perMonth(heading) {
 }
 /* The field that a heading stands for. The names are those of our own CSV. */
 const HEADINGS = {
-  name: /^((ai )?use case( name)?|name|scenario|title|(ai )?application|ai system)$/,
-  model: /^((ai |language |llm )?model( name| id| used)?|llm)$/,
+  name: /^((ai )?use ?case( name)?|name|scenario|title|(ai )?application|ai system)$/,
+  model: /^((ai |language |llm )?models?|llm)( name| id| used)?$/,
   task_class: /^((task )?class|task( type| code)?)$/,
   tokens_in: /^(tokens in|input|(input|prompt) tokens|tokens (input|prompt))$/,
   tokens_out: /^(tokens out|output|(output|completion) tokens|tokens (output|completion))$/,
-  requests_per_month: /^((requests|calls|queries|volume|uses)( ((per|a|in|(in the )?(last|past)) )?(\d{1,3} )?(day|week|month|quarter|year)s?)?|(daily|weekly|monthly|quarterly|yearly|annual) (requests|calls|queries|volume|uses))$/,
+  requests_per_month: /^((requests|calls|queries|volume|uses)( ((per|a|in|(in the )?(last|past)) )?(\d{1,3} )?(day|week|month|quarter|year)s?)?|(request|call|query) (per|a) (day|week|month|quarter|year)|(daily|weekly|monthly|quarterly|yearly|annual) (requests|calls|queries|volume|uses))$/,
   deployment: /^(deployment( path| type)?|hosting|hosted)$/,
   region: /^((grid|hosting|server|serving) )?(region|country|location)$/,
   facility: /^(facility( profile)?|data ?cent(re|er))$/,
@@ -51,7 +51,7 @@ function fieldOf(heading) {
 const FACTORS = { model: /^(wh_per_1k_|tier$|energy_source$)/, facility: /^(pue$|wue_)/, region: /^(ci_g|ewif_)/ };
 /* Headings that only a list of use cases has. */
 const LIST_ONLY = ["task_class", "deployment", "facility", "embodied_share", "market_ci_g_per_kwh", "requests_per_outcome", "measures"].concat(D.frugality.map(q => q.id));
-const LIST_HINTS = ["name", "region", "owner", "review_date", "users"];
+const LIST_HINTS = ["region", "owner", "review_date", "users"];
 
 const A_NUMBER = /^(tokens_|requests_|cached_|embodied_|market_ci|users$|wh_per_1k|pue$|wue_|ci_g|ewif_)/, A_WHOLE = /^(tokens_|requests_per_month|users$)/, A_SHARE = /^(cached_|embodied_)/;
 /* Suppliers also state their factor in kg/kWh, t/MWh or lb/MWh. */
@@ -61,12 +61,19 @@ const gridUnit = heading => (GRID_UNITS.find(u => u[0].test(heading.slice(0, 200
 const REGION_ALIAS = { __proto__: null, us: "United States", usa: "United States", unitedstatesofamerica: "United States", uk: "United Kingdom", gb: "United Kingdom", greatbritain: "United Kingdom",
   eu: "EU average", europe: "EU average", uae: "United Arab Emirates", korea: "South Korea", world: DEFAULTS.region, unknown: DEFAULTS.region, notknown: DEFAULTS.region };
 const DEPLOYMENT_ALIAS = [[/\bapi|provider|saas/i, "api"], [/cloud|\brent/i, "cloud"], [/\bown|\bself|\bon.?prem/i, "own"]];
+const pathOf = text => (DEPLOYMENT_ALIAS.find(a => a[0].test(text)) || [])[1];
 const bare = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
 /* The one row of a table that a person's words name, or the words themselves:
    an unknown name has to be corrected by a person, not replaced here. */
 function rowNamed(text, names) {
   const key = bare(text), same = names.filter(n => bare(n) === key), starts = names.filter(n => key.length > 2 && bare(n).indexOf(key) === 0);
   return same[0] || (starts.length === 1 ? starts[0] : text);
+}
+
+/* The code of the task class that a cell names, or nothing. */
+function classOf(text) {
+  const named = rowNamed(text, D.grading.map(g => g.name));
+  return (D.grading.find(g => g.name === named || g.code === String(named).toUpperCase()) || {}).code;
 }
 
 /* "Tokens in / out" holds both counts in one cell, such as "500 / 300". A cell
@@ -90,7 +97,9 @@ function splitTokens(rows) {
 }
 
 /* A table as a list of use cases, or null when its headings do not fit.
-   likely says that this is the better reading of the table. */
+   likely says that this is the better reading of the table. Of a list that no
+   portfolio can hold, such as a log of requests, only the longest answer matters. */
+const MOST_USES = 2000;
 function listOf(table) {
   const all = splitTokens(table), columns = columnsOf(all).filter(c => all === table || !isBoth(c)), at = {}, own = c => columns.indexOf(c) >= 0;
   // A file that the page wrote is taken literally. A person's table is not.
@@ -99,14 +108,16 @@ function listOf(table) {
   const inTokens = c => !headingOf(c).never && all.some(r => !/%/.test(r[c]) && parseNumber(r[c]) > 1);
   [true, false].forEach(sure => columns.forEach(c => { const f = fieldOf(c); if (f.field && f.sure === sure && !(f.field in at) && !(f.field === "cached_input_share" && !written && inTokens(c))) at[f.field] = c; }));
   if (!at.model || !(at.tokens_out || at.requests_per_month)) return null;
-  // People leave the heading above the names of the rows empty. The names come second where numbers of the rows or the first bar of Markdown stand before them.
-  const names = ["Column 1", "Column 2"].find(c => all.some(r => isNaN(r[c] || 0)));
-  if (!at.name && names) at.name = names;
+  // People leave the heading above the names of the rows empty, or write "Task", "App" or "Project" there. A column with the numbers of the rows may stand before them.
+  const words = c => all.filter(r => isNaN(r[c] || 0) && (!at.model || isGiven(r[at.model]))).length, used = Object.keys(at).map(f => at[f]), task = /^\s*task\s*$/i.test(at.task_class) ? at.task_class : "", hint = at.name || ["Column 1", "Column 2"].filter(words).sort((a, b) => words(b) - words(a))[0] || (all.some(r => classOf(r[task])) ? "" : task);
+  if (hint && hint === task) delete at.task_class;
+  const name = hint || columns.slice(0, columns.indexOf(at.model)).find(c => used.indexOf(c) < 0 && words(c) && !/provider|vendor/i.test(c) && new Set(all.map(r => r[c])).size === all.length);
+  if (name) at.name = name;
   const period = at.requests_per_month ? perMonth(at.requests_per_month) : null, per = period || 1, sheet = !!at.evidence;
   // Any other column of a person's table says nothing to us, even under a name of our own files.
   const field = Object.keys(at).reduce((o, f) => { o[at[f]] = f; return o; }, Object.create(null)), nameOfColumn = c => field[c] || (written || Object.keys(FACTORS).some(k => FACTORS[k].test(c)) ? c : ""), cell = (r, f) => String(isGiven(r[at[f]]) ? r[at[f]] : "");
   // Rows without a use case: an example, a sum, and lines below the table.
-  const isTotal = r => isSum(cell(r, "name")) && !cell(r, "model"), isExample = r => /^example:/i.test(cell(r, "name"));
+  const isTotal = r => !cell(r, "model") && (cell(r, "name") ? isSum(cell(r, "name")) : columns.some(c => isSum(r[c]))), isExample = r => /^example:/i.test(cell(r, "name"));
   const rows = written ? all : all.filter(r => r[COUNTED] !== "" && (cell(r, "name") || cell(r, "model")) && !isTotal(r) && !isExample(r));
   const numbers = columns.filter(c => A_NUMBER.test(nameOfColumn(c))), read = numberReader(rows, numbers, numbers.filter(c => A_WHOLE.test(field[c]) && unitOf(c) === 1), written);
   // Where one cell of a column says 40, the 0.5 in another is half a percent. Where all are fractions it is one half. "40%" speaks for itself only.
@@ -114,7 +125,7 @@ function listOf(table) {
   const percent = written ? [] : columns.filter(c => A_SHARE.test(field[c]) && (some(c, n => n > 1) || (/%|percent/i.test(c) && !some(c, fraction))));
   const unread = [], number = (f, v, c) => {
     const whole = String(v).slice(0, 200), text = whole.replace(/\s*%$/, ""), n = typeof v === "number" ? v : read(text, A_WHOLE.test(f));
-    if (n === null && !/^\s*[-–—]+\s*$/.test(v)) unread.push(v);
+    if (n === null) unread.push(v);
     if (A_WHOLE.test(f)) return inUnit(n, text, unitOf(c));
     if (f === "market_ci_g_per_kwh" && n !== null) return tidy(n * gridUnit(c));
     return n !== null && A_SHARE.test(f) && (text !== whole || (n <= 100 && percent.indexOf(c) >= 0)) ? n / 100 : n;
@@ -122,8 +133,10 @@ function listOf(table) {
   const dayFirst = dayComesFirst(rows.map(r => cell(r, "review_date"))), lost = { dates: 0, measures: 0, classes: 0, answers: 0, paths: 0, names: 0 };
   const uses = rows.map(r => {
     const rec = {};
+    if (!written && rows.length > MOST_USES) return { tokens_out: at.tokens_out && number("tokens_out", r[at.tokens_out], at.tokens_out) };
     columns.forEach(c => {
-      const f = nameOfColumn(c), v = r[c];
+      // A dash in a column of numbers says that there is none.
+      const f = nameOfColumn(c), v = A_NUMBER.test(f) && /^\s*[-–—]+\s*$/.test(r[c]) ? "" : r[c];
       if (!f) return;
       if (A_NUMBER.test(f) && isGiven(v)) rec[f] = number(f, v, c);
       // An empty cell for a count has to be filled in. Any other one is left
@@ -136,10 +149,10 @@ function listOf(table) {
     if (rec.model) { const m = matchModel(rec.model); if (m.sure) rec.model = m.model; }
     if (rec.region) rec.region = REGION_ALIAS[bare(rec.region)] || rowNamed(rec.region, D.regions.map(x => x.region));
     if (rec.facility) rec.facility = rowNamed(rec.facility, D.facilities.map(x => x.profile));
-    if (rec.deployment) { rec.deployment = (DEPLOYMENT_ALIAS.find(a => a[0].test(rec.deployment)) || [])[1]; if (!rec.deployment) lost.paths++; }
-    const named = rec.task_class && rowNamed(rec.task_class, D.grading.map(g => g.name)), fits = isNum(rec.tokens_out) && classFor(rec.tokens_out);
-    rec.task_class = D.grading.some(g => g.name === named) ? named : D.grading.some(g => g.code === String(named).toUpperCase()) ? named.toUpperCase() : "";
-    if (!rec.task_class) { if (named) lost.classes++; rec.task_class = fits ? fits.code : ""; }
+    if (rec.deployment) { rec.deployment = pathOf(rec.deployment); if (!rec.deployment) lost.paths++; }
+    const said = rec.task_class, fits = isNum(rec.tokens_out) && classFor(rec.tokens_out);
+    rec.task_class = classOf(said);
+    if (!rec.task_class) { if (said) lost.classes++; rec.task_class = fits ? fits.code : ""; }
     D.frugality.forEach(q => { if (rec[q.id] && yesOrNo(rec[q.id]) === null) lost.answers++; });
     // The workbook has one note for all three answers. It goes to a yes, and first of all to the test of a smaller model.
     const worth = q => (a => a === null ? 0 : a ? 2 : 1)(yesOrNo(rec[q.id])) + (q.id === "right_sizing" ? 0.5 : 0);
@@ -166,6 +179,7 @@ function listOf(table) {
     if (unread.length) notes.push(plural(unread.length, "cell") + " cannot be read as " + (unread.length === 1 ? "a number: " : "numbers: ") + quoted(unread) + ".");
     percent.filter(c => some(c, fraction)).forEach(c => notes.push("“" + c + "” is read in percent."));
     if (at.market_ci_g_per_kwh && gridUnit(at.market_ci_g_per_kwh) !== 1) notes.push("“" + at.market_ci_g_per_kwh + "” is converted to g/kWh.");
+    if (table.wide) notes.push(wideNote(table.wide));
     if ((table.left || []).length) notes.push(rowsNote(table.left));
     if (all.some(isTotal)) notes.push("The row of totals is left out.");
     if (!sheet && all.some(isExample)) notes.push("The example row is left out.");
@@ -182,7 +196,9 @@ function listOf(table) {
   const longest = uses.reduce((x, u) => Math.max(x, u.tokens_out || 0), 0), map = mappingFor(columns, "Table");
   // "Month" says when something was measured. "Start date" and "Date added" are facts about a use case.
   const measured = map.start && (map.end || /^(usage[ _-]?)?(date|day|month|week|period|time(stamp)?)$/i.test(map.start)), sums = map.output && !at.tokens_out;
-  const likely = !sums && ((longest <= 1e6 && (LIST_ONLY.some(f => at[f]) || (!measured && (period || /use.?case|scenario/i.test(at.name))))) || (!map.start && longest <= 1e5 && LIST_HINTS.some(f => at[f])));
+  // Azure calls the models of a customer deployments, and those have other names than the paths of GAIA.
+  const own_words = LIST_ONLY.some(f => at[f] && (f !== "deployment" || all.some(r => pathOf(r[at[f]])))), named = period || /use.?case|scenario|task/i.test(hint);
+  const likely = !sums && ((!map.output && at.tokens_out && named) || (longest <= 1e6 && (own_words || (!measured && named))) || (!map.start && longest <= 1e5 && (hint || LIST_HINTS.some(f => at[f]))));
   return { kind: "list", rows: table, uses, notes, written, example: all.some(isExample), likely: written || !!likely };
 }
 

@@ -151,6 +151,28 @@ check("the bar with the result covers nothing that has the focus when it comes u
     await roll(95); assert.equal(await bar.isVisible(), false); await roll(-600); assert.deepEqual([await bar.isVisible(), Math.round(await end())], [true, -600]);
   }
 });
+for (const size of [DESKTOP, [1024, 768], PHONE]) {
+  check("the page goes where it is scrolled to, whatever has the focus, at " + size.join(" x "), { size }, async ({ page, at, settled }) => {
+    const more = page.locator('details[data-key="more"] > summary'), last = at("requests_per_outcome"), card = page.locator("#estimate-result"), y = () => page.evaluate(() => scrollY);
+    await more.click(); await page.mouse.move(size[0] / 3, size[1] / 2);
+    // "See result" in the bar gives the focus to the card, which can be higher than the window.
+    await card.evaluate(n => { n.tabIndex = -1; });
+    for (const [control, name] of [[last, "a field"], [more, "a summary"], [card, "the result"]]) for (const keys of [false, true]) for (const way of [1, -1]) {
+      await page.keyboard.press("Tab"); await control.focus();
+      // The result leaves the window while the control is still at its edge.
+      await control.evaluate((n, way) => { const r = n.getBoundingClientRect(); scrollBy(0, way > 0 ? r.bottom - 240 : r.top - innerHeight + 240); }, way);
+      let back = 0, on = -1;
+      // The browser moves on for a moment after an arrow key.
+      for (let still = 0; still < 5;) { await settled(); const now = await y(); still = now === on ? still + 1 : 0; on = now; }
+      for (let i = 0; i < 12; i++) {
+        if (keys && control === last) break;      // there the arrow keys change the number
+        if (keys) await page.keyboard.press(way > 0 ? "ArrowDown" : "ArrowUp"); else await page.mouse.wheel(0, way * 25);
+        await settled(); await settled(); const now = await y(); back = Math.max(back, (on - now) * way); on = now;
+      }
+      assert.ok(back <= 2, name + (keys ? ", with the arrow keys" : ", with the wheel") + (way > 0 ? " down" : " up") + ": " + back + " px back");
+    }
+  });
+}
 for (const [size, font] of [[[390, 420], 16], [[320, 400], 16], [[360, 640], 24], [[375, 667], 28]]) {
   check("the foot of the import hides no stop of the Tab key, at " + size.join(" x ") + " with a text size of " + font + " px", { size, font, store: stored(LIST), hash: "#portfolio" }, async tab => {
     const { page, press, at } = tab, name = logic.CURRENT[0].model, title = page.locator("dialog h2").first();

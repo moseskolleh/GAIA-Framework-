@@ -29,7 +29,7 @@ missing.
 | **Constants written as literals** | None in the calculations. The 15 constants stand in `data/constants.csv`. A test searches the code for typed copies of the four whose value cannot mean anything else. |
 | **What the tool sees** | Workloads the user types in, and usage exports loaded in the browser. The import has been tested with constructed files, not with a real export. |
 | **Engine agreement** | The Python reference, the JavaScript engine and the Excel formulas agree. Each run compares them on 230 published vectors and every row of the tables, and Python with JavaScript on 10,000 random use cases. |
-| **Web page** | About 349 KB, one file, no external requests |
+| **Web page** | About 337 KB, one file, no external requests |
 
 **How to read this.** The engineering is ahead of the evidence. The method
 enforces its own rules: the build refuses bad data and three engines
@@ -258,7 +258,7 @@ text, compare the dumps, and fail on any difference.
 - axe-core finds no serious accessibility violations. axe is a CI-only
   dependency and is not shipped in the page.
 - The page is under a weight budget of 350 KB (263 KB in 2.2.0, about
-  349 KB in 2.3.0).
+  337 KB in 2.3.0).
 
 **Done when.** Breaking any one of those fails the build.
 
@@ -1115,6 +1115,7 @@ the source. The refresh of the grid factors (step 1.1) needs a reader as well.
 | 17 | Which article of the EU AI Act asks for energy documentation? | The tables name Art. 53(1)(a) with Annex XI. Until 2.2 they also named Art. 40, 51 and 95. The text of the Regulation was not read for this release. | Reading the Regulation in the Official Journal |
 | 18 | Which numbers of the official model cards should the table take over? | Two automated readings in December 2026 found values that differ from the table. 37 context windows and 8 parameter counts are still open. Two would change a result. IBM calls Granite 4.2 30B dense, while the row counts 9 of its 30 billion parameters as active. With 30 its figure would be 0.067 instead of 0.020 Wh per 1,000 output tokens. Qwen3 32B has 32.8 billion, which gives 0.074 instead of 0.072. | A person who opens the addresses in `evidence/model-cards-2026-12-30.csv` and confirms the values |
 | 19 | What exactly do `released` and `architecture` record? | Some rows have the day of the announcement, others the day on which the weights came out. Five Qwen models stand as dense, although three of four layers are linear attention. Olmo Hybrid 7B is built the same way and stands as hybrid. | A written rule, applied to all rows |
+| 20 | Which rule sets the bounds of a grid factor? | `regions.csv` holds a low and a high value for each grid, and no document says how they were found. The preview of the interval uses them. | A written rule, for example the lowest and the highest value of the last years in the same source, applied to all rows |
 
 ---
 

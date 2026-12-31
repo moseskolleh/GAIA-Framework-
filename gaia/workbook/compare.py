@@ -396,7 +396,7 @@ def _used(page):
         page.put("%s%d" % (NOTE, ROW[key]), note, "note")
         for o in OPTIONS:
             _put(page, o, key, kind, fmt, made[o], plain=key in ("status", "task_name"))
-        page.height(ROW[key], 32 if key in ("model_name", "evidence", "facility_name") else 17)
+        page.height(ROW[key], 32 if key in ("model_name", "evidence", "region_name", "facility_name") else 17)
     page.height(ROW["status"], 60)
     for o in OPTIONS:
         ref = cell(o, "status")
@@ -458,7 +458,7 @@ def _notes(page):
         page.put("A%d" % line, _title(o), "label")
         body = 'IF({status}="OK",IF(LEN(TRIM(%s))=0,"Nothing to note.",TRIM(%s)),IF({status}="Not used","",{status}))' % (notes(o), notes(o))
         page.merged("B%d" % line, "%s%d" % (NOTE, line), "=" + fill(body, o), "result_text")
-        page.height(line, 76)
+        page.height(line, 92 if o > 1 else 62)          # an option can have six lines of notes, option 1 has fewer
 
 
 def _working(page):

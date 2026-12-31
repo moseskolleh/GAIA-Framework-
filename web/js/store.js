@@ -202,7 +202,7 @@ function uniqueName(name, taken) {
   for (let n = 2; taken.has(name); n++) name = startOf(base, 117 - String(n).length) + " (" + n + ")";
   return name;
 }
-const MOST_USES = 2000, MOST_WORDS = "A portfolio holds up to " + count(MOST_USES) + " use cases";
+const MOST_WORDS = "A portfolio holds up to " + count(MOST_USES) + " use cases";
 const tooMany = () => MOST_WORDS + ", and yours has " + count(state.rows.length) + ".";
 /* The rows with these use cases after them. Each gets a name of its own. More
    than an export can bring back are not added. */

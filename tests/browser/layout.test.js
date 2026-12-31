@@ -92,7 +92,7 @@ check("no word and no number of the result is broken on a small phone", { size: 
   }
 });
 
-check("a date is never broken at its strokes", { size: [320, 700], store: STORE, touch: true }, async ({ page, visit, settled }) => {
+for (const font of [16, 20, 24]) check("a date is never broken at its strokes with a text size of " + font + " px", { font, size: [320, 700], store: STORE, touch: true }, async ({ page, visit, settled }) => {
   const dates = () => {
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), out = [];
     document.querySelectorAll(".view:not([hidden]) details").forEach(d => { d.open = true; });
@@ -102,11 +102,12 @@ check("a date is never broken at its strokes", { size: [320, 700], store: STORE,
     }
     return out;
   };
+  const late = "act&" + linkOf(make({ review: "2026-03-31", plan: { cache: 0.6 } })).split("&").slice(1).join("&");
   for (const width of [320, 336, 352, 368, 384, 400, 416]) {
     await page.setViewportSize({ width, height: 700 });
-    for (const view of ["portfolio", "estimate", "report"]) {
+    for (const view of ["portfolio", "estimate", "report", late]) {
       await visit("#" + view); await settled(); const found = await page.evaluate(dates);
-      assert.ok(found.length > 1, view + ": dates in sight"); assert.deepEqual(found.filter(d => d[0] > 1), [], view + " at " + width + " px");
+      assert.ok(found.length > 0, view + ": dates in sight"); assert.deepEqual(found.filter(d => d[0] > 1), [], view + " at " + width + " px");
     }
   }
 });
@@ -200,6 +201,18 @@ for (const [size, name] of [["51 letters", "customer_support_summary_assistant_p
   });
 }
 
+for (const [size, font] of [[[320, 700], 16], [[360, 700], 24], [[390, 800], 20]]) {
+  check("the import keeps in its dialog what it quotes from a file, at " + size.join(" x ") + " with a text size of " + font + " px", { size, font, touch: true, hash: "#portfolio" }, async ({ page, press, settled }) => {
+    const name = logic.CURRENT[0].model, day = "2026-11-01,", rows = (...lines) => lines.join("\n") + "\n", long = "a_name_for_a_column_of_tokens_that_goes_on_and_on_without_a_space";
+    await press("Import");
+    for (const [hint, text] of [["Not used", rows("date,model,requests,attributes.gen_ai.usage.input_tokens,attributes.gen_ai.usage.output_tokens," + long, day + name + ",5,1000,200,7", "2026-11-02," + name + ",5,1000,200,7")],
+      ["rows left out", rows("date,model,requests,input_tokens,output_tokens", day + name + ",5,1000,200", "2026-11-02,my-model,5,1000,200", "https://platform.example.com/usage/export?id=77,,,,", "Total_for_the_billing_period_November_2026,,10,2000,400")]]) {
+      await page.locator("#import-text").fill(text); await page.locator("dialog .preview .hint", { hasText: hint }).waitFor(); await settled();
+      assert.deepEqual(await page.evaluate(() => Array.from(document.querySelectorAll("dialog, dialog .preview, dialog .hint")).filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.tagName + "." + n.className + " " + n.innerText.slice(0, 60))), [], "wider than its box");
+      assert.deepEqual(await broken(page, "dialog .cellbtn"), [], "broken words");
+    }
+  });
+}
 check("the names of the measures on Act stand beside their figures, whole", { hash: linkOf(ENTRIES[2]) }, async ({ page, go, visit, settled }) => {
   await go("act");
   for (const font of ["", WIDE]) {
@@ -303,6 +316,13 @@ check("paper keeps the names, leaves out what can only be pressed, and says wher
     assert.deepEqual(await page.evaluate(() => Array.from(document.querySelectorAll("main *")).filter(n => { const c = getComputedStyle(n), r = n.getBoundingClientRect(); return r.width && r.height && n.checkVisibility() && !/, 0\)|\(255, 255, 255\)/.test(c.backgroundColor) && (!(n.innerText || "").trim() || n.matches(".changed")) && c.printColorAdjust !== "exact"; }).map(n => n.tagName + "." + n.className)), [], view + " prints every coloured mark");
     await page.evaluate(() => dispatchEvent(new Event("afterprint")));
   }
+});
+
+check("paper keeps no room for the bar or for a message", { size: PHONE, hash: linkOf(ENTRIES[2]) }, async ({ page, press, settled }) => {
+  const room = () => page.evaluate(() => parseFloat(getComputedStyle(document.body).paddingBottom)), on = async media => { await page.emulateMedia({ media }); await settled(); return room(); };
+  await page.locator("#minibar").waitFor(); assert.ok(await on("screen") > 60, "the bar has its room on the screen"); assert.equal(await on("print"), 0);
+  await on("screen"); await press("Add to portfolio"); await page.locator(".toast").waitFor(); await page.evaluate(() => scrollTo(0, 0)); await page.locator("#minibar").waitFor();
+  assert.ok(await on("screen") > 100, "the bar and the message have their room on the screen"); assert.equal(await on("print"), 0);
 });
 
 check("paper says that the list of models is only a part of it", { hash: "#models" }, async ({ page, press, settled }) => {

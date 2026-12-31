@@ -107,22 +107,36 @@ LITRE = ("L", [(10000, 1e-3, "m³"), (0.1, 1, "L"), (0, 1e3, "mL")])
 
 
 def change(new, old, sized=True):
-    """What a cell for a relative change has to show."""
+    """What a cell for a relative change may show, for `either`. There can be two answers at a
+    limit, such as a change of exactly 0.05%: there the last digit of a number decides."""
     if old == 0 and new > 0:
-        return "higher"                 # from zero there is no percentage
+        return ["higher"]               # from zero there is no percentage
     x = new / old - 1 if old > 0 else 0.0
-    if abs(x) < 0.0005:
+    return [_shown(x + step, sized) for step in ((0, -1e-13, 1e-13) if new else (0,))]
+
+
+def _shown(x, sized):
+    size = abs(x)
+    if size < 0.0005:
         return "no change"
     if not sized:
         return "lower" if x < 0 else "higher"
-    return math.trunc(round(x * 1000, 9)) / 1000 if 0.995 <= abs(x) < 1 else x
+    # It never says -100% while something is left.
+    return math.copysign(math.trunc(size * 1000) / 1000, x) if 0.995 <= size < 1 else x
 
 
 # --------------------------------------------------------------- small helpers
-def same(checks, name, want, got, tol=TOL):
+def agree(want, got, tol=TOL):
     """Numbers within the tolerance, everything else exactly."""
-    checks(name, close(want, got, tol) if isinstance(want, (int, float)) and isinstance(got, (int, float)) else want == got,
-           "expected %r, got %r" % (want, got))
+    return close(want, got, tol) if isinstance(want, (int, float)) and isinstance(got, (int, float)) else want == got
+
+
+def same(checks, name, want, got, tol=TOL):
+    checks(name, agree(want, got, tol), "expected %r, got %r" % (want, got))
+
+
+def either(checks, name, wants, got):
+    checks(name, any(agree(want, got) for want in wants), "expected %s, got %r" % (" or ".join(map(repr, dict.fromkeys(wants))), got))
 
 
 def near(checks, name, want, got):

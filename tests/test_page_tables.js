@@ -30,9 +30,13 @@ const NAMES = page.MODELS.slice(0, 40).flatMap(m => [m.model, m.model.toLowerCas
 
 /* The text of a table. Cells that hold the separator, a quotation mark or a
    line break need quotation marks, and any other cell may have them. A few
-   tables are written in Markdown. */
+   tables are written in Markdown, where two asterisks make a word bold. One
+   asterisk marks a field that must be filled in. Some programs write one
+   separator more in each row, and others none behind the last filled cell. */
 function table(r, rows, title) {
-  if (r() < 0.05) return rows.slice(0, 1).concat([rows[0].map(() => r() < 0.5 ? "---" : "--:")], rows.slice(1)).map(x => "| " + x.join(" | ") + " |").join("\n") + "\n";
+  if (r() < 0.05) { const bold = r() < 0.3 ? "**" : ""; return rows.slice(0, 1).map(x => x.map(c => c && bold + c + bold)).concat([rows[0].map(() => r() < 0.5 ? "---" : "--:")], rows.slice(1)).map(x => "| " + x.join(" | ") + " |").join("\n") + "\n"; }
+  if (r() < 0.04) rows = [rows[0].map(c => c && c + "*")].concat(rows.slice(1));
+  const edge = r(), last = x => x.reduce((n, c, i) => c ? i + 1 : n, 1); if (edge < 0.08) rows = rows.map((x, i) => i ? x.concat("") : x); else if (edge < 0.16) rows = rows.map((x, i) => i ? x.slice(0, last(x)) : x);
   const pick = a => a[Math.floor(r() * a.length)], sep = pick([",", ",", ";", "\t", "|"]), end = pick(["\n", "\n", "\r\n"]);
   const cell = s => s.indexOf(sep) >= 0 || /["\n]/.test(s) || r() < 0.05 ? '"' + s.replace(/"/g, '""') + '"' : s;
   const above = r() < 0.12 ? [[title].concat(r() < 0.5 ? rows[0].slice(1).map(() => "") : [])].concat(r() < 0.5 ? [[""]] : []) : [];
@@ -64,31 +68,42 @@ function usageTable(r) {
     head[k] = pick(HEADS[k]);
   });
   if (has.cached && chance(0.3)) { has.fresh = true; head.input = pick(FRESH); if (chance(0.5)) { has.written = true; head.written = pick(WRITTEN); } }
-  // The units stand in the headings, or all of them in a row of their own below.
-  const below = chance(0.1), second = {};
-  PARTS.forEach(k => { if (!has[k] || unit[k] === 1) return; const word = unit[k] === 1000 ? ["thousands", "k"] : ["millions", "M"]; if (below) second[k] = "(" + pick(word) + ")"; else head[k] = inUnits(head[k], pick(k === "requests" || has.fresh || chance(0.7) ? UNITS[unit[k]] : OF_TOKENS[unit[k]])); });
+  // The units stand in the headings, all of them in a row of their own below, or in every cell.
+  const below = chance(0.1), inCells = !below && chance(0.12), second = {}, cellUnit = {}, show = (k, n) => write(n / unit[k], digits[k], style) + (cellUnit[k] || "");
+  PARTS.forEach(k => { if (!has[k] || unit[k] === 1) return; const word = unit[k] === 1000 ? ["thousands", "k"] : ["millions", "M"]; if (inCells) cellUnit[k] = pick(["", " "]) + pick(word.concat(unit[k] === 1000 ? "Tsd." : "Mio.")); else if (below) second[k] = "(" + pick(word) + ")"; else head[k] = inUnits(head[k], pick(k === "requests" || has.fresh || chance(0.7) ? UNITS[unit[k]] : OF_TOKENS[unit[k]])); });
+  // Or the line above has the unit once for all columns of tokens.
+  const over = {}, tokens = ["input", "output", "cached"].filter(k => has[k]); if (!has.fresh && chance(0.06)) { const [n, words] = pick([[1000, ["Tokens (k)", "Tokens (thousands)", "Tokens in thousands"]], [1e6, ["Tokens (M)", "Tokens in millions"]]]), word = pick(words);
+    tokens.forEach(k => { unit[k] = n; digits[k] = 3; cellUnit[k] = second[k] = ""; over[k] = word; head[k] = { input: "Input", output: "Output", cached: "Cached" }[k]; }); }
   let shownInput = 0;
-  const rows = [], sums = { input: 0, output: 0, cached: 0, requests: 0 }, groups = has.group ? ["Alpha", "Beta"].slice(0, 1 + Math.floor(r() * 2)) : [""], models = [0, 1, 2].slice(0, 1 + Math.floor(r() * 3)).map(() => pick(NAMES)[0]).filter((m, i, all) => all.indexOf(m) === i);
+  const rows = [], all = { input: 0, output: 0, cached: 0, requests: 0 }, sums = { input: 0, output: 0, cached: 0, requests: 0 }, groups = has.group ? ["Alpha", "Beta"].slice(0, 1 + Math.floor(r() * 2)) : [""], models = [0, 1, 2].slice(0, 1 + Math.floor(r() * 3)).map(() => pick(NAMES)[0]).filter((m, i, all) => all.indexOf(m) === i);
   for (let d = 0; d < (has.date ? days : 1); d++) models.forEach(model => groups.forEach(group => {
     const requests = Math.max(1, Math.round(Math.exp(r() * 9))), input = Math.round(requests * (200 + r() * 5000)), output = Math.max(1, Math.round(requests * (50 + r() * 900))), n = { requests, input, output, cached: Math.round(input * r() * 0.9) }, written = has.written ? Math.round((input - n.cached) * r()) : 0, cells = { model, group, date: day(new Date(from + d * DAY)), written: write(written, 0, style) };
     if (has.fresh) n.input -= n.cached + written;
     // The page can only know the number that the cell shows.
-    PARTS.forEach(k => { const shown = Number((n[k] / unit[k]).toFixed(digits[k])); if (k === "output" && !(shown > 0)) { cells.none = true; } cells[k] = write(shown, digits[k], style); n[k] = shown * unit[k]; });
+    PARTS.forEach(k => { const shown = Number((n[k] / unit[k]).toFixed(digits[k])); if (k === "output" && !(shown > 0)) { cells.none = true; } n[k] = shown * unit[k]; all[k] += n[k]; cells[k] = show(k, n[k]); });
     if (cells.none) return rows.push(cells);
     if (has.fresh) { shownInput += n.input; n.input += n.cached + written; }
     const t = truth[model + "|" + group] || (truth[model + "|" + group] = { input: 0, output: 0, cached: 0, requests: 0 }); PARTS.forEach(k => { t[k] += n[k]; sums[k] += n[k]; }); rows.push(cells);
   }));
-  const beside = BESIDE.filter(() => chance(0.05)), more = OTHERS.filter(() => chance(0.06)).concat(beside); let columns = Object.keys(HEADS).concat("written").filter(k => has[k]).concat(more);
+  const beside = BESIDE.filter(() => chance(0.05) && !over.input), more = OTHERS.filter(() => chance(0.06)).concat(beside); let columns = Object.keys(HEADS).concat("written").filter(k => has[k]).concat(more);
   if (chance(0.6)) columns = columns.map(c => [r(), c]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-  const lines = rows.map(c => columns.map(k => k in c ? c[k] : beside.indexOf(k) >= 0 ? write(1 + Math.floor(r() * 900), 0, style) : /cost|\$|usd_/i.test(k) ? write(r() * 9, 2, style) : /tokens|rate|per/i.test(k) ? write(0.25 + Math.floor(r() * 90), 2, style) : "x"));
-  const total = chance(0.15) && has.date; if (total) lines.push(columns.map(k => k === "date" ? pick(["Total", "Grand total", "Summe", "Total:"]) : k in sums ? write((k === "input" && has.fresh ? shownInput : sums[k]) / unit[k], digits[k], style) : ""));
+  // A remark beside a model may sound like the label of a sum. A row without output counts nothing, whatever stands beside it.
+  const remark = () => pick(["x", "x", "", "monthly total", "until 15 November", "total from API", "see mail"]);
+  const lines = rows.map(c => columns.map(k => k in c ? c[k] : k === "Notes" ? (c.none ? "x" : remark()) : beside.indexOf(k) >= 0 ? write(1 + Math.floor(r() * 900), 0, style) : /cost|\$|usd_/i.test(k) ? write(r() * 9, 2, style) : /tokens|rate|per/i.test(k) ? write(0.25 + Math.floor(r() * 90), 2, style) : "x"));
+  // The words of some labels do not say that they are a sum. Its numbers do.
+  const place = has.date ? "date" : "group", total = chance(0.15) && has[place]; if (total) lines.push(columns.map(k => k === place ? pick(has.date ? ["Total", "Grand total", "Summe", "Total:"] : has.model || unit.output === 1 ? ["EMEA total", "Total EMEA", "Total for all teams"] : ["Total for all teams"]) : k in sums ? show(k, k === "input" && has.fresh ? shownInput : sums[k]) : ""));
+  // A row for the month, above or below its days. Only its numbers say that it is a sum.
+  const last = new Date(from + (days - 1) * DAY), inMonth = has.date && last.getUTCMonth() === new Date(from).getUTCMonth() && !total && chance(0.15); if (inMonth) lines.splice(chance(0.5) ? 0 : lines.length, 0, columns.map(k => k === "date" ? pick([MONTHS[last.getUTCMonth()] + " " + last.getUTCFullYear(), last.toISOString().slice(0, 7)]) : k in all ? show(k, all[k]) : ""));
+  // The same two headings once more, for another team or another year.
+  const twice = chance(0.05) && !over.input; if (twice) { columns = columns.concat("input", "output"); lines.forEach(x => x.push(write(7, 0, style), write(9, 0, style))); }
   // A second table in the same file, such as a sum per month and model, counts nothing.
-  const other = has.date && !below && chance(0.12) ? pick(["above", "below"]) : "", fields = ["date", "model", "requests", "input", "output"].filter(k => has[k]), named2 = other === "below" && chance(0.5) ? [["Totals per month"]] : [];
-  const sum = [fields.map(k => k === "date" ? "Month" : head[k])].concat(models.map(m => fields.map(k => k === "date" ? "2026-11" : k === "model" ? m : write(sums[k] / unit[k], digits[k], style)))), main = [columns.map(k => head[k] || k)].concat(Object.keys(second).length ? [columns.map(k => second[k] || "")] : [], lines);
-  const text = table(r, other === "above" ? sum.concat([[""]], main) : other ? main.concat([[""]], named2, sum) : main, "Usage report November 2026"); Object.keys(second).forEach(k => { head[k] += " " + second[k]; });
+  const other = has.date && !below && !tokens.some(k => over[k]) && chance(0.12) ? pick(["above", "below"]) : "", fields = ["date", "model", "requests", "input", "output"].filter(k => has[k]), named2 = other === "below" && chance(0.5) ? [["Totals per month"]] : [];
+  const sum = [fields.map(k => k === "date" ? "Month" : head[k])].concat(models.map(m => fields.map(k => k === "date" ? "2026-11" : k === "model" ? m : show(k, sums[k])))), main = (tokens.some(k => over[k]) ? [columns.map(k => over[k] || "")] : []).concat([columns.map(k => head[k] || k)], Object.values(second).some(Boolean) ? [columns.map(k => second[k] || "")] : [], lines);
+  const text = table(r, other === "above" ? sum.concat([[""]], main) : other ? main.concat([[""]], named2, sum) : main, "Usage report November 2026"), again = ["input", "output"].map(k => head[k] + " (2)" + (second[k] ? " " + second[k] : "")); Object.keys(second).filter(k => second[k]).forEach(k => { head[k] += " " + second[k]; }); Object.keys(over).forEach(k => { head[k] += " (" + page.UNIT_NAMES[unit[k]] + ")"; });
   // A part of a total needs no word of its own.
   const named = beside.filter(b => !/total/i.test(b === "Failed requests" ? (has.requests ? head.requests : "") : /output/.test(b) ? head.output : head.input));
-  return { text, truth, sums, has, head, left: (total ? 1 : 0) + (other === "above" ? sums.output && models.length : other ? named2.length + sum.length : 0), named, days: has.date ? days : null };
+  if (twice) named.push(...again);
+  return { text, truth, sums, has, head, left: (total || inMonth ? 1 : 0) + (other === "above" ? sums.output && models.length : other ? named2.length + sum.length : 0), named, days: has.date ? days : null };
 }
 
 test("What went into a usage table comes out of it", t => {
@@ -112,6 +127,22 @@ test("What went into a usage table comes out of it", t => {
   t.ok(read > MANY * 0.95, "nearly every table can be read without a doubt", read + " read, " + doubts + " in doubt, " + rounded + " rounded");
 });
 
+/* A program in Berlin that writes its times in UTC begins the days of November at 23:00 and those of October at 22:00. */
+test("Days, weeks and months begin at midnight in any time zone", t => {
+  const zones = ["Europe/Berlin", "Europe/London", "America/New_York", "America/Los_Angeles", "Asia/Kolkata", "Asia/Tokyo", "Australia/Sydney", "Pacific/Auckland", "Pacific/Honolulu", "Asia/Kathmandu"], n = Math.min(MANY, 1500);
+  zones.forEach((zone, z) => {
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    const there = at => { const o = {}; parts.formatToParts(new Date(at)).forEach(x => { o[x.type] = +x.value; }); return Date.UTC(o.year, o.month - 1, o.day, o.hour, o.minute); };
+    const midnight = day => { let at = day; for (let i = 0; i < 3; i++) at += day - there(at); return new Date(at).toISOString(); };
+    for (let i = 0; i < n / 30; i++) {
+      const r = random(FIRST * 1e6 + z * 1000 + i), kind = ["day", "week", "month"][i % 3], many = 3 + Math.floor(r() * (kind === "day" ? 60 : 9)), month = Math.floor(r() * 12), first = Date.UTC(2026, month, kind === "month" ? 1 : 1 + Math.floor(r() * 28));
+      const begin = k => kind === "month" ? Date.UTC(2026, month + k, 1) : first + k * (kind === "week" ? 7 : 1) * DAY, rows = Array.from({ length: many }, (x, k) => k), end = i % 2 && kind !== "week";
+      const p = page.periodOf(rows.map(k => ({ start: midnight(begin(k)), end: end ? midnight(begin(k + 1)) : "" })), "start", end ? "end" : "");
+      t.same([(p.to - p.from) / DAY, page.periodWords(p)], [(begin(many) - first) / DAY, page.periodWords({ from: first, to: begin(many) })], many + " rows, one per " + kind + ", from " + midnight(first) + " in " + zone + (end ? ", with their ends" : ""));
+    }
+  });
+});
+
 /* ------------------------------------------------------ lists of use cases */
 const PERIODS = [["Requests per month", 1], ["requests_per_month", 1], ["Monthly requests", 1], ["Requests", 1], ["Requests (per month)", 1], ["Expected requests per month", 1], ["Requests per month (5,000 users)", 1], ["Requests per month (est.)", 1], ["Requests per month, average of 2026", 1], ["Requests per day", MONTH], ["Daily requests", MONTH], ["Requests/day", MONTH],
   ["Weekly requests", MONTH / 7], ["Requests per week", MONTH / 7], ["Requests per year", 1 / 12], ["Annual requests", 1 / 12], ["Requests (last 30 days)", MONTH / 30], ["Requests in the last 90 days", MONTH / 90], ["requests_last_30_days", MONTH / 30], ["requests_last_7_days", MONTH / 7], ["requests_per_day", MONTH]];
@@ -130,7 +161,8 @@ function listTable(r) {
   });
   const has = { share: chance(0.4), users: chance(0.4), owner: chance(0.3) }; let columns = ["name", "model", "input", "output", "requests"].concat(Object.keys(has).filter(k => has[k]));
   const more = NOTES.filter(() => chance(0.12)); columns = columns.concat(more); if (chance(0.4)) columns = [columns[0]].concat(columns.slice(1).map(c => [r(), c]).sort((a, b) => a[0] - b[0]).map(x => x[1]));
-  const rows = uses.map(u => columns.map(k => k === "name" ? u.name : more.indexOf(k) >= 0 ? "x" : u.cells[k])), total = chance(0.1), other = chance(0.08); if (total) rows.push(columns.map((k, i) => i ? (k === "users" ? "99" : "") : "Total"));
+  if (chance(0.1)) { columns.unshift("number"); head.number = pick(["#", "", "No."]); }
+  const rows = uses.map((u, i) => columns.map(k => k === "number" ? String(i + 1) : k === "name" ? u.name : more.indexOf(k) >= 0 ? "x" : u.cells[k])), total = chance(0.1), other = chance(0.08); if (total) rows.push(columns.map((k, i) => i ? (k === "users" ? "99" : "") : "Total"));
   if (other) rows.push([""], ["Month", head.model, head.output], ["2026-11", uses[0].cells.model, write(90000 + r() * 9e6, 0, style)]);
   return { text: table(r, [columns.map(k => k in head ? head[k] : k)].concat(rows), "AI use cases 2026"), uses, has, more, total, other };
 }

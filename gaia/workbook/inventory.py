@@ -268,7 +268,7 @@ def _total(page):
         n=count, ok=ok, f=_here("market_ci"), m=_here("c_market")), "result_strong", NUMBER)
     grades = '&", "&'.join('"%s: "&COUNTIFS(%s,"%s",%s,1)' % (g, _here("grade"), g, ok) for g in "ABCDE")
     page.merged("%s%d" % (COLUMN["grade"], r), "%s%d" % (END, r), "=" + grades, "result_text")
-    page.height(r, 24)
+    page.height(r, 32)
 
 
 def _here(key):

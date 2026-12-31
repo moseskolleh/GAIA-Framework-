@@ -8,7 +8,7 @@ import re
 from openpyxl.utils import get_column_letter, range_boundaries
 
 from gaia import tables
-from gaia.workbook import chain, compare, inventory, mitigation, usage
+from gaia.workbook import chain, compare, inventory, mitigation, refs, usage
 
 from book.base import FACILITIES, FILE, GLOBAL, MODELS, REGIONS, SCOPES, TASKS, on_rows
 from book.cases import on_assessment
@@ -22,6 +22,7 @@ CALIBRI = {letter: width for width, letters in {
     631: "G", 642: "U", 646: "N", 662: "O", 673: "Q", 682: "&", 715: "w%", 799: "m", 855: "M", 890: "W", 905: "@→"}.items() for letter in letters}
 LINE = {9: 12, 10: 12.75, 11: 15, 12: 15.75, 13: 17.25, 26: 33.75}           # points that one line takes
 LONG = "Customer support assistant for the German and Austrian market"
+PLACE, OURS = "Germany, Frankfurt campus with its own solar contract", "Llama 4 Maverick on our own servers"
 
 
 def width(text, size, bold=False):
@@ -48,6 +49,9 @@ def cells_of(ws):
     wide = lambda c: ws.column_dimensions[get_column_letter(c)].width * 7
     high = lambda r: ws.row_dimensions[r].height or 15
     joined = {(a.min_row, a.min_col): a for a in ws.merged_cells.ranges}
+    # A warning turns its cell bold, so the text gets wider.
+    strong = [range_boundaries(part) for area in ws.conditional_formatting if any(rule.dxf and rule.dxf.font and rule.dxf.font.b for rule in area.rules)
+              for part in str(area.sqref).split()]
     out = {}
     for row in ws.iter_rows():
         for cell in row:
@@ -56,7 +60,7 @@ def cells_of(ws):
             look = cell.alignment
             # A cell keeps 5 pixels free, and 9 for each step it is indented.
             out[cell.coordinate] = (sum(map(wide, columns)) - 5 - 9 * int(look.indent or 0), sum(map(high, rows)),
-                                    cell.font.sz, bool(cell.font.b), bool(look.wrap_text))
+                                    cell.font.sz, bool(cell.font.b) or any(a <= cell.column <= c and b <= cell.row <= d for a, b, c, d in strong), bool(look.wrap_text))
     return out
 
 
@@ -90,6 +94,23 @@ def states():
     lost = on_rows("Usage Log", usage.COLUMN, usage.FIRST + 1, log)
     lost["Usage Log", "%s%d" % (usage.COLUMN["status"], usage.FIRST + 9)] = None
     yield ("Usage Log",), lost
+    # Everything that the total line of the Inventory can have to say: rows with a mistake, one without formulas, two examples.
+    rows = [use(name=name, model=model) for name in (LONG, "Example: a second one") for model in (d["model"], "Not in the table")] * 3
+    lost = on_rows("Inventory", inventory.COLUMN, inventory.FIRST + 1, rows)
+    lost["Inventory", "%s%d" % (inventory.COLUMN["status"], inventory.FIRST + 5)] = None
+    yield ("Inventory", "Report"), lost
+    # Rows of the user with long names, and one whose bounds are not right yet.
+    own = {(refs.MODEL.sheet, "%s%d" % (refs.MODEL.letter(k), refs.MODEL.own + 1)): v for k, v in dict(model=OURS, lo=0.0001, e_out=0.3, hi=0.9, tier="T1").items()}
+    own.update({(refs.REGION.sheet, "%s%d" % (refs.REGION.letter(k), refs.REGION.own)): v
+                for k, v in dict(region=PLACE, ci_lo=320, ci=340, ci_hi=360, ewif_lo=1.2, ewif=1.8, ewif_hi=2.4).items()})
+    # The third state gives option 2 all the notes that it can have.
+    other = {"title": LONG, "model": pick([m for m in free if m in always] or free), "region": PLACE, "o_task": "Light", "o_tokens_in": 1e9, "o_tokens_out": 1e9, "o_requests": 5000}
+    for model, requests, region in ((OURS, 10000, PLACE), (pick(always), None, PLACE), (d["model"], 0, GLOBAL)):
+        one = {**own, **on_assessment(use(model=model, requests=requests, region=region))}
+        for o, more in zip(compare.OPTIONS, (0, {}, {"region": GLOBAL}, {"model": OURS})):
+            if o > 1:
+                one.update({("Scenario Compare", compare.COLUMNS[o][0] + str(compare.OWN[k])): v for k, v in dict(other, **more).items()})
+        yield ("Assessment", "Scenario Compare", "Report", refs.MODEL.sheet, refs.REGION.sheet), one
 
 
 def choices():
@@ -125,6 +146,14 @@ def room(checks):
                     fits(ws.title, cell.coordinate, cell.value, "as delivered")
     for sheet, cell, words in choices():
         fits(sheet, cell, words, "chosen or typed")
+    # A message stands in its formula as a whole. So each one is tried, also those that no state below brings up. A text
+    # behind MATCH( or = or <> is looked for and not shown. The check of a row that nobody can change always says OK.
+    locked = {t.sheet: range(t.first, t.own) for t in (refs.MODEL, refs.REGION, refs.FACILITY)}
+    for sheet, cells in texts.items():
+        for cell in cells:
+            for sign, words in re.findall(r'(MATCH\(|[=>])?"((?:[^"]|"")*)"', book[sheet][cell].value[1:]):
+                if words and not sign and book[sheet][cell].row not in locked.get(sheet, ()):
+                    fits(sheet, cell, words.replace('""', '"'), "a text of its formula")
     for n, (sheets, changes) in enumerate(states(), 1):
         run = FILE["model"].run(changes)
         for sheet in sheets:

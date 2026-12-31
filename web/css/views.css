@@ -89,6 +89,7 @@
 }
 .sheet .tierline { gap: 2px var(--s4); font-size: .8125rem; }
 .preview { display: grid; gap: var(--s4); min-width: 0; }
+.preview .hint { overflow-wrap: anywhere; }    /* it quotes headings and cells of the file */
 .outcome { padding: 12px 14px; border-radius: var(--r2); background: var(--wash); }
 
 /* ----------------------------------------------------------------- compare */
@@ -122,6 +123,7 @@
 .cellbtn small { display: block; }
 .cellbtn > span { flex: 1; min-width: 0; }
 .cellbtn .icon { color: var(--ink-3); }
+@media (max-width: 19em) { .cellbtn .icon { display: none; } }    /* the words need the room */
 #compare-adder { margin-top: var(--s5); }
 .adder > * + * { margin-top: var(--s3); }
 .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.125rem), 1fr)); gap: var(--s2); }

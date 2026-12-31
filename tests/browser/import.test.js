@@ -129,7 +129,8 @@ check("the preview names what it adds up, what it does not use or know, and what
   });
   await load(tab, null, "day,model,promptTokenCount,candidatesTokenCount,thoughtsTokenCount,embeddingTokens,requests\n2026-11-01," + name + ",1000,200,50,7,10\n2026-11-02," + name + ",n.v.,200,50,8,10\nSum of November,,1000,400,100,15,20\n");
   assert.equal((await preview(tab))[0][3], "50 / 25", "the thoughts are output, and the row with the sum is no request");
-  await hears(["The output is the sum of “candidatesTokenCount” and “thoughtsTokenCount”.", "Not used: embeddingTokens.", "1 cell cannot be read as a number and counts as 0: “n.v.”.", "1 row left out: “Sum of November”."], ["does not know"]);
+  await hears(["The output is the sum of “candidatesTokenCount” and “thoughtsTokenCount”.", "Not used: embeddingTokens.", "1 cell cannot be read as a number and counts as 0: “n.v.”.", "1 row left out: “Sum of November”.",
+    "Read in all: 1,000 input tokens, 500 output tokens and 20 requests. Compare these sums with your file."], ["does not know"]);
   await tab.page.locator("#import-text").fill("day,model,zorb input tokens,output tokens,image input tokens,requests\n2026-11-01," + name + ",1000,200,7,10\n2026-11-02," + name + ",2000,200,8,10\n");
   const doubt = "GAIA does not know every word in “zorb input tokens”. Check that this column holds the right numbers.";
   await hears([doubt, "Not used: image input tokens."], ["cannot be read", "left out"]);
@@ -138,6 +139,8 @@ check("the preview names what it adds up, what it does not use or know, and what
   // A table without a column for the input is read, and the page says what that means.
   const none = "The file has no column for input tokens, so they count as 0.", rows = (head, cells) => tab.page.locator("#import-text").fill("day,model," + head + "\n" + ["01", "02"].map(d => "2026-11-" + d + "," + name + "," + cells + "\n").join(""));
   await rows("output tokens,requests", "200,10"); await hears([none]); assert.equal((await preview(tab))[0][3], "0 / 20"); await rows("input tokens,output tokens,requests", "0,200,10"); await hears([], [none]);
+  // Tokens of sound and pictures have other prices, and the page has no energy value of their own for them.
+  const report = JSON.parse(fs.readFileSync(fixture("openai-completions.json"), "utf8")), first = report.data[0].results[0]; first.input_audio_tokens = 120; first.output_audio_tokens = 80; await tab.page.locator("#import-text").fill(JSON.stringify(report)); await hears(["Not used: input_audio_tokens, output_audio_tokens."]);
 });
 
 check("the import knows how many use cases another tab has added or deleted in the meantime", {}, async tab => {
@@ -147,8 +150,10 @@ check("the import knows how many use cases another tab has added or deleted in t
   await write(two, 1); await load(tab, ["list.csv", list(1998)]); await offers(true, []);
   await write(two, 3); await offers(false, full(3));
   // The reason for the grey button stands beside it in a low window too.
-  for (const [width, height] of [[1280, 460], [844, 390], [390, 844], [1280, 900]]) {
+  for (const [width, height] of [[1280, 460], [844, 390], [390, 844], [1280, 900], [390, 420], [320, 400]]) {
     await page.setViewportSize({ width, height }); assert.deepEqual([await page.locator("dialog .sheet-foot .bad").isVisible(), await at("replace").isEnabled()], [true, true], width + " x " + height);
+    // With that sentence the foot can be half as high as a low window. It scrolls away there, so that the list above it can be read.
+    await tab.soon(async () => { const free = await page.evaluate(() => { const d = document.querySelector("dialog[open]"); d.scrollTop = 0; const b = d.getBoundingClientRect(), f = d.querySelector(".sheet-foot").getBoundingClientRect(); return (Math.min(f.top, b.bottom) - b.top) / b.height; }); assert.ok(free > 0.6, width + " x " + height + ": " + Math.round(100 * free) + "% of the dialog are free"); });
   }
   await write(two, 2); await offers(true, []);
   // The news may also come too late for the button. Nothing is lost then either.

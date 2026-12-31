@@ -47,6 +47,13 @@ SENTENCES = {
         "{v3_high:one}. The values are {r1_times} times apart and the bounds do not overlap.",
         "Llama 3.3 70B is stored at {l70:one} where the formula gives {l70_formula:.3f}, and Llama 3.1 8B at {l8:one} "
         "where it gives {l8_formula:.3f}. Of the {derived_now} current derived rows, {sparse} are mixtures of experts.",
+        "Example: GPT-5.6 Terra with {s_in} input and {s_out} output tokens, facility and region not known. "
+        "Location-based carbon is {ex:#.2g} g CO2e per request. The published bounds are {ex_low:#.2g} to {ex_high:#.2g} g, "
+        "and the preview gives {ex_least:#.2g} to {ex_most:#.2g} g. The unknown grid causes {ex_grid:.0%} of that "
+        "uncertainty and the model energy {ex_model:.0%}. For energy the two intervals are close: {wh_low:#.2g} to "
+        "{wh_high:#.2g} Wh published, {wh_least:#.2g} to {wh_most:#.2g} Wh in the preview.",
+        "one request in the Reasoning/agentic class needs {r_times:.3g} times the energy of one request in the Standard "
+        "class on the same model,",
         "{always} of the {now} current models always reason, and hidden reasoning tokens use energy too.",
         "every one of the {now} current models gets an A or a B in every task class, with each of the {sites:word} "
         "facility profiles. In the Standard class with the facility not known, {grade_a} get an A and {grade_b} a B.",
@@ -110,6 +117,7 @@ LATIN = ("Argentina|Bolivia|Brazil|Chile|Colombia|Costa Rica|Cuba|Dominican|Ecua
          "Mexico|Nicaragua|Panama|Paraguay|Peru|Uruguay|Venezuela|Latin America")
 WORDS = "none one two three four five six seven eight nine ten eleven twelve".split()
 MARK = "[*`]*"
+THEN = "After you have worded a sentence anew, change it or its claim in tests/stated.py as well."
 
 
 class Number:
@@ -162,6 +170,11 @@ def values():
         return engine.assess(m, g, sites[site], region[tables.DEFAULTS["region"]], g["tin"], g["tout"],
                              tables.DEFAULTS["requests"])
 
+    def preview(quantity, m, code="S"):
+        g = classes[code]
+        return engine.uncertainty(quantity, m, sites[tables.DEFAULTS["facility"]], region[tables.DEFAULTS["region"]],
+                                  g["tin"], g["tout"])
+
     def reached(m):
         energy = run(m)["energy_wh"]
         return {engine.grade(energy * m[end] / m["e_out"], classes["S"]) for end in ("lo", "e_out", "hi")}
@@ -178,6 +191,8 @@ def values():
     l70, l8, terra = model["Llama 3.3 70B"], model["Llama 3.1 8B"], model["GPT-5.6 Terra"]
     wide = [m["e_out"] for m in now if m["openness"] == "open" and m["cls"] == "Frontier"]
     first, up = run(terra), run(dict(terra, e_out=k["anchor_frontier"]))
+    low_share, high_share = terra["lo"] / terra["e_out"], terra["hi"] / terra["e_out"]
+    carbon, energy = preview("carbon", terra), preview("energy", terra)
     letters = [run(m)["grade"] for m in now]
     said = {
         "all": len(rows), "now": len(now), "regions": len(region), "constants": len(k), "vectors": vectors,
@@ -207,6 +222,13 @@ def values():
         "median": statistics.median(m["hi"] / m["lo"] for m in now),
         "terra": first["energy_wh"], "terra_grade": first["grade"],
         "terra_up": up["energy_wh"], "terra_up_grade": up["grade"],
+        "s_in": classes["S"]["tin"], "s_out": classes["S"]["tout"], "ex": carbon["central"],
+        "ex_low": carbon["central"] * low_share, "ex_high": carbon["central"] * high_share,
+        "ex_least": carbon["low"], "ex_most": carbon["high"],
+        "ex_grid": carbon["budget"]["ci"], "ex_model": carbon["budget"]["model"],
+        "wh_low": energy["central"] * low_share, "wh_high": energy["central"] * high_share,
+        "wh_least": energy["low"], "wh_most": energy["high"],
+        "r_times": run(terra, "R")["energy_wh"] / first["energy_wh"],
         "off_site": first["water_off_site_l"] / first["water_l"], "gpt5": model["GPT-5"]["e_out"],
         "deep": deep["e_out"], "deep_wh": run(deep, "R")["energy_wh"],
         "o3": o3["e_out"], "o3_wh": run(o3, "R")["energy_wh"],
@@ -224,7 +246,12 @@ def values():
 
     span = "about %.0fx across the regions in data/regions.csv, from %g g CO2e/kWh (%s) to %g (%s)" % (
         high / low, low, ", ".join(n for n in grid if grid[n] == low), high, ", ".join(n for n in grid if grid[n] == high))
-    lever = next(m for m in tables.mitigation() if m["id"] == "clean_region")["effect"]
+    effect = {m["id"]: m["effect"] for m in tables.mitigation()}
+    moe = [m for m in now if m["openness"] == "open" and m["cls"] == "Frontier" and m["params_active"]]
+    trillions = lambda b: "%gB" % b if b < 1000 else "%gT" % (b / 1000)                     # noqa: E731
+    sparse = "activate %g-%s of %s-%s parameters" % (
+        min(m["params_active"] for m in moe), trillions(max(m["params_active"] for m in moe)),
+        trillions(min(m["params_total"] for m in moe)), trillions(max(m["params_total"] for m in moe)))
 
     claims = [
         ("FRAMEWORK.md §5.2: every current model gets an A or a B", given in (["A"], ["A", "B"]),
@@ -236,8 +263,12 @@ def values():
         ("COMPARISON.md: no row names a URL", not count(lambda m: "http" in m["source"]), ""),
         ("README.md, COMPARISON.md, FRAMEWORK.md and ROADMAP.md: the grid factors are of 2024",
          {r["vintage"] for r in region.values()} == {"2024"}, ""),
-        ("data/mitigation.csv, lever clean_region, and FRAMEWORK.md §6: the span of the grids", span in lever,
-         "Today it is " + span),
+        ("data/mitigation.csv, lever clean_region, and FRAMEWORK.md §6: the span of the grids",
+         span in effect["clean_region"], "Today it is " + span),
+        ("data/mitigation.csv, lever sparse, and FRAMEWORK.md §6: what the open Frontier models activate",
+         sparse in effect["sparse"], "Today they " + sparse),
+        ("FRAMEWORK.md §4.4: the examples of T4 are a derived row and a placeholder",
+         v3["derived"] and terra["anchored"], ""),
         ("FRAMEWORK.md §10 and ROADMAP.md §0, step 1.2 and success measures: no region lies in Africa and one in Latin "
          "America", (inside(AFRICA), inside(LATIN)) == ([], ["Brazil"]), str(inside(AFRICA) + inside(LATIN))),
         ("ROADMAP.md, open question 18: the parameters of Granite 4.2 30B and Qwen3 32B wait for a person, and the row "
@@ -276,6 +307,8 @@ def check(checks):
         print("python3 tests/stated.py writes today's numbers into the documents")
     for claim, holds, why in claims:
         checks(claim, holds, why)
+    if any(not holds for _, holds, _ in claims):
+        print(THEN)
 
 
 def main():
@@ -298,6 +331,8 @@ def main():
         if not holds:
             print("No longer true, so a person has to word it anew. %s. %s" % (claim, why))
             failed = 1
+    if failed:
+        print(THEN)
     return failed
 
 

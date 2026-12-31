@@ -14,7 +14,7 @@ Object.entries({
   cache: "cache cached caching",
   read: "read reads hit hits refresh refreshes",
   write: "write writes written creation created",
-  fresh: "uncached noncached fresh base miss misses",
+  fresh: "uncached noncached fresh new base miss misses",
   not: "not no non un without excl excluding exclusive except net less minus ohne",
   incl: "incl including inclusive",
   whole: "total totals all overall",
@@ -26,26 +26,35 @@ Object.entries({
   who: "user users employee employees customer customers person people head seat seats",
   time: "day days daily week weeks weekly month months monthly mo quarter quarters quarterly year years yearly annual annually",
   clock: "s sec second seconds minute minutes h hour hours ms",
-  fill: "sum summe text of in the a an and or for from to per with by x number num n count counts used usage use llm ai api model models azure processed content last past rounded approx about ca circa est estimate estimated expected active detail details metadata von geschätzt gerundet kg kwh mwh",
+  fill: "sum summe text of in the a an and or for from to per with by x number num n count counts quantity qty volume used usage use llm ai api model models azure processed content last past rounded approx about ca circa est estimate estimated expected actual active detail details metadata metric metrics response billed gen which thereof von davon geschätzt gerundet kg kwh mwh",
 }).forEach(([kind, words]) => words.split(" ").forEach(w => { MEANING[w] = kind; }));
 
 /* The words of a heading. Brackets and commas stand alone. Past 200 characters
    nobody reads a heading, and a pattern would only spend its time on the rest. */
 function cut(heading) {
-  return heading.slice(0, 200)
+  return heading.slice(0, 200).replace(/([a-z])\(s\)/gi, "$1s").replace(/^\s*#(\s*of\b)?(?=.*[a-z])/i, "")
     .replace(/([(\[])B([)\]])/g, "$1bn$2").replace(/[(\[]\s*((in|input|prompt)(\s*\/\s*(out|output|completion))?|out|output|completion)\s*[)\]]/gi, " $1 ")
-    .replace(/(^|[^a-z])w\/o(?![a-z])/gi, "$1 without ").replace(/(^|[^a-z])w\//gi, "$1 with ").replace(/_/g, " ")
+    .replace(/(^|[^a-z])w\/o(?![a-z])/gi, "$1 without ").replace(/(^|[^a-z])w\//gi, "$1 with ").replace(/_/g, " ").replace(/#/g, " number ")
     // inputTokens, LLMTokens, p95Output, OpenAIRequests and write5m, but not kWh
     .replace(/[kM]Wh/g, w => w.toLowerCase()).replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2").replace(/(\p{Lu}|\d)(\p{Lu}\p{Ll})/gu, "$1 $2").replace(/(\p{L}\p{L})(\d)/gu, "$1 $2").toLowerCase().replace(/([a-z])(tokens?)\b/g, "$1 $2").replace(/\bopen ai\b/g, "ai")
-    .replace(/\bp\d\d\b/g, " max ").replace(/\bq[1-4]\b/g, " quarter ").replace(/\b1e([369])\b|\b10\^([369])/g, (m, a, b) => "1" + "0".repeat(a || b))
+    .replace(/\bp\d\d\b/g, " max ").replace(/\bq[1-4]\b/g, " quarter ").replace(/(^|[^\d.])(?:(?:1e|10\^)([369])(?!\d)|10([³⁶⁹]))/g, (m, before, n, small) => before + " 1" + "0".repeat(n || 3 + 3 * "³⁶⁹".indexOf(small)) + " ")
     // "'000", "1000s" and "(000,000)" can only be a unit. "1,000" can also count something.
     .replace(/(\d+(?:[,.'’ ]\d{3}(?!\d))*)(['’]?s\b)?/g, (m, n, s) => { const d = n.replace(/\D/g, ""), z = /^1?((000)+)$/.exec(d); return " " + (z && (s || d[0] === "0") ? ["k", "mn", "bn", "tn"][z[1].length / 3 - 1] : (z || d === n ? "" : "0") + d) + " "; })
-    .replace(/[(\[{]/g, " ( ").replace(/[)\]}]/g, " ) ").replace(/[,;:|]|\s[-–—]\s/g, " , ").replace(/\//g, " / ").replace(/[×*]/g, " x ")
-    .replace(/[^\p{L}\d%$€£(),/]+/gu, " ").split(" ").filter(Boolean);
+    .replace(/[(\[{]/g, " ( ").replace(/[)\]}]/g, " ) ").replace(/[,;:|]|\s[-–—]\s/g, " , ").replace(/\//g, " / ").replace(/×|\*(?=\s*\d)/g, " x ")
+    .replace(/[^\p{L}\d%$€£(),/]+/gu, " ").split(" ").filter(Boolean).flatMap(w => (kindOf(w) === "strange" && apart(w)) || w);
+}
+/* Databases write "inputtokencount" and "tokensin". Such a word is split where all its parts are known. */
+function apart(word) {
+  for (let i = word.length > 40 ? 0 : word.length; i > 1; i--) {
+    const w = word.slice(0, i), rest = kindOf(w) === "strange" || (i < 3 && (w !== "in" || i < word.length)) ? null : i < word.length ? apart(word.slice(i)) : [];
+    if (rest) return [w].concat(rest);
+  }
+  return null;
 }
 const sizeOf = word => /^1(000)+$/.test(word) ? Number(word) : word === "b" ? 0 : scaleOf(word) || 0;
 const ABOUT = "rounded approx about ca circa est estimate estimated";
-const kindOf = word => word === undefined ? "end" : sizeOf(word) ? "unit" : /^\d/.test(word) ? "number" : MEANING[word] || "strange";
+const A_MONTH = /^(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)$/;
+const kindOf = word => word === undefined ? "end" : sizeOf(word) ? "unit" : /^\d/.test(word) ? "number" : MEANING[word] || (A_MONTH.test(word) ? "fill" : "strange");
 
 /* What words that belong together say. aside: they stand in brackets or behind a
    comma. noun: what the column counts, "token" or "ask". lined: the heading was
@@ -79,16 +88,16 @@ function look(words, aside, noun, lined) {
       if (f.says[kinds[i + 1]] && any(i + 1, "token ask")) i++;
       continue;
     } else if (k === "not" && !(w === "no" && is(i + 1, "of"))) turn = "not";
-    else if (k === "incl" || (w === "with" && kinds[i + 1] === "cache" && kinds[i + 2] !== "write")) turn = "incl";
+    else if (k === "incl" || (w === "with" && counted !== "ask" && (/^(reason|think)/.test(words[i + 1]) || (kinds[i + 1] === "cache" && kinds[i + 2] !== "write")))) turn = "incl";
     else if (/^(in|ex)cluded$/.test(w) && turn) { /* read above */ }
     else if (w === "in") {
       // "Tokens in", "In / out tokens" and "Tokens out / in", but not "tokens in the month"
       const by = is(i - 1, "/");
-      if ((by || any(i - 1, "end token out")) && (any(i + 1, "out token") || is(i + 1, "/ per in") || ((by || !directed) && kinds[i + 1] === undefined))) f.says.into = true;
+      if (((by || any(i - 1, "end token out")) && (any(i + 1, "out token") || is(i + 1, "/ per in") || (is(i + 1, "and") && kinds[i + 2] === "out"))) || ((by || !directed) && kinds[i + 1] === undefined)) f.says.into = true;
     } else if (is(i, "per /") || (w === "a" && kinds[i + 1] === "ask")) {
       if (any(i + 1, "ask token who clock") || (w === "per" && any(i + 1, "part into out"))) { f.rate = kinds[i + 1]; if (w === "/") f.plain.push("per"); }
     } else if (turn && k === "cache") f[turn === "not" ? "fresh" : "whole"] = true;
-    else if (turn && (k === "part" || any(i, "read write token into fill"))) { if (turn === "not" && k === "part") f.odd = true; }
+    else if (turn && (k === "part" || any(i, "read write token into out fill"))) { if (turn === "not" && k === "part") f.odd = true; }
     else if (k === "strange") f.odd = f.odd || turn !== "incl";           // whatever is included, the column holds the whole
     else {
       f.says[k] = true;
@@ -120,12 +129,12 @@ function headingOf(heading) {
   const main = look(lists[0], false, "", /_in_/i.test(heading)), noun = main.says.token ? "token" : main.says.ask ? "ask" : "";
   const parts = [main].concat(lists.slice(1).map(l => look(l, true, noun))), rest = parts.slice(1), some = key => parts.some(f => f[key]), units = parts.filter(f => f.unit > 1);
   const says = Object.assign({}, main.says), aside = { odd: rest.some(f => f.odd), rate: (rest.find(f => f.rate) || { rate: "" }).rate, says: Object.assign({}, ...rest.map(f => f.says)) };
-  // "Output tokens (for prompts)" are output tokens.
-  Object.keys(aside.says).forEach(k => { if (aside.says[k] && !(/^(into|out)$/.test(k) && (says.into || says.out)) && !(/^(token|ask)$/.test(k) && noun)) says[k] = true; });
-  const h = { heading, says, aside, unit: units.length ? units[0].unit : 1, fresh: some("fresh"), whole: some("whole"), life: some("life"), inside: /detail/i.test(heading.slice(0, 200)), words: lists.flat().length,
+  // "Output tokens (for prompts)" are output tokens, and "Total tokens (input + output)" are neither.
+  Object.keys(aside.says).forEach(k => { if (aside.says[k] && !(/^(into|out)$/.test(k) && (main.says.into || main.says.out || (aside.says.into && aside.says.out))) && !(/^(token|ask)$/.test(k) && noun)) says[k] = true; });
+  const h = { heading, says, aside, unit: units.length ? units[0].unit : 1, fresh: some("fresh"), whole: some("whole"), life: some("life"), inside: /tokens?_?details/i.test(heading.slice(0, 200)), words: lists.flat().length,
     never: ["price", "limit", "mean"].some(k => says[k]) || some("rate"), sure: !some("odd") && units.length < 2,
     plain: parts.flatMap((f, i) => outside[i] ? f.plain : []).join(" "), main: main.plain.join(" ") };
-  if (HEADS.size > 5000) HEADS.clear();
+  if (HEADS.size > 2e4) HEADS.clear();
   HEADS.set(heading, h);
   return h;
 }

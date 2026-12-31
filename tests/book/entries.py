@@ -114,7 +114,7 @@ def own_rows(checks):
                                ("no tier", dict(model="Mine", lo=0.1, e_out=0.2, hi=0.3), "Choose the evidence tier"),
                                ("no high value", dict(model="Mine", lo=0.1, e_out=0.2, tier="T1"), "Give low, central and high"),
                                ("energy above the limit", dict(model="Mine", lo=10000, e_out=10001, hi=10002, tier="T1"), "Give low, central and high"),
-                               ("a bound too far away", dict(model="Mine", lo=0.1, e_out=0.2, hi=200.1, tier="T1"), "at most 1,000 times")):
+                               ("a bound too far away", dict(model="Mine", lo=0.1, e_out=0.2, hi=200.1, tier="T1"), "within a factor of 1,000")):
         change_ = put(M, M.last, **cells)
         change_.update(on_assessment(dict(GOOD, model="Mine")))
         run = FILE["model"].run(change_)

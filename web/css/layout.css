@@ -81,11 +81,13 @@ footer ul { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); list-style
 @media (max-width: 22.4375em) { .views li { flex-basis: 15%; } }
 /* What the keyboard reaches must not stop behind the bar at the bottom, or
    behind a message. */
-@media (max-width: 56.25em), (max-height: 30em) {
+@media screen and (max-width: 56.25em), screen and (max-height: 30em) {
   .has-minibar { scroll-padding-bottom: 84px; }
   .has-minibar body { padding-bottom: 76px; }
 }
 html:has(.toast) { scroll-padding-bottom: calc(var(--message) + 28px); }
 .has-minibar:has(.toast) { scroll-padding-bottom: calc(var(--message) + 92px); }
-html:has(.toast) body { padding-bottom: calc(var(--message) + 28px); }
-.has-minibar:has(.toast) body { padding-bottom: calc(var(--message) + 92px); }
+@media screen {
+  html:has(.toast) body { padding-bottom: calc(var(--message) + 28px); }
+  .has-minibar:has(.toast) body { padding-bottom: calc(var(--message) + 92px); }
+}

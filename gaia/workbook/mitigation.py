@@ -360,10 +360,12 @@ def _plan(page):
     here = lambda formula: formula.replace(refs.MITIGATION + "!", "")
     page.merged("E%d" % r["energy_month"], "K%d" % r["grade"], (
         '=IF({idle}=0,"",IF({idle}=1,"1 chosen measure is left out.",{idle}&" chosen measures are left out.")&" The column Note says why. ")&IF({conflict},"Two chosen measures change the model. Only one new model fits into a plan: keep one of the two.",IF(SUM({all})=0,'
-        '"No measure is part of the plan yet, so both columns are the same.",IF({sized}=0,"The effect of the chosen measures is not calculated, so both columns are the same.",'
+        '"No measure is part of the plan yet, so both columns are the same.",IF({sized}=0,IF({unknown}=0,"The chosen measures bring better evidence and save no energy, so both columns are the same.",'
+        '"The effect of the chosen measures is not calculated, so both columns are the same."),'
         '"The measures with a calculated effect are taken together, so this can be less than the sum of '
         'the single effects."&IF({size},""," The size of one of them is not known, so only the direction is shown."))))').format(
-        conflict=conflict, idle=here(IDLE), all=here(column("counts")), sized="+".join(count(m) for m in SETS), size=size("carbon")), "note")
+        conflict=conflict, idle=here(IDLE), all=here(column("counts")), sized="+".join(count(m) for m in SETS), size=size("carbon"),
+        unknown="+".join(count(x["id"]) for x in LEVERS if x["id"] not in SETS and x["evidence_type"] != "no saving")), "note")
 
 
 def _facts(page):

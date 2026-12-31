@@ -54,7 +54,8 @@ before it enters `data/`:
 **No estimated number enters `data/`.** That includes every number that a language
 model proposes. Software may help you find a source. A person reads it and types the
 value. When a source does not give a value, leave the cell empty. An empty cell is
-honest, a guess is not.
+honest, a guess is not. Where the build needs a value, the sections below say what to
+write.
 
 ## Add a model
 
@@ -95,9 +96,31 @@ honest, a guess is not.
 
 4. Add a line about it to `CHANGELOG.md`, as described under Versions.
 5. Run `python3 tests/stated.py`. It writes the new counts of models into the documents.
+   When it says that a sentence is no longer true, word that sentence anew, and then change
+   the sentence or its claim in `tests/stated.py` as well.
    Then run `make build` and `make test`. A message names the file, the row and the rule.
    Do not loosen a test to get past it.
 6. Commit the table, the documents and both rebuilt files, and open a pull request.
+
+## Add or change a region
+
+1. Find the yearly average of the grid in g CO2e per kWh. It is the location-based factor
+   and not the one of an electricity contract.
+2. Change the line in `data/regions.csv` or add one:
+
+   | Column | What to write |
+   |---|---|
+   | `region` | the name as it should stand in the lists |
+   | `ci_location_gco2_kwh` | the yearly average |
+   | `ci_low`, `ci_high` | the bounds. Both are needed. No rule for them is written down yet (ROADMAP.md, "Evidence that needs a person", question 20), so say in `notes` how you chose them |
+   | `ewif_l_kwh`, `ewif_low`, `ewif_high` | the water that the power plants use, in litres per kWh. All three are needed |
+   | `vintage`, `source` | the year that the factor describes, and where you read it |
+   | `ewif_source` | the source of the water factor |
+
+   When no source gives a water factor for the region, write the three values of the row
+   Global average, leave `ewif_source` empty, and say in `notes` that these are the global
+   values. Both tools then say that the factor has no recorded source.
+3. Go on with steps 4 to 6 of "Add a model".
 
 ## Confirm a value that is waiting
 

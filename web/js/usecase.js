@@ -314,9 +314,9 @@ function decodeUseCase(text) {
   const newer = made || Array.from(p.keys()).some(k => /^(n|d|u|po|o[elhtnsc]|pue|wue|ci|ew|rn|e[123]|x\w+|rv|ow)$/.test(k));
   if ((p.has("m") || p.has("n")) && !made && (newer || !fr)) {
     notices.push("The end of this link is missing. A message may have cut it off. What is missing has its usual starting value.");
-    // The start of a number is another number: 25 of 250000.
-    const last = link.split("&").pop().split("=")[0];
-    if (NUMBER_KEYS.indexOf(last) >= 0 || (last[0] === "x" && isFinite(p.get(last)))) p.delete(last);
+    // The start of a number is another number: 25 of 250000. So can the start of a name be: GPT-5.4 of GPT-5.4 mini.
+    const last = link.split("&").pop().split("=")[0], value = p.get(last);
+    if (NUMBER_KEYS.indexOf(last) >= 0 || (last[0] === "x" && isFinite(value)) || (/^(m|x\w+)$/.test(last) && MODEL_ROW[value] && D.models.some(m => m.model !== value && m.model.indexOf(value) === 0))) p.delete(last);
   }
   const take = (k, field) => { if (p.get(k) || p.has(k) && field in EMPTY_MEANS_EMPTY) raw[field] = p.get(k); };
   take("n", "name"); take("t", "task"); take("m", "model"); take("f", "facility"); take("r", "region");

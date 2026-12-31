@@ -86,7 +86,7 @@ def _check(table, r, groups, *more):
                       "Check the order of low, central and high for " + what.split(",")[0]))
         if reach:
             tests.append(("AND(%s*%d>=%s,%s<=%s*%d)" % (lo, reach[0], mid, hi, mid, reach[0]),
-                          "Low and high may be at most {:,} times lower or higher than the central value".format(reach[0])))
+                          "Keep low and high within a factor of {:,} of the central value".format(reach[0])))
     out = '"OK"'
     for test, problem in reversed(tests + list(more)):
         out = "IF(%s,%s,%s)" % (test, out, text(problem))
@@ -182,7 +182,7 @@ def models(book):
             if own and key != "check":
                 kind = "optional_num" if key in number else "optional"
             page.put("%s%d" % (column, r), value, kind, number.get(key, KEPT.get(key) if own else None))
-        page.height(r, 17)
+        page.height(r, OWN_ROW if own else 17)
     _own_rows(page, MODEL, number)
     for r in range(MODEL.filled + 1, last + 1):
         page.put("%s%d" % (c["check"], r), check(r), "data")
