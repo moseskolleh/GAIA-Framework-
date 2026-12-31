@@ -1,0 +1,4 @@
+scenario,model,task_class,region,facility,tokens_in,tokens_out,requests_per_month,wh_per_request,kwh_per_month,kg_co2e_per_month,litres_per_month,grade,tier
+Current setup,Claude Opus 5,Heavy,France,Hyperscale cloud (typical),1500,800,25000,1.3109999999999997,32.77499999999999,1.3109999999999995,107.15999999999998,B,T4
+Right-sized + clean grid,DeepSeek-V4-Flash,Heavy,Sweden,Hyperscale (best-in-class),1500,800,25000,0.030029500000000004,0.7507375000000001,0.022522125000000004,1.0730725,A,T4
+Claude Opus 5 · France,Claude Opus 5,Heavy,France,Hyperscale cloud (typical),1500,800,25000,1.3109999999999997,32.77499999999999,1.3109999999999995,107.15999999999998,B,T4

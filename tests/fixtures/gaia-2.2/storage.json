@@ -1,0 +1,52 @@
+[
+  {
+    "name": "Customer support assistant",
+    "model": "Gemma 4 26B-A4B",
+    "task": "S",
+    "region": "Global average",
+    "facility": "Unknown (API default)",
+    "tIn": 900,
+    "tOut": 220,
+    "q": 420000
+  },
+  {
+    "name": "Ticket classification",
+    "model": "LFM2.5-2.6B",
+    "task": "L",
+    "region": "Global average",
+    "facility": "Unknown (API default)",
+    "tIn": 350,
+    "tOut": 40,
+    "q": 1800000
+  },
+  {
+    "name": "Internal code assistant",
+    "model": "GPT-5.6 Terra",
+    "task": "H",
+    "region": "Global average",
+    "facility": "Unknown (API default)",
+    "tIn": 4000,
+    "tOut": 900,
+    "q": 160000
+  },
+  {
+    "name": "Contract review agent",
+    "model": "GPT-6 Astra",
+    "task": "R",
+    "region": "Global average",
+    "facility": "Unknown (API default)",
+    "tIn": 12000,
+    "tOut": 6000,
+    "q": 4000
+  },
+  {
+    "name": "Weekly research digest",
+    "model": "GPT-6 Astra",
+    "task": "R",
+    "region": "Global average",
+    "facility": "Unknown (API default)",
+    "tIn": 20000,
+    "tOut": 8000,
+    "q": 200
+  }
+]

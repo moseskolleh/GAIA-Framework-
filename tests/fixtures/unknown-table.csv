@@ -1,0 +1,4 @@
+service,name,prompt,completion,count,when
+"Search, internal",Acme LM 7,120000,30000,300,2026-11-02
+"Search, internal",Acme LM 7,80000,20000,200,2026-11-03
+Drafting,GPT-5.6 Terra,50000,25000,50,2026-11-03

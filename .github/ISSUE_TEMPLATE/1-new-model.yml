@@ -1,0 +1,77 @@
+name: New model row
+description: Propose a model for data/models.csv, with the source of every fact.
+title: "New model: "
+labels: ["data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A row needs facts that somebody else can look up. A model without any published energy figure is welcome too:
+        it gets a value from the formula or the class placeholder of FRAMEWORK.md §4.5, and is labelled as such.
+  - type: input
+    id: model
+    attributes:
+      label: Model and provider
+      placeholder: "Example 3 Large, Example AI"
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Link to the model card, the documentation or the paper. A news article or a forum post is not enough.
+      placeholder: "https://"
+    validations:
+      required: true
+  - type: input
+    id: vintage
+    attributes:
+      label: Vintage
+      description: Date of that document, or the date of the measurement when it states one.
+      placeholder: "2026-11-03"
+    validations:
+      required: true
+  - type: dropdown
+    id: evidence
+    attributes:
+      label: What is published about its energy use?
+      options:
+        - "A figure by the provider for the whole service (T2)"
+        - "A figure by an independent benchmark (T3)"
+        - "No figure, but the number of active parameters is published (T4, formula)"
+        - "Nothing, it is a closed model (T4, class placeholder)"
+    validations:
+      required: true
+  - type: textarea
+    id: figure
+    attributes:
+      label: The energy figure, as the source writes it
+      description: >-
+        Copy the sentence or the table row, with the page or table number and the unit. Say what the figure covers:
+        the GPU alone or the whole server, with or without cooling, per prompt or per token.
+      placeholder: "None published"
+    validations:
+      required: true
+  - type: textarea
+    id: facts
+    attributes:
+      label: Facts about the model
+      description: Leave a line empty when the source does not say. An empty cell is better than a guess.
+      value: |
+        Release date:
+        Weights (open or closed) and licence:
+        Architecture (dense, mixture of experts, hybrid or not disclosed):
+        Parameters, total and active, in billions:
+        Context window:
+        Reasoning (always, optional, mixed, no):
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send it
+      options:
+        - label: I opened the source and read these facts there. None is an estimate or a summary by a language model.
+          required: true
+        - label: I searched data/models.csv and the open issues, and the model is not there yet.
+          required: true

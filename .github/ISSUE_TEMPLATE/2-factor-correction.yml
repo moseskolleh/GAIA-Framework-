@@ -1,0 +1,63 @@
+name: Factor correction
+description: A number in data/ is wrong, outdated or credited to the wrong source.
+title: "Correction: "
+labels: ["data"]
+body:
+  - type: dropdown
+    id: table
+    attributes:
+      label: Table
+      options:
+        - models.csv
+        - regions.csv
+        - facilities.csv
+        - grading.csv
+        - constants.csv
+        - mitigation.csv
+        - equivalents.csv
+        - another table or a document
+    validations:
+      required: true
+  - type: input
+    id: cell
+    attributes:
+      label: Row and column
+      placeholder: "France, ci_location_gco2_kwh"
+    validations:
+      required: true
+  - type: input
+    id: values
+    attributes:
+      label: Value now, and value that you found
+      description: With the unit, and with the low and high value when the source gives them.
+      placeholder: "40 now, 38 in the source, range 21 to 55, g CO2e/kWh"
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Link, DOI or arXiv number, and the page, table or cell where the number stands.
+      placeholder: "https://… , table 4 on page 31"
+    validations:
+      required: true
+  - type: input
+    id: vintage
+    attributes:
+      label: Vintage
+      description: The year or the date that the value describes, not the date on which you looked it up.
+      placeholder: "2025"
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Why the two values differ
+      description: A newer year, another boundary, another unit, or a typing error in the table.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send it
+      options:
+        - label: I opened the source and read the number there. It is not an estimate or a summary by a language model.
+          required: true

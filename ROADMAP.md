@@ -2,7 +2,7 @@
 
 ## From estimator to instrument: the implementation plan for 2.3 → 4.0
 
-**Companion to FRAMEWORK.md, DECISIONS.md and COMPARISON.md §4 · Drafted September 2026 against v2.2.0**
+**Companion to FRAMEWORK.md, DECISIONS.md and COMPARISON.md §4 · Drafted September 2026 against v2.2.0 · Updated December 2026 for v2.3.0**
 
 This is the build plan. COMPARISON.md §4 lists the gaps; this document turns
 them, and some ambitions of its own, into ordered steps. Each step says why it
@@ -11,26 +11,30 @@ is finished. The steps are sized so that each one can ship on its own.
 Nothing here changes the principles. P1–P7 in FRAMEWORK.md §1 bind every step,
 and a step that cannot meet them does not ship.
 
+[Section 3](#3-the-phases-at-a-glance) lists which steps have shipped. Under
+each step of Phases 0 to 3, the line **Status** says what exists and what is
+missing.
+
 ---
 
-## 0. Where GAIA stands (v2.2.0, measured on this repository)
+## 0. Where GAIA stands (v2.3.0, measured on this repository)
 
 | Measure | Today |
 |---|---|
-| Current model rows that are **modelled (T4)** | **117 of 119 (98%)**. Two are T2 and none is T3 or T1. Every T3 row is a retired model. |
+| Current model rows that are **modelled (T4)** | **116 of 118 (98%)**. Two are T2 and none is T3 or T1. Every T3 row is a superseded model. |
 | Current rows that are **class-anchor placeholders** | 40. These are closed models that nothing published distinguishes. |
-| Current **open-weight rows** that could be metered | 77. None has been metered. |
-| **Median uncertainty interval** of current rows (high ÷ low) | **×9.2**, meaning ÷3 to ×3 around the central value |
-| **Grid-factor vintage** | 2024 data for all 20 regions. There are **no African regions** and one Latin American one. |
-| **Constants written as literals** | `k = 10` appears in 8 places (JS, five workbook formulas, two test sites). The tier bands appear in 3 places and the embodied default in several. |
-| **What the tool sees** | Hypothetical workloads the user types in. It cannot read actual usage. |
-| **Engine agreement** | 3,984 checks pass. The Python reference, the JavaScript engine and the Excel formulas agree. |
-| **Web page** | 263 KB, one file, no external requests |
+| Current **open-weight rows** that could be metered | 76. None has been metered. |
+| **Median uncertainty interval** of current rows (high ÷ low) | **×9.1**, meaning about ÷3 to ×3 around the central value |
+| **Grid-factor vintage** | 2024 data for all 20 regions. There are **no African regions** and one Latin American one. The source of the off-site water factor is recorded for 2 of the 20. |
+| **Constants written as literals** | None in the calculations. The 15 constants stand in `data/constants.csv`. A test searches the code for typed copies of the four whose value cannot mean anything else. |
+| **What the tool sees** | Workloads the user types in, and usage exports loaded in the browser. The import has been tested with constructed files, not with a real export. |
+| **Engine agreement** | The Python reference, the JavaScript engine and the Excel formulas agree. Each run compares them on 230 published vectors and every row of the tables, and Python with JavaScript on 10,000 random use cases. |
+| **Web page** | About 337 KB, one file, no external requests |
 
-**How to read this.** The engineering is ahead of the evidence. The method is
-sound and enforces its own rules: the build refuses bad data and three engines
+**How to read this.** The engineering is ahead of the evidence. The method
+enforces its own rules: the build refuses bad data and three engines
 check each other. But almost every number the method consumes is modelled, and
-every workload it assesses is typed in by hand. The plan therefore spends its
+2.3.0 did not change that. The plan therefore spends its
 effort on three things, in this order:
 
 1. **Get real evidence in:** measurements, provider disclosures, and your
@@ -41,31 +45,33 @@ effort on three things, in this order:
 
 ---
 
-## 1. Five bets that would make GAIA unlike anything else in the field
+## 1. Five bets
 
-None of the instruments in the COMPARISON.md matrix does any of these. Together
+These go beyond the rows of the COMPARISON.md matrix. Together
 they turn GAIA from a calculator into a measuring instrument: a tool that states
 its own error, says how to reduce it, and gets more accurate as it is used.
 
 1. **Probabilistic grades and an uncertainty budget (Phase 3).** Today GAIA
-   says "grade B". It should say "grade B: 62% B, 22% A, 15% C". It should also
-   show which inputs the uncertainty comes from ("model energy 94%, PUE 5%,
-   grid 1%") and what obtaining a better number would buy ("a provider
-   disclosure would shrink this interval from ×/÷3.1 to ×/÷1.6"). The two
-   levers in the catalogue that reduce uncertainty rather than consumption then
-   get an effect size for the first time. The maths is closed-form, so it still
-   runs in a spreadsheet.
+   says "grade B". It should say "grade B: 62% B, 22% A, 16% C or worse". It
+   should also show which inputs the uncertainty comes from ("model energy 93%,
+   PUE 5%, k 1%, grid 1%") and what obtaining a better number would buy ("a
+   provider disclosure would shrink this interval from ×/÷3.1 to ×/÷1.6"). The
+   two levers in the catalogue that reduce uncertainty rather than consumption
+   then get an effect size for the first time. The maths is closed-form, so it
+   still runs in a spreadsheet. Version 2.3.0 shows this as a preview that
+   changes no result.
 2. **Your real usage, without it leaving your browser (Phase 2).** Drop in a
    provider usage export or OpenTelemetry spans. GAIA then assesses the tokens
    you actually used, including measured cache hits and reasoning tokens, and
    writes a conforming §8 report. The page makes no network requests, so the
-   usage data stays on the user's machine.
+   usage data stays on the user's machine. The first part shipped in 2.3.0.
 3. **A metering commons that turns modelled rows into measured ones
    (Phase 5).** A small harness lets anyone who serves an open-weight model
    produce a measurement receipt. A physics check rejects impossible receipts,
    repeat measurements earn a "replicated" badge, and accepted receipts enter
-   the database as T3. The 77 open-weight rows are the ones that can move from
-   ×/÷3 to ×/÷1.15.
+   the database as T3. The 76 current open-weight rows can then move from ×/÷3
+   to ×/÷2 for everybody. For the person who metered the deployment the figure
+   is T1, ×/÷1.15.
 4. **Workloads as they actually run (Phase 4).** Agents re-send a growing
    context on every step, so their input grows quadratically with the number of
    steps. RAG, routers and guardrails are chains of calls, not one call.
@@ -91,8 +97,8 @@ its own error, says how to reduce it, and gets more accurate as it is used.
   outside the core engine. It can live in the web app or the CLI as a clearly
   labelled extra.
 - **Version rules as in FRAMEWORK.md §9.** Data and additive features bump the
-  minor version. Anything that changes an existing result bumps the major
-  version and needs a DECISIONS.md entry that argues the change against P1–P7.
+  minor version. A change of the method bumps the major version and needs a
+  DECISIONS.md entry that argues the change against P1–P7.
 - **The page stays one file with zero external requests,** and no user data
   goes to any server GAIA runs. Step 0.7 turns this into a test.
 - **Every data table carries a licence check.** A dataset whose licence does
@@ -106,21 +112,25 @@ its own error, says how to reduce it, and gets more accurate as it is used.
 
 ## 3. The phases at a glance
 
-| Phase | Theme | Ships as | Kind |
-|---|---|---|---|
-| **0** | Foundations: one source for every number | 2.2.1 | Engineering only, no result changes |
-| **1** | Fresh and wider evidence | 2.3.0 | Data (minor) |
-| **2** | Real usage in, conforming reports out | 2.4.0 | Additive features (minor) |
-| **3** | Honest numbers: probabilistic GAIA and physics model v2 | **3.0.0** | **Methodology (major)** |
-| **4** | Workloads as they really run | 3.1 (additive) · **4.0** (methodology) | Mixed |
-| **5** | The metering commons | continuous track, from 2.3 | Data and tooling |
-| **6** | Trust: verifiable, conformant, citable | continuous track, from 2.4 | Governance and tooling |
-| **7** | Reach: everywhere decisions are made | continuous track, from 2.4 | Product |
+| Phase | Theme | Ships as | Kind | Status |
+|---|---|---|---|---|
+| **0** | Foundations: one source for every number | 2.3.0 | Engineering only, no central result changes | Shipped |
+| **1** | Fresh and wider evidence | 2.4.0 | Data (minor) | Open, except the age check of 1.1 |
+| **2** | Real usage in, conforming reports out | 2.3.0 (first part) · 2.5.0 (rest) | Additive features (minor) | Partly shipped |
+| **3** | Honest numbers: probabilistic GAIA and physics model v2 | **3.0.0** | **Methodology (major)** | Preview of 3.1 to 3.4 in 2.3.0 |
+| **4** | Workloads as they really run | 3.1 (additive) · **4.0** (methodology) | Mixed | Open |
+| **5** | The metering commons | continuous track, from 2.4 | Data and tooling | Open |
+| **6** | Trust: verifiable, conformant, citable | continuous track, from 2.5 | Governance and tooling | Open |
+| **7** | Reach: everywhere decisions are made | continuous track, from 2.5 | Product | Open |
 
-**Suggested calendar.** Q4 2026: Phases 0 and 1, and step 5.1 starts
-early because Phase 3 calibration needs its data. Q1 2027: Phase 2.
-Q2 2027: Phase 3 (release 3.0). H2 2027: Phase 4. Tracks 5–7 run alongside
-throughout.
+Version 2.3.0 took the number that was planned for Phase 1. It shipped the
+foundations, the first part of Phase 2 and the preview of Phase 3. The numbers
+of the next releases move up by one.
+
+**Suggested calendar.** Q4 2026: 2.3.0, shipped. Q1 2027: Phase 1 as 2.4.0, and
+step 5.1 starts early because Phase 3 calibration needs its data. Q2 2027: the
+rest of Phase 2 as 2.5.0. H2 2027: Phase 3 (release 3.0), then Phase 4. Tracks
+5–7 run alongside throughout.
 
 ```
 0 Foundations ──► 1 Evidence ──► 2 Usage & reports ──► 3 Probabilistic (3.0) ──► 4 Workloads (3.1/4.0)
@@ -129,16 +139,30 @@ throughout.
       └──► 6 Trust ──────────► 7 Reach
 ```
 
+**Status of every step after 2.3.0**
+
+| Status | Steps |
+|---|---|
+| **Shipped** | 0.1 to 0.9, 3.8 |
+| **Partly shipped** | 1.1 (the age check only), 2.1, 2.2, 2.4, 2.6, 2.8 |
+| **Preview**, changes no result | 3.1, 3.2, 3.3, 3.4 |
+| **Open** | 1.2 to 1.8, 2.3, 2.5, 2.7, 3.5 to 3.7, 4.1 to 4.6, 5.1 to 5.6, 6.1 to 6.5, 7.1 to 7.7 |
+
 ---
 
-## Phase 0: Foundations (2.2.1)
+## Phase 0: Foundations (2.3.0)
 
-*Goal: make every later step cheap and safe. No published number changes.*
+*Goal: make every later step cheap and safe. No published central value changes.*
 
 #### 0.1 One source for every constant · M
-**Why.** Changing `k`, `S`, the tier bands, the embodied default or the Tier-4
-hardware constants today means a search across JavaScript, workbook formulas
-and tests. `k = 10` alone is written out in eight places.
+**Status.** Shipped in 2.3.0 with 15 constants. A change of k and of the
+embodied share in the file reached all three engines, and they still agreed.
+The PUE of the unknown facility and the global grid factor stay in
+`facilities.csv` and `regions.csv`, with their bounds.
+
+**Why.** In 2.2, changing `k`, `S`, the tier bands, the embodied default or the
+Tier-4 hardware constants meant a search across JavaScript, workbook formulas
+and tests. `k = 10` alone was written out in eight places.
 
 **Build.** Add `data/constants.csv` with columns `id, value, low, high, unit,
 source, vintage, note`. It covers k, S (1.4–2.0), η_hw, u (0.1–0.5), the four
@@ -153,7 +177,11 @@ passes. Constants now fall under P1 like every other number, each with a
 source and a vintage.
 
 #### 0.2 One source for the version · S
-**Why.** `VERSION` is set separately in `build_site.py`, in
+**Status.** Shipped in 2.3.0. A release also edits the version lines of
+FRAMEWORK.md, COMPARISON.md and README.md and the date in `sitemap.xml`. A test
+fails when one of them does not match.
+
+**Why.** In 2.2, `VERSION` was set separately in `build_site.py`, in
 `build_workbook.py` and in the FRAMEWORK.md header.
 
 **Build.** Add a `VERSION` file that both builds read. A test asserts that the
@@ -162,9 +190,11 @@ FRAMEWORK.md header and the top CHANGELOG entry match it.
 **Done when.** A release is a one-line edit plus a CHANGELOG entry.
 
 #### 0.3 The engine as a module · M
-**Why.** `tests/test_engine.py` pulls the engine out of `gaia.js` with
-`@engine` markers and a regex. That works, but it is fragile, and the Python
-reference exists only inside the test file.
+**Status.** Shipped in 2.3.0 as `web/js/engine.js` and `gaia/engine.py`.
+
+**Why.** In 2.2, `tests/test_engine.py` pulled the engine out of `gaia.js` with
+`@engine` markers and a regex. That worked, but it was fragile, and the Python
+reference existed only inside the test file.
 
 **Build.** Move the engine into `web/engine.js`: pure functions with no DOM
 access. The build concatenates it into the page, and Node tests `require` it
@@ -175,6 +205,8 @@ directly. Promote the Python reference to `gaia/engine.py`. The tests, the CLI
 one importable Python module.
 
 #### 0.4 Golden test vectors · S
+**Status.** Shipped in 2.3.0 with 230 cases.
+
 **Build.** Generate `tests/vectors/engine-v2.json` from the reference: a few
 hundred input cases with expected outputs, covering edge cases (zero tokens,
 full cache, every region, facility and tier). Commit it. All three engines are
@@ -186,6 +218,9 @@ file per method major version.
 engine can be tested against it without GAIA's code.
 
 #### 0.5 Properties as tests · S
+**Status.** Shipped in 2.3.0 in `tests/test_properties.py`, for the Python and
+the JavaScript engine.
+
 **Why.** The principles should be executable. P3 in particular can be tested.
 
 **Build.** Seeded randomised tests using stdlib `random`, so no new dependency:
@@ -199,8 +234,12 @@ engine can be tested against it without GAIA's code.
 **Done when.** 10,000 random configurations pass on every CI run.
 
 #### 0.6 Fail on workbook content drift · S
-**Why.** CI currently only *warns* when the rebuilt `.xlsx` differs, because
-byte comparison is noisy. That lets a real data drift through.
+**Status.** Shipped in 2.3.0. The builder writes the same bytes from the same
+sources, and CI fails when the committed file differs. `tools/workbook_diff.py`
+lists the cells in which two versions differ.
+
+**Why.** In 2.2, CI only *warned* when the rebuilt `.xlsx` differed, because
+byte comparison was noisy. That let a real data drift through.
 
 **Build.** Dump every cell's value and formula with openpyxl into normalised
 text, compare the dumps, and fail on any difference.
@@ -208,6 +247,8 @@ text, compare the dumps, and fail on any difference.
 **Done when.** A hand-edited workbook, or a stale one, fails CI.
 
 #### 0.7 Browser test of the published page · M
+**Status.** Shipped in 2.3.0 in `tests/browser/`.
+
 **Build.** A Playwright test, run in CI, that checks the following:
 - Every tab renders.
 - A permalink restores every input exactly.
@@ -216,12 +257,17 @@ text, compare the dumps, and fail on any difference.
   turns a README promise into an assertion.
 - axe-core finds no serious accessibility violations. axe is a CI-only
   dependency and is not shipped in the page.
-- The page is under a weight budget of 350 KB (it is 263 KB today).
+- The page is under a weight budget of 350 KB (263 KB in 2.2.0, about
+  337 KB in 2.3.0).
 
 **Done when.** Breaking any one of those fails the build.
 
 #### 0.8 Split `gaia.js` into modules · M
-**Why.** `gaia.js` is one 80 KB file holding eight sub-applications.
+**Status.** Shipped in 2.3.0 as the modules in `web/js`, and a test keeps every
+source file below 600 lines. The page was redesigned in the same release, so it was not compared with
+the old page as this step foresaw. Links and portfolios of 2.2.0 still open.
+
+**Why.** In 2.2, `gaia.js` was one 80 KB file holding eight sub-applications.
 
 **Build.** Move the code into `web/js/{util,engine,estimate,models,charts,compare,portfolio,act,ui}.js`,
 concatenated in a fixed order by `build_site.py`. No bundler and no new
@@ -231,6 +277,9 @@ dependencies. The output stays one file.
 passes) and no source file exceeds about 600 lines.
 
 #### 0.9 Contributor rails · S
+**Status.** Shipped in 2.3.0. The form for a measurement receipt is there. How a
+receipt enters the table is open (step 5.2).
+
 **Build.**
 - A `Makefile` with `make build`, `make test` and `make check`.
 - A pre-commit hook that rebuilds the artifacts.
@@ -245,12 +294,19 @@ asking anyone how.
 
 ---
 
-## Phase 1: Fresh and wider evidence (2.3.0)
+## Phase 1: Fresh and wider evidence (2.4.0)
 
 *Goal: close gaps 3, 9 and 10 from COMPARISON.md, and cover the regions where
 AI is actually hosted.*
 
 #### 1.1 Grid refresh and a staleness gate · M
+**Status.** Partly shipped in 2.3.0: the gate for grid factors. The build
+prints a note when a factor is older than 18 months, counted from the end of
+its year, and stops when it is older than 36. All 20 regions get the note.
+Missing are the refresh, which 2.3.0 did not attempt, the `stale_reason`
+exception and a date for the facility profiles. Both tools show the year of a
+grid factor, not its age.
+
 **Build.** Refresh `regions.csv` to 2025 data from Ember's Global Electricity
 Review 2026 release. Add a **staleness gate** to the build:
 - It warns when any factor's vintage is more than 18 months old at release.
@@ -262,6 +318,9 @@ the CHANGELOG, as the rule in COMPARISON.md gap 10 requires. After that, stale
 data can no longer ship silently.
 
 #### 1.2 Regions where AI is actually hosted · M
+**Status.** Open. For 18 of the 20 present regions the source of the off-site
+water factor is missing as well.
+
 **Why.** The 20 regions include no African country and only one Latin
 American one, yet Kenya's roughly 90%-renewable grid and South Africa's
 coal-heavy one both host cloud capacity. US grids differ several-fold from one
@@ -283,6 +342,8 @@ carries the global EWIF with widened bounds, and its `basis` says so.
 **Done when.** Every country that hosts a hyperscale cloud region has a row.
 
 #### 1.3 Cloud region codes → grid zones · M
+**Status.** Open.
+
 **Why.** Users know `aws:eu-west-3` or `gcp:europe-west1`. They do not know
 their grid zone.
 
@@ -298,6 +359,8 @@ sets the region.
 sourced grid row.
 
 #### 1.4 Water stress (AWARE) · M · closes gap 3
+**Status.** Open.
+
 **Build.** Add an `aware_cf` column and its source (WULCA AWARE, Boulay et al.
 2018) to `regions.csv`. Report **stress-weighted water (m³ world-eq)** beside
 raw litres. Flag hosting where AWARE is above 10 in the result and in the
@@ -308,6 +371,8 @@ coarse, and basin-level factors are better.
 flag, in all three engines.
 
 #### 1.5 Benchmark importers: the first current T3 rows · L · closes gap 9 (first pass)
+**Status.** Open.
+
 **Build.** Two scripts:
 - `tools/import_mlenergy.py`, for the ML.ENERGY leaderboard
 - `tools/import_aienergyscore.py`, for AI Energy Score
@@ -322,14 +387,19 @@ any other data PR.
 T3 instead of T4. The CHANGELOG reports the new tier mix.
 
 #### 1.6 Hardware table (data only) · S
+**Status.** Open.
+
 **Build.** Add `data/hardware.csv` with columns `accelerator, precision,
 peak_flops, tdp_w, flops_per_joule, source, vintage`. It covers H100 BF16 and
 FP8, H200, B200 FP8 and FP4, MI300X, L40S, the TPU generations with public
-specifications, and a consumer GPU and Apple silicon for local serving. In 2.3
+specifications, and a consumer GPU and Apple silicon for local serving. In 2.4
 it is reference data only. Step 3.5 uses it to re-anchor the physics model,
 and step 5.2 uses it for the physics gate.
 
 #### 1.7 Model aliases · S
+**Status.** Open. The import of step 2.1 compares cleaned model names and asks
+the user when none matches exactly.
+
 **Build.** Add `data/model_aliases.csv` mapping API model identifiers, dated
 snapshots and marketplace names (Bedrock, Vertex, Azure, OpenRouter) to
 database rows. Patterns are anchored regular expressions, and a test ensures
@@ -339,6 +409,8 @@ that no identifier maps to two rows.
 the user to match models by hand.
 
 #### 1.8 Source watcher: robots propose, humans source · M · closes gap 10
+**Status.** Open.
+
 **Build.** A scheduled GitHub Action runs monthly. It checks the upstream
 sources for new releases: Ember, Uptime, ML.ENERGY, AI Energy Score, and
 Hugging Face model cards from tracked organisations. It then opens one issue
@@ -350,12 +422,20 @@ automatically generated worklist.
 
 ---
 
-## Phase 2: Real usage in, conforming reports out (2.4.0)
+## Phase 2: Real usage in, conforming reports out (2.3.0 and 2.5.0)
 
 *Goal: go from "estimate a hypothetical workload" to "assess what we actually
 used, and produce the report", in under 15 minutes.*
 
 #### 2.1 Usage import in the browser · L
+**Status.** Partly shipped in 2.3.0: OpenAI and Anthropic usage exports,
+OpenTelemetry GenAI spans, and the column mapper. Cached input tokens are used
+where the file reports them. Each format is tested with a constructed file.
+Missing are a test with a real export, the presets for Bedrock, Azure, Vertex
+and Gemini, OpenRouter, LiteLLM, Langfuse and Helicone, the alias table (1.7),
+and rows by month: the import scales the period of the file to an average
+month.
+
 **Build.** Drag-and-drop CSV and JSON import with versioned presets for these
 formats:
 - the OpenAI and Anthropic usage exports
@@ -384,8 +464,12 @@ schemas change. **Files are parsed in the page and never uploaded.**
 Anthropic, OTel) becomes a portfolio in one drop.
 
 #### 2.2 A workbook that takes real usage · M
+**Status.** Partly shipped in 2.3.0: each row of the Usage Log has its own
+month, region, facility, market factor and cached tokens, and a sheet Inventory
+holds up to 40 use cases. Missing is the Import sheet with the alias table.
+
 **Build.** Change the Usage Log to carry region, facility and cache share
-**per row**. Today it uses the single region and facility of the Assessment
+**per row**. In 2.2 it used the single region and facility of the Assessment
 sheet. Add an Import sheet where a pasted export is mapped through the alias
 table with plain lookups, so no Power Query is needed.
 
@@ -393,6 +477,9 @@ table with plain lookups, so no Power Query is needed.
 spreadsheet, and the cross-check covers the new formulas.
 
 #### 2.3 Python package and command-line tool · M
+**Status.** Open. `gaia/engine.py` can be imported from a copy of the
+repository. There is no package to install and no command.
+
 **Build.** A pip-installable `gaia` package built on the step 0.3 reference
 engine. Commands:
 - `gaia assess usage.csv --cloud-region aws:eu-west-1 --out report.json`
@@ -406,6 +493,12 @@ own pipeline.
 as the page and the workbook.
 
 #### 2.4 A generator for the conforming §8 report · L
+**Status.** Partly shipped in 2.3.0: the page writes the seven parts as a page,
+PDF, Markdown, CSV and JSON (`schemas/gaia-report.schema.json`), and the
+workbook has a sheet Report. The report names what is missing. The SCI score
+and the scope of each deployment are in it. Missing are the command line and
+the checklist of step 6.2.
+
 **Build.** A report generator shared by the web page and the CLI. It fills all
 seven §8 sections from the portfolio:
 - the inventory and its boundary
@@ -425,6 +518,9 @@ validated by a published schema (`schemas/gaia-report.schema.json`).
 self-declared checklist with no hand edits.
 
 #### 2.5 Exports for reporting frameworks · M
+**Status.** Open. The report of step 2.4 has the SCI score and the scope of
+each deployment path. The tables per framework do not exist.
+
 **Build.** Machine-readable tables that follow the COMPARISON.md §3 mapping:
 - ESRS E1 and E3 datapoints, keyed to EFRAG's datapoint list. The ESRS are
   being simplified, so the exports track the set that is in force.
@@ -439,7 +535,13 @@ Every export repeats the §2.1 note that the boundary is truncated.
 and it is also the "no goal-washing" rule in COMPARISON.md §2.
 
 #### 2.6 Frugality with evidence, and a right-sizing kit · M
-**Why.** F0 is currently three unchecked yes/no answers.
+**Status.** Partly shipped in 2.3.0: an open question gives "Not assessed"
+instead of a pass, each question has a field for evidence, and the report
+counts the use cases that pass the right-sizing question without a note.
+Missing are a date for each answer, the right-sizing record, the kit, and the
+label "F0 (unevidenced)".
+
+**Why.** In 2.2, F0 was three unchecked yes/no answers.
 
 **Build.** Each of the three §5.3 questions gets an evidence field (text or a
 link) and a date. The right-sizing question requires a **right-sizing
@@ -458,6 +560,8 @@ written down, which is what AFNOR SPEC 2314 asks for.
 evaluation.
 
 #### 2.7 Change analysis: rebound becomes measurable · M · closes gap 8
+**Status.** Open.
+
 **Build.** Decompose the change in energy and carbon between two periods into
 four effects, using additive LMDI-I (Ang 2004, 2005):
 - **activity:** volume
@@ -466,14 +570,20 @@ four effects, using additive LMDI-I (Ang 2004, 2005):
 - **grid:** CI
 
 LMDI leaves no residual term and needs only logarithms, so it fits in a
-spreadsheet. The Change Analysis output reads like this: *"Carbon rose 26%:
-activity +80%, intensity −30%, grid −4%."* That is the rebound effect, stated
-as a number instead of an annotation.
+spreadsheet. The Change Analysis output reads like this: *"Carbon rose 21%.
+Volume grew by 80% and added 65 points, energy per request fell by 30% and took
+off 39, the grid improved by 4% and took off 5."* That is the rebound effect,
+stated as a number instead of an annotation.
 
 **Done when.** The Usage Log produces the decomposition, and the effects add up
 exactly to the total change. That identity is a test.
 
 #### 2.8 Explain every number · M
+**Status.** Partly shipped in 2.3.0: the estimator lists every factor behind a
+result with its value, bounds, evidence and source, and the Engine sheet shows
+each step with its equation. Missing are the trace returned by the engine and a
+way to open it from any number.
+
 **Build.** The engine returns a **trace**: each step of the derivation with its
 equation reference (§4.x), input values, bounds, tier, source and vintage.
 Every result on the page opens its trace, and the workbook's Engine sheet gets
@@ -492,6 +602,12 @@ complete, still works in a spreadsheet, and tells the user what to do next.
 Every step in this phase needs a DECISIONS.md entry.*
 
 #### 3.1 A closed-form lognormal uncertainty model · L
+**Status.** Preview in 2.3.0, in all three engines. It moves each factor alone
+to its low and its high value and adds the log-ratios in quadrature, below and
+above the central value apart. That covers k, the sum of the two water paths
+and an unknown region, without Fenton–Wilkinson. Open for 3.0 are the choice
+between the two methods, the decision entry, and the new text of §4.5 and §10.
+
 **Build.** Treat every factor as lognormal: model energy, PUE, CI, WUE, EWIF
 and the embodied adder. Each factor's median is its central value, and its σ
 comes from its stored bounds.
@@ -512,14 +628,18 @@ rewritten to match.
 Monte Carlo check confirms them.
 
 #### 3.2 Probabilistic grades · M
+**Status.** Preview in 2.3.0 in the estimator and on the Assessment sheet. The
+test checks that the probabilities add up to 1. Missing are portfolio, report
+and the row for a grade that is not resolved.
+
 **Build.** P(grade) = Φ((ln b_upper − ln E)/σ) − Φ((ln b_lower − ln E)/σ), for
 each A–E band. The letter is still the grade of the central value, so there is
 no discontinuity with 2.x. It is now shown with its confidence.
 
 **Worked example.** GPT-5.6 Sol (frontier class anchor) on the Standard
 profile, with the facility unknown, has a central value of 0.50 Wh, which is a
-B. Under 3.1 its 90% interval is 0.16–1.55 Wh, and the grade reads
-**B: 62% B, 22% A, 15% C**.
+B. In the preview its 90% interval is 0.17–1.57 Wh, and the grade reads
+**B: 62% B, 22% A, 16% C or worse**.
 
 The §5.4 guidance gains a row: when no grade reaches 50%, the grade is **not
 resolved**, and the first action is levers 8 and 9 (get better data), not
@@ -529,17 +649,25 @@ re-architecture.
 and workbook, and they sum to 1 (a test).
 
 #### 3.3 Uncertainty budget and value of information · M
+**Status.** Preview in 2.3.0: the estimator shows the budget of the carbon
+result, and the Act page and the Mitigation sheet say how far levers 8 and 9
+would narrow the energy interval. Missing are the budget of the other results
+and the ranking.
+
 **Build.** Each factor's share of the log-variance, in the style of a GUM
 uncertainty budget (JCGM 100:2008), plus a "what would narrow this" line.
 
-**Worked example (same case, carbon).**
-- The budget is **model energy 94%, PUE 5%, grid CI 1%**.
+**Worked example (same case, carbon, hosted in the United States).**
+- The budget is **model energy 93%, PUE 5%, k 1%, grid CI 1%**.
 - A provider disclosure (T4 → T2) would shrink the interval from **×/÷3.1 to
-  ×/÷1.6**, and the budget becomes model 69%, PUE 26%, CI 5%.
-- For an open-weight deployment, metering (T4 → T1) gives **×/÷1.36**, and
-  **PUE becomes the dominant uncertainty at 67%**.
+  ×/÷1.6**, and the budget becomes model 65%, PUE 25%, k 7%, CI 3%.
+- For an open-weight deployment, metering (T4 → T1) gives **×/÷1.3**, and
+  **PUE becomes the dominant uncertainty at 58%**.
+- With the region unknown, the grid carries 86% of the uncertainty and the model
+  14%. The first number to obtain is then the region.
 
-So the budget also names the next number to obtain: the host's measured PUE.
+So the budget also names the next number to obtain. After metering it is the
+host's measured PUE.
 Levers 8 and 9 now carry an effect size in the same currency as every other
 lever.
 
@@ -547,6 +675,14 @@ lever.
 "improve data" actions by how much they narrow the interval.
 
 #### 3.4 Comparisons that account for shared error · M
+**Status.** Preview in 2.3.0 on the page: Compare gives the chance that an
+option emits less carbon. What both options share, such as the same model,
+region or facility, cancels out. Two different model rows count as independent
+until step 3.5 supplies the split, and two rows on the same anchor give 50%.
+Pairs whose figures rest on different evidence show "not comparable" instead of
+a chance. The workbook shows only whether the ranges of energy per request
+overlap.
+
 **Why.** Most of a T4 row's ×/÷3 comes from the hardware constant and the
 utilisation assumption, and every physics-derived row shares those. So the
 *ratio* between two physics rows is known much better than either value.
@@ -567,6 +703,8 @@ P(option B uses less than option A) using that correlation structure.
 sharing an anchor always show 50% with the explanation.
 
 #### 3.5 Calibrate the physics model against measurements; re-anchor the hardware · L · closes gap 11
+**Status.** Open.
+
 **Build.** Write `tools/calibrate.py`, which does the following:
 - It regresses every measured value (the T2 and T3 rows, the step 1.5 imports
   and the step 5.2 receipts) against the T4 prediction for the same model.
@@ -586,6 +724,9 @@ review.
 and the T4 constants cite it.
 
 #### 3.6 Long-context attention and an evidence-based k · M
+**Status.** Open. `data/constants.csv` records k = 10 with bounds of 5 and 20
+and says that no measurement is cited for the central value.
+
 **Why.** The physics model counts 2N FLOPs per token. At long contexts, which
 are now normal for agents and RAG, attention adds 2·n_layer·n_ctx·d_attn per
 token (Kaplan et al. 2020). For models with sliding-window, grouped-query
@@ -594,13 +735,16 @@ token (Kaplan et al. 2020). For models with sliding-window, grouped-query
 **Build.** Record `n_layers`, `d_model` and `attention_type` in `models.csv`
 for open-weight rows, read from their published configurations. Apply the
 term for contexts above a documented threshold. Re-estimate the prefill ratio
-k (fixed at 10 today, with an empirical range of 5–20) from the measured
+k (fixed at 10 today, with a range of 5–20 that has no citation) from the measured
 prefill/decode splits in the step 1.5 and step 5.1 data.
 
 **Done when.** Long-context T4 estimates include attention, and k carries a
 source.
 
 #### 3.7 Method versioning · M
+**Status.** Open. A report records the version and date of GAIA. No engine can
+run an older method yet.
+
 **Build.** Every assessment records a `method_version` and a `data_version`.
 The engines can run the 2.x method on request (`--method 2`, or a hidden
 workbook switch). The 2.x golden vectors keep passing, so an assessment from
@@ -610,6 +754,11 @@ workbook switch). The 2.x golden vectors keep passing, so an assessment from
 code.
 
 #### 3.8 A Monte Carlo cross-check (tests only) · S
+**Status.** Shipped in 2.3.0 in `tests/test_properties.py`, for the method of
+the preview. The allowed distance to the sampled percentiles is 10% for a
+bound, 20% when the region is not known, and 25% when an entered embodied
+share lies far above its usual range.
+
 **Build.** Draw 100,000 samples per case (seeded, stdlib) and compare the
 percentiles with the closed-form results of step 3.1, especially the
 Fenton–Wilkinson water sum. The tolerance is recorded in the test.
@@ -627,6 +776,8 @@ suite, not just assumed.
 ---
 
 ## Phase 4: Workloads as they really run (3.1 additive, 4.0 methodology)
+
+**Status.** Every step of this phase is open.
 
 #### 4.1 Workload graph: pipelines of stages · L · 3.1
 **Build.** A use case becomes a list of **stages**. Each stage has a model,
@@ -707,10 +858,13 @@ end, with training shown as a separate, optional line.
 
 ---
 
-## Phase 5: The metering commons (continuous, from 2.3)
+## Phase 5: The metering commons (continuous, from 2.4)
 
-*Goal: turn the 77 open-weight rows from modelled to measured, and put market
-pressure on the closed rows.*
+*Goal: turn the 76 current open-weight rows from modelled to measured, and put
+market pressure on the closed rows.*
+
+**Status.** Every step of this phase is open. The issue form for a measurement
+receipt exists (step 0.9).
 
 #### 5.1 `gaia-meter`, a measurement harness · L
 **Build.** `meter/` is a small Python tool with these properties:
@@ -799,7 +953,10 @@ from end to end.
 
 ---
 
-## Phase 6: Trust, meaning verifiable, conformant and citable (continuous, from 2.4)
+## Phase 6: Trust, meaning verifiable, conformant and citable (continuous, from 2.5)
+
+**Status.** Every step of this phase is open. The JSON report of 2.3.0 carries
+no hash.
 
 #### 6.1 A reproducibility hash and a Verify tab · S
 **Build.** Every report carries a SHA-256 over its canonicalised inputs, data
@@ -851,7 +1008,9 @@ outside review.
 
 ---
 
-## Phase 7: Reach, meaning everywhere decisions are made (continuous, from 2.4)
+## Phase 7: Reach, meaning everywhere decisions are made (continuous, from 2.5)
+
+**Status.** Every step of this phase is open.
 
 #### 7.1 `gaia-otel`: footprint as a production metric · L
 **Build.** An OpenTelemetry span processor for Python and JavaScript. It reads
@@ -903,25 +1062,60 @@ it.
 ## The first ten moves (start here)
 
 These are ordered so that each move makes the next one cheaper, and so that
-something visible ships every few weeks.
+something visible ships every few weeks. After 2.3.0 the next ones are 5, 6 and
+7. Together they are release 2.4.0.
 
-1. **0.1** Put the constants in `data/constants.csv`.
+1. **0.1** Put the constants in `data/constants.csv`. *Done.*
 2. **0.2 and 0.3** Add the `VERSION` file, make the engine a module, and
-   promote the Python reference.
+   promote the Python reference. *Done.*
 3. **0.4 and 0.5** Add the golden vectors, and the properties as tests
-   (P3 becomes executable).
-4. **0.7** Add the browser test, including the zero-network assertion.
-5. **1.1** Refresh the grid to 2025 data and add the staleness gate.
+   (P3 becomes executable). *Done.*
+4. **0.7** Add the browser test, including the zero-network assertion. *Done.*
+5. **1.1** Refresh the grid to 2025 data and add the staleness gate. *The gate
+   is done, the refresh is open.*
 6. **1.2 and 1.3** Add the African, Latin American, Asian and Gulf regions,
-   and the cloud-region-code map.
+   and the cloud-region-code map. *Open.*
 7. **1.5** Import ML.ENERGY and AI Energy Score. This produces the first
-   *current* T3 rows. Start 5.1 alongside it.
+   *current* T3 rows. Start 5.1 alongside it. *Open.*
 8. **2.1** Import usage in the browser, starting with the OpenAI, Anthropic
-   and OTel presets.
-9. **2.4** Build the generator for the conforming §8 report.
+   and OTel presets. *Done for these three, without a test on a real export.*
+9. **2.4** Build the generator for the conforming §8 report. *Done in the page
+   and the workbook. The command line is open.*
 10. **3.1–3.3 as a labelled preview.** Show probabilistic grades and the
-    uncertainty budget behind a "preview" toggle, so users can react before
-    3.0 fixes the method.
+    uncertainty budget as a preview, so users can react before
+    3.0 fixes the method. *Done, with 3.4.*
+
+---
+
+## Evidence that needs a person
+
+No script can settle these questions. Each needs somebody who reads the source,
+or who decides a rule and records it in DECISIONS.md. Until then the tables keep
+their present values. An answer can be sent as an issue or a pull request, with
+the source. The refresh of the grid factors (step 1.1) needs a reader as well.
+
+| | Question | Where it matters | What would settle it |
+|---|---|---|---|
+| 1 | Which rule puts a model in Frontier, Mid, Small or Tiny? | The class alone sets 38 of the 40 current placeholders. GPT-5.6 Terra is Mid and gives 0.126 Wh and grade A on the default request; as Frontier it would give 0.504 Wh and grade B. Open models of 2.7 to 3 billion parameters stand in Small (SmolLM3-3B, Jamba2 3B, LFM2.5-2.6B) and in Tiny (Llama 3.2 3B, Ministral 3 3B, Granite 4.2 3B). Llama 4 Maverick with 400 billion is Mid, Command A+ with 218 billion is Frontier. | A written rule that anybody can check, applied to all rows |
+| 2 | How were the class anchors derived? | 1.20, 0.80, 0.30, 0.12 and 0.05 Wh per 1,000 output tokens set 42 of the 43 placeholders; GPT-5 has 1.0. FRAMEWORK.md §4.5 names two published figures per prompt, 0.24 and 0.34 Wh, and no calculation from them. | The calculation with its token counts, or new anchors with a source |
+| 3 | Does the physics formula hold for sparse models? | DeepSeek-R1 is stored at 3.0 from a benchmark, DeepSeek-V3.2 at 0.083 from the formula. Both activate 37 billion parameters. The values are 36 times apart and the bounds do not overlap. Of the 76 current derived rows, 40 are sparse. The two dense rows with a benchmark agree with the formula. | Reading the serving setup and boundary in arXiv:2505.09598, or metering a sparse model |
+| 4 | What do the two T2 rows stand for? | OpenAI did not state the boundary of its 0.34 Wh. Both rows describe a mix of models and stand in the class Frontier. The Gemini row quotes 0.03 g CO2e for 0.24 Wh, which is 125 g/kWh, and does not say whether that is location-based. | A statement by the provider, and a decision on a class for fleet averages |
+| 5 | How many tokens stand behind the benchmark rows? | No T3 row records them. The quoted energy divided by the stored rate gives 4,667 output tokens for GPT-4o mini, 4,280 for o3 and 2,000 for Claude 3.7 Sonnet. GPT-4o mini is stored below GPT-4o although its quoted figure is higher, and 1.4 Wh per medium query fits its band only above about 1,560 output tokens. | The token counts of the prompts in arXiv:2505.09598 |
+| 6 | Should o3-deep-research inherit the figure of o3? | It is a placeholder at 1.2, while o3 has a benchmark at 5.0. On the Reasoning profile that is 6.05 against 25.2 Wh. | A rule for variants of a model with a benchmark |
+| 7 | What is the source of the off-site water factor? | It is recorded for Global average and United States and missing for the other 18 regions. On the default request this factor sets 71% of the water. | The table in Macknick et al. (2012) and the generation mix of each region, or another source per region |
+| 8 | Which reports and years stand behind the facility profiles? | No profile has a date. The cited text gives a WUE of about 0.20 where the table has 0.25, and names no water figure for the two profiles at 1.80. The default profile has a PUE of 1.20, called a weighted assumption, and the weights are not given. | The reports with year and page, and the weights |
+| 9 | Is the serving-stack factor S 1.7 or 1.6? | (58 + 25 + 10) ÷ 58 is 1.60. 1 ÷ 0.58 is 1.72 and contains the facility overhead that PUE adds again. S enters all 81 derived rows and two benchmark rows. The difference is about 6%. | Reading the breakdown in arXiv:2508.15734 |
+| 10 | What date does the column `vintage` give? | In 123 of 134 rows it repeats the release date of the model, so it does not date the figure. | The date of the source for each row |
+| 11 | When does a row become legacy? | Llama 3.2 1B and 3B (September 2024) are current, and Llama 3.3 70B (December 2024) is legacy. All 8 rows with a benchmark are legacy. | A written rule, applied to all rows |
+| 12 | Where exactly is the source of a row? | 55 different entries cover 134 rows, and none is a URL. GPT-5 and Llama 3.1 405B cite FRAMEWORK.md. | A URL and the date of reading for each row |
+| 13 | How much do levers 2 and 7 save? | Lever 2 says that a reasoning budget recovers most of a gap of about 30 times and gives no figure for it. Lever 7 (batching) has no effect size at all. | A measurement with and without the budget, and one at several batch sizes |
+| 14 | What supports k = 10? | Neither the central value nor the range of 5 to 20 has a citation. For 20,000 input and 500 output tokens, k = 5 gives 80% more energy and k = 20 gives 40% less. | A measured split between input and output (step 3.6) |
+| 15 | Should embodied carbon depend on the grid? | It is a share of location-based carbon. The same hardware therefore gets 23.6 times more embodied carbon in India than in Sweden. | A method that starts from the hardware, and a decision, because it changes results |
+| 16 | Why do two rows have bounds wider than their tier? | Gemini (Apps median prompt) and GPT-4.1 nano do not say why. ChatGPT (fleet average), GPT-4o and GPT-4o mini, which are wider as well, do. | The reason in the row, or the bounds of the tier |
+| 17 | Which article of the EU AI Act asks for energy documentation? | The tables name Art. 53(1)(a) with Annex XI. Until 2.2 they also named Art. 40, 51 and 95. The text of the Regulation was not read for this release. | Reading the Regulation in the Official Journal |
+| 18 | Which numbers of the official model cards should the table take over? | Two automated readings in December 2026 found values that differ from the table. 37 context windows and 8 parameter counts are still open. Two would change a result. IBM calls Granite 4.2 30B dense, while the row counts 9 of its 30 billion parameters as active. With 30 its figure would be 0.067 instead of 0.020 Wh per 1,000 output tokens. Qwen3 32B has 32.8 billion, which gives 0.074 instead of 0.072. | A person who opens the addresses in `evidence/model-cards-2026-12-30.csv` and confirms the values |
+| 19 | What exactly do `released` and `architecture` record? | Some rows have the day of the announcement, others the day on which the weights came out. Five Qwen models stand as dense, although three of four layers are linear attention. Olmo Hybrid 7B is built the same way and stands as hybrid. | A written rule, applied to all rows |
+| 20 | Which rule sets the bounds of a grid factor? | `regions.csv` holds a low and a high value for each grid, and no document says how they were found. The preview of the interval uses them. | A written rule, for example the lowest and the highest value of the last years in the same source, applied to all rows |
 
 ---
 
@@ -951,18 +1145,20 @@ These are deliberate, and each one has a reason.
 
 ## Success measures
 
-| Measure | 2.2.0 (today) | Target at 3.0 | Target end of 2027 |
-|---|---|---|---|
-| Current rows that are **not** T4 | 2 of 119 (2%) | ≥ 30% | ≥ 50% |
-| Current open-weight rows with a measurement (T3 or T1) | 0 of 77 | ≥ 50% | ≥ 80% |
-| Median high ÷ low interval, current rows | ×9.2 | ≤ ×6, **reached through evidence, not by narrowing assumptions** | ≤ ×4 |
-| Age of the oldest grid factor at release | 2024 data | ≤ 18 months | ≤ 18 months |
-| Countries and zones, plus cloud-region codes resolved | 20 (none in Africa) / 0 | ≥ 60 / all four major clouds | ≥ 80 / + API providers |
-| Constant literals outside `constants.csv` | many (k alone: 8) | 0 | 0 |
-| Engines tested against the published vectors | 3 internal | 3 internal + CLI | + ≥ 1 external tool |
-| Time from a usage export to a conforming §8 report | not possible in-tool | < 15 min | < 10 min |
-| Community measurement receipts (replicated) | 0 | ≥ 25 (≥ 5) | ≥ 100 (≥ 25) |
-| Providers publishing machine-readable footprint data | 0 | the format is published | ≥ 1 |
+| Measure | 2.2.0 | 2.3.0 (today) | Target at 3.0 | Target end of 2027 |
+|---|---|---|---|---|
+| Current rows that are **not** T4 | 2 of 118 (2%) | 2 of 118 (2%) | ≥ 30% | ≥ 50% |
+| Current open-weight rows with a benchmark or accepted receipts (T3) | 0 of 76 | 0 of 76 | ≥ 50% | ≥ 80% |
+| Median high ÷ low interval, current rows | ×9.2 | ×9.1 | ≤ ×6, **reached through evidence, not by narrowing assumptions** | ≤ ×4 |
+| Age of the oldest grid factor at release | 2024 data | 2024 data | ≤ 18 months | ≤ 18 months |
+| Countries and zones, plus cloud-region codes resolved | 20 (none in Africa) / 0 | 20 (none in Africa) / 0 | ≥ 60 / all four major clouds | ≥ 80 / + API providers |
+| Constant literals outside `constants.csv` | many (k alone: 8) | none in the calculations | 0 | 0 |
+| Engines tested against the published vectors | no vectors | 3 internal | 3 internal + CLI | + ≥ 1 external tool |
+| Time from a usage export to a conforming §8 report | not possible in-tool | possible in the browser, not timed | < 15 min | < 10 min |
+| Community measurement receipts (replicated) | 0 | 0 | ≥ 25 (≥ 5) | ≥ 100 (≥ 25) |
+| Providers publishing machine-readable footprint data | 0 | 0 | the format is published | ≥ 1 |
+
+The counts leave out the row for a user's own figure.
 
 ---
 
@@ -971,7 +1167,7 @@ These are deliberate, and each one has a reason.
 | Risk | Mitigation |
 |---|---|
 | **The plan is large for one maintainer** | Every step ships on its own; the first ten moves deliver visible value early; Phase 0 contributor rails and step 1.8 automation cut the per-release cost |
-| **Spreadsheet function support** (`NORM.S.DIST` in LibreOffice, Google Sheets, and the `formulas` evaluator used in CI) | Spike it at the start of step 3.1. If it fails, fall back to a polynomial approximation of Φ in plain arithmetic (Abramowitz & Stegun 26.2.17), which is portable and deterministic |
+| **Spreadsheet function support** (`NORM.S.DIST` in LibreOffice, Google Sheets, and the `formulas` evaluator used in CI) | The preview of 2.3.0 uses the older name `NORMSDIST`. LibreOffice and the `formulas` evaluator calculate it. A run in Excel and Google Sheets is open. If it fails, fall back to a polynomial approximation of Φ in plain arithmetic (Abramowitz & Stegun 26.2.17), which is portable and deterministic |
 | **Usage export schemas change** | Presets are versioned fixtures; the generic column mapper is always available; a failing preset degrades to manual mapping, never to a silent wrong number |
 | **Bad or gamed community measurements** | The physics gate against hardware peak, replication badges, human review, and receipts that record the full configuration |
 | **Reputational or legal pushback on the Disclosure Index** | Public facts only, published criteria, right of reply, no adjectives, and a history kept per release |
@@ -1002,6 +1198,7 @@ These are deliberate, and each one has a reason.
 | FRAMEWORK §5.3 | Frugality answers are unevidenced | 2.6 |
 | Not yet recorded | Agent and long-context workloads | 3.6, 4.1, 4.2 |
 | Not yet recorded | Non-text modalities | 4.3 |
+| [Evidence that needs a person](#evidence-that-needs-a-person) | Values and rules without a recorded source | each row of that table; 1.1, 1.2, 1.5, 3.5 and 3.6 help |
 
 ---
 

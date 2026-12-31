@@ -2,603 +2,264 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{SCRIPT_HASHES}}; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GAIA Framework — Green AI Assessment</title>
-<meta name="description" content="GAIA is a science-based framework for measuring, judging, and reducing the environmental footprint of AI use — energy, carbon, and water, with uncertainty bounds, data provenance, and a model database covering frontier and open-weight models.">
-<meta name="theme-color" content="#0e6b48">
+<title>GAIA: Green AI Assessment</title>
+<meta name="description" content="Estimate the energy, carbon and water of AI use. GAIA covers {{MODEL_COUNT}} models with low and high bounds, a source for every factor and a plan to reduce the footprint. Free, open and private: nothing leaves your browser.">
+<meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e100f" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://moseskolleh.github.io/GAIA-Framework-/">
-<meta property="og:title" content="GAIA Framework {{VERSION}} — Green AI Assessment">
-<meta property="og:description" content="Measure, judge, and reduce the environmental footprint of AI use: energy, carbon, and water for {{MODEL_COUNT}} models, with uncertainty bounds and sourced factors.">
+<meta property="og:title" content="GAIA: Green AI Assessment">
+<meta property="og:description" content="Measure, judge and reduce the environmental footprint of AI use: energy, carbon and water for {{MODEL_COUNT}} models, with bounds and sources.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://moseskolleh.github.io/GAIA-Framework-/">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e6b48'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='18' font-weight='700' fill='white' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<script>
+{{THEME_JS}}
+</script>
 <style>
 {{CSS}}
 </style>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main" data-skip>Skip to content</a>
 
 <header class="site">
   <div class="wrap topbar">
-    <a class="brand" href="#estimate" data-tab="estimate">
+    <a class="brand" href="#estimate">
       <span class="mark" aria-hidden="true">G</span>
-      <span class="txt"><b>GAIA</b><span>Green AI Assessment</span></span>
+      <span class="brandname"><b>GAIA</b> <span>Green AI Assessment</span></span>
     </a>
-    <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
-      <button role="tab" id="tab-estimate"  aria-controls="panel-estimate"  data-tab="estimate"  aria-selected="true">Estimate</button>
-      <button role="tab" id="tab-models"    aria-controls="panel-models"    data-tab="models"    aria-selected="false">Models</button>
-      <button role="tab" id="tab-compare"   aria-controls="panel-compare"   data-tab="compare"   aria-selected="false">Compare</button>
-      <button role="tab" id="tab-portfolio" aria-controls="panel-portfolio" data-tab="portfolio" aria-selected="false">Portfolio</button>
-      <button role="tab" id="tab-act"       aria-controls="panel-act"       data-tab="act"       aria-selected="false">Act</button>
-      <button role="tab" id="tab-method"    aria-controls="panel-method"    data-tab="method"    aria-selected="false">Method</button>
-      <button role="tab" id="tab-data"      aria-controls="panel-data"      data-tab="data"      aria-selected="false">Data</button>
+    <nav class="views" id="views" aria-label="Main">
+      <ul>
+        <li><a href="#estimate" data-view="estimate">Estimate</a></li>
+        <li><a href="#compare" data-view="compare">Compare</a></li>
+        <li><a href="#portfolio" data-view="portfolio">Portfolio<span class="tally" id="portfolio-tally" hidden></span></a></li>
+        <li><a href="#act" data-view="act">Act</a></li>
+        <li><a href="#report" data-view="report">Report</a></li>
+        <li class="gap"><a href="#models" data-view="models">Models</a></li>
+        <li><a href="#method" data-view="method">Method</a></li>
+        <li><a href="#data" data-view="data">Data</a></li>
+      </ul>
     </nav>
     <div class="tools">
-      <button class="iconbtn" id="theme-toggle" type="button" aria-label="Switch colour theme" title="Switch colour theme">
-        <svg class="theme-light-only" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"/></svg>
-        <svg class="theme-dark-only" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.3A8.6 8.6 0 0 1 9.7 3.5a8.6 8.6 0 1 0 10.8 10.8z"/></svg>
-      </button>
-      <a class="iconbtn" href="https://github.com/moseskolleh/GAIA-Framework-" aria-label="GitHub repository" title="GitHub repository" rel="noopener">
+      <button class="iconbtn" id="theme" type="button"></button>
+      <a class="iconbtn" href="https://github.com/moseskolleh/GAIA-Framework-" aria-label="GAIA on GitHub" title="GAIA on GitHub">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-6.7A5.2 5.2 0 0 0 19.9 5a4.9 4.9 0 0 0-.1-3.6s-1.2-.3-3.9 1.5a13.4 13.4 0 0 0-7 0C6.2 1.1 5 1.4 5 1.4A4.9 4.9 0 0 0 4.9 5 5.2 5.2 0 0 0 3.5 8.7c0 5.2 3.2 6.4 6.2 6.7a3.4 3.4 0 0 0-.9 2.6V22"/></svg>
       </a>
     </div>
   </div>
 </header>
 
-<main id="main">
-<div class="wrap">
+<main id="main" tabindex="-1">
+<noscript><div class="wrap"><p class="callout warn">The calculator needs JavaScript. The <a href="GAIA_Assessment_Tool.xlsx">Excel workbook</a> does the same calculations without it.</p></div></noscript>
 
-<!-- ================= ESTIMATE ================= -->
-<section class="panel active" id="panel-estimate" role="tabpanel" aria-labelledby="tab-estimate" tabindex="-1">
-
-  <div class="hero">
-    <p class="kicker"><i aria-hidden="true"></i>Version {{VERSION}} · Specification · MIT</p>
-    <h1>The environmental cost of AI, visible at the moment of decision.</h1>
-    <p class="lede">Measure the energy, carbon and water footprint of the AI your organisation uses — with uncertainty bounds, a source for every number, and a ranked plan to reduce it.</p>
-    <div class="cta">
-      <a class="btn primary" href="GAIA_Assessment_Tool.xlsx" download>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4.2-4.2M12 15l4.2-4.2M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg>
-        Download the Excel tool
-      </a>
-      <a class="btn" href="https://github.com/moseskolleh/GAIA-Framework-/blob/main/FRAMEWORK.md" rel="noopener">Read the specification</a>
+<!-- ============================ ESTIMATE ============================ -->
+<section class="view wrap" id="view-estimate">
+  <div class="intro">
+    <div>
+      <h1 tabindex="-1">The environmental cost of AI, visible at the moment of decision</h1>
+      <p class="lede">Estimate the energy, carbon and water of one AI use case. Every result has a low and a high bound, and every factor names its source.</p>
     </div>
-    <div class="factline">
-      <span class="f"><b>{{MODEL_COUNT}}</b>models</span>
-      <span class="f"><b>{{OPEN_COUNT}}</b>open-weight</span>
-      <span class="f"><b>{{PROVIDER_COUNT}}</b>providers</span>
-      <span class="f"><b>{{REGION_COUNT}}</b>grid regions</span>
-      <span class="f"><b>{{SPREAD}}</b>energy spread</span>
-      <span class="note">Every result is reported low / central / high. No composite scores.</span>
-    </div>
+    <p class="facts">
+      <span><b>{{MODEL_COUNT}}</b> models</span>
+      <span><b>{{REGION_COUNT}}</b> grid regions</span>
+      <span>Nothing you enter leaves this browser</span>
+      <a href="GAIA_Assessment_Tool.xlsx" download>Download the Excel version</a>
+    </p>
   </div>
-
-  <div class="estimator">
-    <!-- INPUTS -->
-    <div class="inputs">
-      <form id="est-form" autocomplete="off">
-        <div class="group">
-          <p class="eyebrow">Workload</p>
-          <div class="field">
-            <label for="model">Model</label>
-            <select id="model"></select>
-            <span class="hint" id="model-hint"></span>
-          </div>
-          <div class="field">
-            <label for="taskclass">Task class</label>
-            <select id="taskclass"></select>
-            <span class="hint">Sets the token profile and the grade bands this request is judged against.</span>
-          </div>
-          <div class="field">
-            <label for="queries">Requests per month</label>
-            <input type="number" id="queries" min="0" step="1" value="10000" inputmode="numeric">
-          </div>
-        </div>
-
-        <div class="group">
-          <p class="eyebrow">Where it runs</p>
-          <div class="field">
-            <label for="region">Hosting region</label>
-            <select id="region"></select>
-            <span class="hint">Sets grid carbon intensity and off-site water. Keep the global average if you don't know.</span>
-          </div>
-          <div class="field">
-            <label for="facility">Facility profile</label>
-            <select id="facility"></select>
-          </div>
-        </div>
-
-        <div class="group">
-          <p class="eyebrow">Fit-for-purpose check</p>
-          <div class="checks">
-            <label class="check" for="frugal-1">
-              <input type="checkbox" id="frugal-1" checked>
-              <span><b>Necessity</b><span>Generative AI is genuinely needed — not search, a template, rules, or a person.</span></span>
-            </label>
-            <label class="check" for="frugal-2">
-              <input type="checkbox" id="frugal-2" checked>
-              <span><b>Right-sizing</b><span>A smaller model class has been evaluated on this task, with documented results.</span></span>
-            </label>
-            <label class="check" for="frugal-3">
-              <input type="checkbox" id="frugal-3" checked>
-              <span><b>Token discipline</b><span>Prompts, payloads and reasoning budgets are bounded; repeated context is cached.</span></span>
-            </label>
-          </div>
-        </div>
-
-        <details class="fold" id="fold-advanced">
-          <summary>Token profile &amp; assumptions<span class="muted" id="fold-summary"></span></summary>
-          <div class="foldbody">
-            <div class="row2">
-              <div class="field">
-                <label for="tokens-in">Input tokens / request</label>
-                <input type="number" id="tokens-in" min="0" step="1" inputmode="numeric">
-              </div>
-              <div class="field">
-                <label for="tokens-out">Output tokens / request</label>
-                <input type="number" id="tokens-out" min="0" step="1" inputmode="numeric">
-              </div>
-            </div>
-            <div class="field">
-              <label for="cache">Cached input share — <output id="cache-out" for="cache">0%</output></label>
-              <input type="range" id="cache" min="0" max="100" step="5" value="0">
-              <span class="hint">Prompt-cache hits skip prefill recomputation. Applied to input tokens only; output tokens are never cached.</span>
-            </div>
-            <div class="field">
-              <label for="adder">Embodied-carbon adder — <output id="adder-out" for="adder">25%</output> of operational carbon</label>
-              <input type="range" id="adder" min="10" max="50" step="1" value="25">
-              <span class="hint">Default 25% (range 10–50%) when the serving fleet is unknown.</span>
-            </div>
-            <div class="field" style="margin-bottom:0">
-              <label for="market-ci">Market-based carbon intensity <span class="muted">— optional, g CO₂e/kWh</span></label>
-              <input type="number" id="market-ci" min="0" step="1" placeholder="blank if unknown" inputmode="numeric">
-              <span class="hint">Reported beside, never blended with, the location-based figure.</span>
-            </div>
-          </div>
-        </details>
-
-        <div class="btnrow" style="margin-top:var(--s5)">
-          <button class="btn sm" type="button" id="btn-share">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 13.5l5-3M9.5 10.5l5 3M18 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>
-            Copy link
-          </button>
-          <button class="btn sm" type="button" id="btn-json">JSON</button>
-          <button class="btn sm" type="button" id="btn-csv">CSV</button>
-          <button class="btn sm" type="button" id="btn-print">Print</button>
-          <button class="btn sm ghost" type="button" id="btn-reset">Reset</button>
-        </div>
-      </form>
-    </div>
-
-    <!-- RESULTS -->
-    <div id="est-results">
-      <div class="card result">
-        <p class="sr-only" role="status" aria-live="polite" id="sr-status"></p>
-
-        <div class="verdict">
-          <div class="grade-badge g-B" id="grade-badge" role="img" aria-label="Efficiency grade">B<small id="grade-class">S</small></div>
-          <div class="meta">
-            <div class="gradeword"><span id="grade-word">Grade B</span> <span class="chip" id="flag-chip">F0</span></div>
-            <p class="guidance" id="guidance">Proceed; monitor quarterly</p>
-          </div>
-        </div>
-
-        <div class="headline">
-          <div class="k">Energy per request · full stack, incl. facility overhead</div>
-          <div class="v"><span id="out-request">—</span></div>
-          <div class="rail">
-            <div class="railtrack" aria-hidden="true">
-              <span class="railmark" id="rail-mark"></span>
-            </div>
-            <div class="railtext">
-              <span>low <b id="out-request-lo">—</b></span>
-              <span id="out-request-tier">—</span>
-              <span>high <b id="out-request-hi">—</b></span>
-            </div>
-          </div>
-        </div>
-
-        <div class="ledger">
-          <div class="m">
-            <div class="k">Energy / month</div>
-            <div class="v" id="out-energy">—</div>
-            <div class="r" id="out-energy-range">—</div>
-          </div>
-          <div class="m">
-            <div class="k">Carbon / month</div>
-            <div class="v" id="out-carbon">—</div>
-            <div class="r" id="out-carbon-range">—</div>
-          </div>
-          <div class="m">
-            <div class="k">Water / month</div>
-            <div class="v" id="out-water">—</div>
-            <div class="r" id="out-water-range">—</div>
-          </div>
-        </div>
-
-        <div class="footline">
-          <span>Embodied carbon <b id="out-embodied">—</b></span>
-          <span>Market-based <b id="out-carbon-market">not provided</b></span>
-        </div>
-
-        <div class="split">
-          <div class="stackbar" id="stackbar" role="img" aria-label="Energy split between output tokens, input tokens, and facility overhead"></div>
-          <div class="stacklegend" id="stacklegend"></div>
-        </div>
-
-        <ul class="equiv" id="equiv-list"></ul>
-
-        <details class="provenance">
-          <summary>Provenance &amp; uncertainty</summary>
-          <dl id="prov-list"></dl>
-          <p class="src" id="prov-src"></p>
-          <p class="src">Ranges are energy-driven bounds from the model row's data tier (×1.15–×3). Factor uncertainty — grid intensity, PUE, WUE, off-site water — adds beyond them and is not compounded into the band. Equivalents are communication aids, not results.</p>
-        </details>
-      </div>
-
-      <div class="card pad" style="margin-top:var(--s4)">
-        <p class="eyebrow">What would change it</p>
-        <p class="prose" style="margin:calc(var(--s2) * -1) 0 var(--s4)">Each line re-runs the same equations with exactly one input changed. Percentages are the change in monthly location-based carbon. <b>A percentage here is an energy claim, never a quality claim</b> — capability class is a coarse bucket, and the right-sizing question requires you to evaluate the smaller model on your own task before treating any of these as available.</p>
-        <ul class="whatif whatif-wide" id="whatif"></ul>
-      </div>
-
-      <details class="disclose">
-        <summary>How the estimate is computed — Module A equations</summary>
-        <div class="body"><div class="eqbox" id="eqbox"></div></div>
-      </details>
-    </div>
+  <div class="bench">
+    <form id="estimate-form" class="form" autocomplete="off" novalidate></form>
+    <div class="result"><div id="estimate-result" class="card"></div></div>
   </div>
+  <div id="estimate-more"></div>
 </section>
 
-<!-- ================= MODELS ================= -->
-<section class="panel" id="panel-models" role="tabpanel" aria-labelledby="tab-models" tabindex="-1">
-  <div class="panel-head">
-    <h2>Model database</h2>
-    <p>Energy intensity per 1,000 output tokens at the IT boundary — accelerator, host and idle serving capacity, with the serving-stack multiplier already applied. Carbon and water are <em>not</em> stored per model: they belong to the region and the facility.</p>
-  </div>
-
-  <div class="card pad" style="margin-bottom:var(--s5)">
-    <p class="eyebrow">Where these numbers come from</p>
-    <div class="stackbar" id="tierbar" role="img" aria-label="Share of model rows by data-quality tier"></div>
-    <div class="stacklegend" id="tierlegend"></div>
-    <p class="prose" style="margin-top:var(--s4)" id="tiernote"></p>
-  </div>
-
-  <div class="card chartcard" style="margin-bottom:var(--s5)">
-    <div class="toolbar" style="margin-bottom:var(--s3)">
-      <p class="eyebrow plain" style="margin:0;flex:1">Energy intensity · log scale · whiskers show low–high bounds</p>
-      <div class="segmented" role="group" aria-label="Chart scope">
-        <button type="button" id="chart-scope-all" aria-pressed="true">All</button>
-        <button type="button" id="chart-scope-high" aria-pressed="false">Highest 20</button>
-        <button type="button" id="chart-scope-low" aria-pressed="false">Lowest 20</button>
-      </div>
+<!-- ============================ COMPARE ============================ -->
+<section class="view wrap" id="view-compare" hidden>
+  <div class="viewhead">
+    <div>
+      <h1 tabindex="-1">Compare options for the same job</h1>
+      <p class="lede">Change the model, the region or the data centre and see what it does. Your estimate is the baseline.</p>
     </div>
-    <div class="chartscroll"><svg class="chart" id="model-chart" role="img" aria-label="Energy intensity by model, logarithmic scale"></svg></div>
-    <svg class="chart chartaxis" id="model-axis" aria-hidden="true"></svg>
-    <div class="legend" id="chart-legend"></div>
+    <div class="actions" id="compare-actions"></div>
   </div>
+  <div id="compare-body"></div>
+</section>
 
-  <div class="toolbar">
-    <div class="grow">
-      <label class="sr-only" for="model-search">Search models</label>
-      <input type="search" id="model-search" placeholder="Search model, provider, licence, architecture…">
+<!-- ============================ PORTFOLIO ============================ -->
+<section class="view wrap" id="view-portfolio" hidden>
+  <div class="viewhead">
+    <div>
+      <h1 tabindex="-1">Portfolio</h1>
+      <p class="lede">All AI use cases of your organisation in one list, with totals and a ranked list of what to do first. It is stored in this browser only.</p>
     </div>
-    <button class="btn sm" type="button" id="btn-models-csv">Export table (CSV)</button>
+    <div class="actions" id="portfolio-actions"></div>
   </div>
-  <div class="filterbar" id="model-filters"></div>
+  <div id="portfolio-body"></div>
+</section>
 
-  <div class="tablewrap">
-    <table id="models-table">
-      <thead>
-        <tr>
-          <th class="sortable" data-key="model">Model</th>
-          <th class="sortable" data-key="provider">Provider</th>
-          <th class="sortable" data-key="openness">Weights</th>
-          <th class="sortable" data-key="cls">Class</th>
-          <th class="sortable num" data-key="params_active">Active&nbsp;params</th>
-          <th class="sortable" data-key="reasoning">Reasoning</th>
-          <th class="sortable num" data-key="e_out">Wh / 1k out</th>
-          <th class="num">Bounds</th>
-          <th class="sortable" data-key="tier">Tier</th>
-          <th class="sortable" data-key="vintage">Vintage</th>
-          <th>Basis &amp; source</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
+<!-- ============================ ACT ============================ -->
+<section class="view wrap" id="view-act" hidden>
+  <div class="viewhead">
+    <div>
+      <h1 tabindex="-1">Act</h1>
+      <p class="lede">Ten measures in order of evidence, applied to your use case. Choose the ones you will take, name an owner and set a review date.</p>
+    </div>
   </div>
-  <p class="rowcount" id="models-count"></p>
+  <div id="act-body"></div>
+</section>
 
-  <div class="grid cols-2" style="margin-top:var(--s5)">
+<!-- ============================ REPORT ============================ -->
+<section class="view wrap" id="view-report" hidden>
+  <div class="viewhead noprint">
+    <div>
+      <h1 tabindex="-1">Report</h1>
+      <p class="lede">The seven parts of the GAIA disclosure (specification section 8), filled from your portfolio. Print it, or take it as Markdown, JSON or CSV.</p>
+    </div>
+    <div class="actions" id="report-actions"></div>
+  </div>
+  <div id="report-body"></div>
+</section>
+
+<!-- ============================ MODELS ============================ -->
+<section class="view wrap" id="view-models" hidden>
+  <div class="viewhead">
+    <div>
+      <h1 tabindex="-1">Models</h1>
+      <p class="lede">Energy per 1,000 output tokens for {{MODEL_COUNT}} current models from {{PROVIDER_COUNT}} providers. {{OPEN_COUNT}} of them have open weights and can be metered.</p>
+    </div>
+    <div class="actions" id="models-actions"></div>
+  </div>
+  <div class="cols two guide">
     <div class="card pad">
-      <h3>How to read this table</h3>
-      <ul class="prose" style="padding-left:1.15rem;margin-top:var(--s3)">
-        <li><b>Wh / 1k out</b> is energy per thousand <em>output</em> tokens. Input tokens are charged at one tenth of that rate.</li>
-        <li><b>Bounds</b> are not error bars in the statistical sense — they are the plausible interval implied by the evidence tier and by disagreement between sources.</li>
-        <li><b>Tier</b> is the provenance of the number, not the quality of the model: T1 measured, T2 provider-disclosed, T3 independently benchmarked, T4 modelled from parameter physics.</li>
-        <li><b>Active params</b> drives energy for mixture-of-experts models; total parameters drive memory, not energy per token.</li>
-        <li>Rows with the same active-parameter count get the <b>same modelled energy</b>. That is what a physics model implies — and a standing reminder that a T4 row is an estimate, not a measurement.</li>
-      </ul>
+      <h2>How to read a figure</h2>
+      <p>Each figure covers the whole server, before the overhead of the building. The evidence tier says how it is known, from T1 (metered) to T4 (modelled). Weaker evidence has wider bounds.</p>
+      <p>Compare the energy figures, not the names of the classes. A capability class is a rough grouping and says nothing about how well a model does your task.</p>
     </div>
     <div class="card pad">
-      <h3>Why the open-weight rows matter</h3>
-      <p class="prose" style="margin-top:var(--s3)">Open-weight models can be metered directly: you can move them from T4 (modelled) to T1 (measured) with a power log, which no API model allows. They are also where the efficiency frontier moved fastest — sparse mixture-of-experts architectures serve frontier-adjacent quality at a fraction of the active parameters, and therefore a fraction of the energy per token. The database keeps both, labelled, so the trade-off is visible instead of assumed.</p>
+      <h2>What a placeholder is</h2>
+      <p>Closed providers publish almost no energy figures. GAIA then uses a value for the class and marks it as a placeholder. Where two placeholders are equal, nothing is known about either model. It does not mean that both are equally efficient.</p>
     </div>
   </div>
+  <div id="models-body"></div>
 </section>
 
-<!-- ================= COMPARE ================= -->
-<section class="panel" id="panel-compare" role="tabpanel" aria-labelledby="tab-compare" tabindex="-1">
-  <div class="panel-head">
-    <h2>Compare scenarios</h2>
-    <p>Put deployment options side by side on identical workloads. The first scenario is the baseline; the others report their difference against it. This is the decision GAIA exists to inform: not “is AI bad”, but “which of these ways of doing it costs least”.</p>
-  </div>
-  <div class="toolbar">
-    <button class="btn sm primary" type="button" id="btn-add-scenario">+ Add scenario</button>
-    <button class="btn sm" type="button" id="btn-scenario-from-estimator">Copy from estimator</button>
-    <button class="btn sm" type="button" id="btn-compare-csv">Export CSV</button>
-    <span class="small muted" id="compare-shared"></span>
-  </div>
-  <div id="compare-caveat" style="margin-bottom:var(--s4)"></div>
-  <div class="compare-grid" id="compare-grid"></div>
-  <div class="card chartcard" style="margin-top:var(--s5)">
-    <p class="eyebrow">Monthly carbon by scenario</p>
-    <svg class="chart" id="compare-chart" role="img" aria-label="Monthly carbon by scenario"></svg>
-  </div>
-</section>
-
-<!-- ================= PORTFOLIO ================= -->
-<section class="panel" id="panel-portfolio" role="tabpanel" aria-labelledby="tab-portfolio" tabindex="-1">
-  <div class="panel-head">
-    <h2>Portfolio</h2>
-    <p>Most organisations do not have one AI use case; they have twenty. Enter them here for the aggregate footprint, the distribution of grades, and a ranked list of what to fix first. Stored in this browser only — nothing is uploaded.</p>
-  </div>
-
-  <div class="psummary" id="portfolio-summary"></div>
-
-  <div class="toolbar">
-    <button class="btn sm primary" type="button" id="btn-add-usecase">+ Add use case</button>
-    <button class="btn sm" type="button" id="btn-portfolio-csv">Export CSV</button>
-    <button class="btn sm" type="button" id="btn-portfolio-json">Export JSON</button>
-    <button class="btn sm ghost" type="button" id="btn-portfolio-clear">Clear all</button>
-  </div>
-
-  <div class="tablewrap">
-    <table id="portfolio-table">
-      <thead>
-        <tr>
-          <th style="min-width:150px">Use case</th>
-          <th style="min-width:180px">Model</th>
-          <th style="min-width:132px">Task class</th>
-          <th style="min-width:150px">Region</th>
-          <th class="num" style="min-width:92px">Req / mo</th>
-          <th class="num" style="min-width:80px">Tok in</th>
-          <th class="num" style="min-width:80px">Tok out</th>
-          <th class="num">kWh</th>
-          <th class="num">kg CO₂e</th>
-          <th class="num">L water</th>
-          <th>Grade</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
-  </div>
-  <div class="empty" id="portfolio-empty" hidden>
-    <p>No use cases yet. A GAIA inventory is a list of the distinct ways your organisation calls a model — each with its own model, volume and token profile.</p>
-    <button class="btn sm" type="button" id="btn-portfolio-sample">Load a worked example</button>
-  </div>
-
-  <div class="card chartcard" style="margin-top:var(--s5)">
-    <p class="eyebrow">Carbon contribution by use case</p>
-    <svg class="chart" id="portfolio-chart" role="img" aria-label="Monthly carbon by use case"></svg>
-  </div>
-</section>
-
-<!-- ================= ACT ================= -->
-<section class="panel" id="panel-act" role="tabpanel" aria-labelledby="tab-act" tabindex="-1">
-  <div class="panel-head">
-    <h2>Act</h2>
-    <p>Every lever ships with a measured effect size and a citation. “Up to” marketing numbers are banned. Levers a user cannot pull appear as disclosure asks for vendor management, not as actions.</p>
-  </div>
-
-  <div class="card pad" style="margin-bottom:var(--s5)">
-    <p class="eyebrow">Applied to your current estimate</p>
-    <p class="prose" style="margin:calc(var(--s2) * -1) 0 var(--s4)">Modelled savings for the configuration currently in the estimator. Levers without a computable effect are shown without a number rather than with a guess. These are energy figures only: swapping models across a capability class says nothing about whether the smaller model does your job, which is precisely what the frugality check exists to make you answer.</p>
-    <ul class="whatif" id="act-applied"></ul>
-  </div>
-
-  <div class="tablewrap">
-    <table id="levers-table">
-      <thead><tr><th class="num">#</th><th>Lever</th><th>Measured effect</th><th>Evidence</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <div class="grid cols-2" style="margin-top:var(--s5)">
-    <div class="card pad">
-      <h3>Set targets on intensity, not totals</h3>
-      <p class="prose" style="margin-top:var(--s3)">A target on absolute emissions punishes growth and rewards doing less of a useful thing. A target on <em>intensity</em> — Wh per request, g CO₂e per 1M tokens, L per user-month — rewards the engineering that actually reduces footprint, and it is the quantity the SCI specification defines. Report totals alongside for budget and disclosure, but grade and target the rate.</p>
-    </div>
-    <div class="card pad">
-      <h3>The disclosure ask</h3>
-      <p class="prose" style="margin-top:var(--s3)">Most of the uncertainty in any GAIA assessment is not a limitation of the method — it is provider opacity. The single most effective long-term lever is procurement: ask vendors for per-request energy at a stated boundary, hosting region, facility PUE and WUE, and market-based emission factors. Two providers now publish audited or full-stack measured figures; the rest can be asked to.</p>
+<!-- ============================ METHOD ============================ -->
+<section class="view wrap" id="view-method" hidden>
+  <div class="viewhead">
+    <div>
+      <h1 tabindex="-1">Method</h1>
+      <p class="lede">What GAIA counts, how it calculates, and what it cannot know. The full text is the <a href="https://github.com/moseskolleh/GAIA-Framework-/blob/main/FRAMEWORK.md">specification</a>.</p>
     </div>
   </div>
-</section>
+  <nav class="toc" aria-label="On this page">
+    <a href="#method/steps" data-to="m-steps">Four steps</a>
+    <a href="#method/equations" data-to="m-equations">Equations</a>
+    <a href="#method/evidence" data-to="m-evidence">Evidence tiers</a>
+    <a href="#method/grades" data-to="m-grades">Grades</a>
+    <a href="#method/fit" data-to="m-fit">Fit for purpose</a>
+    <a href="#method/principles" data-to="m-principles">Principles</a>
+    <a href="#method/limits" data-to="m-limits">Limitations</a>
+    <a href="#method/standards" data-to="m-standards">Standards</a>
+    <a href="#method/glossary" data-to="m-glossary">Glossary</a>
+  </nav>
 
-<!-- ================= METHOD ================= -->
-<section class="panel" id="panel-method" role="tabpanel" aria-labelledby="tab-method" tabindex="-1">
-  <div class="panel-head">
-    <h2>Method</h2>
-    <p>GAIA does not replace measurement standards — it builds on them and adds the organisational decision layer that connects them into a workflow anyone can run.</p>
-  </div>
+  <h2 id="m-steps">Four steps</h2>
+  <ol class="cols four steps">
+    <li class="card pad"><b>Ground</b><p>List each AI use: model, deployment, region, volume and tokens. State the boundary.</p></li>
+    <li class="card pad"><b>Assess</b><p>Compute energy, carbon and water per request and per month, each with a low and a high bound.</p></li>
+    <li class="card pad"><b>Interpret</b><p>Grade the energy per request within its task class and ask three fit-for-purpose questions.</p></li>
+    <li class="card pad"><b>Act</b><p>Choose measures by evidence, set an owner and a review date, and report.</p></li>
+  </ol>
 
-  <p class="eyebrow">The four modules</p>
-  <div class="grid cols-4">
-    <div class="card pad module"><div class="letter g-A">G</div><h3>Ground</h3><p class="prose" style="margin-top:.4rem">Inventory AI use: models, deployment path, hosting region, volume, token profile. Declare functional units and the system boundary.</p></div>
-    <div class="card pad module"><div class="letter g-B">A</div><h3>Assess</h3><p class="prose" style="margin-top:.4rem">Compute energy, dual-reported carbon and water per functional unit — always low / central / high, at the best available data tier.</p></div>
-    <div class="card pad module"><div class="letter g-C">I</div><h3>Interpret</h3><p class="prose" style="margin-top:.4rem">Grade A–E within the task class, run the three-question frugality check, and place totals in context with sourced equivalents.</p></div>
-    <div class="card pad module"><div class="letter g-D">A′</div><h3>Act</h3><p class="prose" style="margin-top:.4rem">Pick evidence-ranked levers, set intensity targets, and report with the SCI-compatible disclosure template.</p></div>
-  </div>
+  <h2 id="m-equations">Equations</h2>
+  <div id="method-equations"></div>
 
-  <p class="eyebrow" style="margin-top:var(--s6)">The provenance ladder</p>
-  <div class="tierlist">
-    <div class="card tiercard t1"><div class="tn"><span>T1 — Measured</span><span class="band">×/÷ 1.15</span></div><p>Direct metering of your own deployment. The gold standard, and the reason open-weight models can be assessed more honestly than API ones.</p></div>
-    <div class="card tiercard t2"><div class="tn"><span>T2 — Disclosed</span><span class="band">×/÷ 1.5</span></div><p>Provider-published full-stack measurement with a stated boundary — a per-prompt disclosure, or an audited life-cycle assessment.</p></div>
-    <div class="card tiercard t3"><div class="tn"><span>T3 — Benchmarked</span><span class="band">×/÷ 2</span></div><p>Independent standardised benchmarks. GPU-only figures are corrected with the serving-stack multiplier before entering the database.</p></div>
-    <div class="card tiercard t4"><div class="tn"><span>T4 — Modelled</span><span class="band">×/÷ 3</span></div><p>Parameter-count physics: active parameters → FLOPs → joules via accelerator efficiency and serving utilisation. Used where nobody has measured.</p></div>
-  </div>
+  <h2 id="m-evidence">Evidence tiers</h2>
+  <p class="prose">Every model figure carries a tier. The tier sets the smallest band around the figure: ×/÷ 2 runs from half of it to twice as much. A row can have a wider band when its sources disagree, never a narrower one.</p>
+  <div id="method-tiers"></div>
 
-  <p class="eyebrow" style="margin-top:var(--s6)">Principles</p>
-  <div class="grid cols-3">
-    <div class="card pad principle"><h3><span>P1</span> · Traceable or absent</h3><p>Every number carries a source, a vintage and a tier. A value that cannot be sourced is not published — not even as a placeholder.</p></div>
-    <div class="card pad principle"><h3><span>P2</span> · Uncertainty is part of the answer</h3><p>Point estimates without bounds are pseudo-precision. Every result is an interval whose width is set by the evidence tier.</p></div>
-    <div class="card pad principle"><h3><span>P3</span> · Separate what varies independently</h3><p>Model → energy per token. Facility → overhead and on-site water. Grid → carbon and off-site water. Supply chain → embodied.</p></div>
-    <div class="card pad principle"><h3><span>P4</span> · Rates before totals</h3><p>Totals scale with usage, so they cannot judge efficiency. GAIA grades intensity per functional unit and reports totals alongside.</p></div>
-    <div class="card pad principle"><h3><span>P5</span> · Fit-for-purpose beats raw efficiency</h3><p>The greenest query is the one that used the smallest adequate model — or was never sent.</p></div>
-    <div class="card pad principle"><h3><span>P6</span> · Dual carbon reporting</h3><p>Location-based and market-based carbon answer different questions. Both are reported; they are never blended.</p></div>
-    <div class="card pad principle"><h3><span>P7</span> · Comparable by construction</h3><p>GAIA's quantities map one-to-one onto SCI variables and GHG Protocol scopes, so an assessment can be restated without rework.</p></div>
-    <div class="card pad principle"><h3>No composite score</h3><p>The pair (grade, frugality flag) <em>is</em> the result. Collapsing them into one number is exactly the arbitrariness GAIA exists to remove.</p></div>
-  </div>
+  <h2 id="m-grades">Grades</h2>
+  <p class="prose">The grade compares the central energy per request, in Wh, with fixed bands for the task class. Fixed bands keep a grade comparable over time. Carbon and water are reported, not graded, because region and data centre decide them.</p>
+  <div id="method-grades"></div>
+  <p class="note">The edges of A and B in the Standard class rest on two published figures (0.24 and 0.34 Wh per prompt). The other edges continue the same spacing and are a design choice. The default token counts of the classes are conventions too, so enter your own counts when you have them.</p>
 
-  <p class="eyebrow" style="margin-top:var(--s6)">Equations</p>
-  <div class="eqbox" id="eqbox-2"></div>
+  <h2 id="m-fit">Fit for purpose</h2>
+  <p class="prose">An efficient model can still do needless work. Three yes or no questions stand beside the grade. The grade and the answer to these questions are the result. GAIA never merges them into one score.</p>
+  <div id="method-fit"></div>
 
-  <p class="eyebrow" style="margin-top:var(--s6)">Grade bands</p>
-  <div class="tablewrap">
-    <table id="grading-table">
-      <thead><tr><th>Grade</th><th class="num">L · Light</th><th class="num">S · Standard</th><th class="num">H · Heavy</th><th class="num">R · Reasoning</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-  <p class="rowcount">Watt-hours per request, central estimate, full stack. Bands are fixed, logarithmic (≈×3 spacing) and task-conditioned, so a grade means the same thing next year as it does today.</p>
+  <h2 id="m-principles">Principles</h2>
+  <ol class="cols three principles">
+    <li class="card pad"><b>P1 Traceable or absent</b><p>Every number has a source, a date and a tier. A number that lacks one, like the class placeholder for closed models, is marked wherever it appears.</p></li>
+    <li class="card pad"><b>P2 Uncertainty is part of the answer</b><p>A figure without bounds claims more than anyone knows. Each result is a range.</p></li>
+    <li class="card pad"><b>P3 Separate what varies on its own</b><p>The model sets energy per token, the building sets overhead and on-site water, the grid sets carbon and off-site water.</p></li>
+    <li class="card pad"><b>P4 Rates before totals</b><p>Totals grow with use, so they cannot show efficiency. GAIA grades energy per request and reports totals beside it.</p></li>
+    <li class="card pad"><b>P5 Fit for purpose before efficiency</b><p>The cleanest request is the one that was not needed, or that went to the smallest model that does the job.</p></li>
+    <li class="card pad"><b>P6 Two carbon figures</b><p>Location-based and market-based carbon answer different questions. Both are shown and never blended.</p></li>
+    <li class="card pad"><b>P7 Comparable by construction</b><p>The quantities match those of the SCI standard and the GHG Protocol, so a result can be restated without new work.</p></li>
+  </ol>
 
-  <p class="eyebrow" style="margin-top:var(--s6)">Where GAIA sits among frameworks</p>
-  <div class="tablewrap">
-    <table id="frameworks-table">
-      <thead><tr><th>Framework</th><th>Type</th><th>What it does</th><th>Relation to GAIA</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <p class="eyebrow" style="margin-top:var(--s6)">Standards GAIA implements or maps onto</p>
-  <ul class="standards" id="standards-list"></ul>
-
-  <div class="card pad limits" style="margin-top:var(--s6)">
-    <h3>Known limitations, stated plainly</h3>
-    <ul>
-      <li><b>Provider opacity.</b> Closed providers do not disclose per-model serving data; most model rows are T3/T4 with wide bounds. That is a property of the industry, not the framework — the tier column makes the opacity itself visible.</li>
-      <li><b>Benchmark ≠ production.</b> Benchmarks measure specific hardware and serving configurations; production fleets differ — batching, quantisation and speculative decoding shift per-token energy several-fold in either direction.</li>
-      <li><b>Annual-average carbon.</b> Grid intensity averages ignore hourly variation; marginal and hourly emissions accounting remain out of scope.</li>
-      <li><b>Water is the weakest data.</b> Off-site water intensity varies by basin and season, and water-stress context — where a litre is drawn — matters as much as volume.</li>
-      <li><b>Reasoning tokens are partly invisible.</b> Where a provider hides its reasoning tokens, the token count you enter understates the work done. Use the reasoning task class rather than the visible output length.</li>
-      <li><b>Rebound effects</b> — efficiency leading to more usage — are real and unmodelled. The frugality flag is the partial control.</li>
+  <h2 id="m-limits">Limitations</h2>
+  <div class="card pad prose">
+    <ul class="plain">
+      <li><b>Providers disclose little.</b> Most model figures are modelled, with wide bounds. Placeholders cannot tell two closed models of one class apart.</li>
+      <li><b>Closed and open rows rest on different methods.</b> The gap between a placeholder and a figure derived from parameters is partly a gap between methods.</li>
+      <li><b>Sparse models may be underestimated.</b> The one benchmarked sparse frontier model in the table lies far above the value the formula gives for its size. For dense models the formula and the benchmarks agree.</li>
+      <li><b>A benchmark is not your server.</b> Batching, quantisation and idle time shift energy per token several times in either direction. A small deployment that is mostly idle can use much more than any figure here.</li>
+      <li><b>The bounds cover the model figure only.</b> Grid, water, overhead and the ratio of input to output energy add uncertainty on top. The section “How sure is this?” of an estimate shows how much.</li>
+      <li><b>Carbon uses annual averages.</b> Hourly and marginal emissions are not included.</li>
+      <li><b>Water is the weakest data.</b> It varies by basin and season. GAIA does not yet say whether a region is short of water. <span id="method-water"></span></li>
+      <li><b>Embodied carbon is a share of operational carbon.</b> It therefore falls on a clean grid, although the hardware stays the same.</li>
+      <li><b>Hidden reasoning tokens count.</b> If your provider hides them, the visible output understates the work. Use the token counts of your bill.</li>
+      <li><b>Training is not included</b>, and neither are networks, user devices, construction or end of life. The full footprint is larger.</li>
+      <li><b>More efficient use can lead to more use.</b> GAIA does not model this rebound.</li>
     </ul>
   </div>
+
+  <h2 id="m-standards">Standards and other frameworks</h2>
+  <div id="method-standards"></div>
+  <div id="method-frameworks"></div>
+
+  <h2 id="m-glossary">Glossary</h2>
+  <div id="method-glossary"></div>
 </section>
 
-<!-- ================= DATA ================= -->
-<section class="panel" id="panel-data" role="tabpanel" aria-labelledby="tab-data" tabindex="-1">
-  <div class="panel-head">
-    <h2>Data tables</h2>
-    <p>The factor tables are the single source of truth. This page, the Excel workbook and the specification are all generated from them, so they cannot drift apart. Every row carries its source and vintage.</p>
+<!-- ============================ DATA ============================ -->
+<section class="view wrap" id="view-data" hidden>
+  <div class="viewhead">
+    <div>
+      <h1 tabindex="-1">Data</h1>
+      <p class="lede">The factors behind every result. This page and the Excel workbook are built from the same tables, which are <a href="https://github.com/moseskolleh/GAIA-Framework-/tree/main/data">open on GitHub</a>.</p>
+    </div>
   </div>
-
-  <p class="eyebrow">Regions — grid carbon intensity and off-site water</p>
-  <div class="tablewrap">
-    <table id="regions-table">
-      <thead><tr><th>Region</th><th class="num">CI (g CO₂e/kWh)</th><th class="num">CI bounds</th><th class="num">EWIF (L/kWh)</th><th class="num">EWIF bounds</th><th>Vintage</th><th>Source &amp; notes</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <p class="eyebrow" style="margin-top:var(--s6)">Facility profiles — overhead and on-site water</p>
-  <div class="tablewrap">
-    <table id="facilities-table">
-      <thead><tr><th>Profile</th><th class="num">PUE</th><th class="num">PUE bounds</th><th class="num">WUE (L/kWh)</th><th class="num">WUE bounds</th><th>Source &amp; notes</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <p class="eyebrow" style="margin-top:var(--s6)">Equivalents — communication aids, not results</p>
-  <div class="tablewrap">
-    <table id="equivalents-table">
-      <thead><tr><th>Quantity</th><th>Per</th><th>Equivalent</th><th class="num">Factor</th><th>Source</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <p class="eyebrow" style="margin-top:var(--s6)">Reporting alignment — SDGs, GRI, ESRS, IFRS, CDP, SBTi</p>
-  <div class="tablewrap">
-    <table id="alignment-table">
-      <thead><tr><th>Framework</th><th>Element</th><th>Requirement</th><th>GAIA output that satisfies it</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-  <p class="rowcount">An SDG or reporting claim must trace to an actually produced GAIA output. Goal-badging without numbers is non-conforming.</p>
-
-  <div class="callout" style="margin-top:var(--s5)">
-    <b>Update cadence.</b> Model rows and grid factors are reviewed at least twice yearly. A factor refresh bumps the minor version; a methodology change bumps the major version and requires a documented rationale. Errors are corrected in the data table with a changelog entry, never silently.
-  </div>
+  <div id="data-body"></div>
+  <p class="callout"><b>Updates.</b> Model rows and grid factors are reviewed at least twice a year. Every change of a value is listed in the <a href="https://github.com/moseskolleh/GAIA-Framework-/blob/main/CHANGELOG.md">changelog</a>.</p>
 </section>
-
-</div>
+<p class="wrap onpaper" id="imprint"></p>
 </main>
 
 <footer class="site">
   <div class="wrap">
-    <div class="cols">
-      <div>
-        <h4>GAIA</h4>
-        <p class="blurb">A science-based framework for measuring, judging and reducing the environmental footprint of AI use. Version {{VERSION}} · {{VERSION_DATE}} · MIT licence.</p>
-      </div>
-      <div>
-        <h4>The framework</h4>
-        <ul>
-          <li><a href="https://github.com/moseskolleh/GAIA-Framework-/blob/main/FRAMEWORK.md">Specification</a></li>
-          <li><a href="https://github.com/moseskolleh/GAIA-Framework-/blob/main/COMPARISON.md">Comparison &amp; alignment</a></li>
-          <li><a href="https://github.com/moseskolleh/GAIA-Framework-/blob/main/DECISIONS.md">Rebuild decisions</a></li>
-          <li><a href="https://github.com/moseskolleh/GAIA-Framework-/blob/main/CHANGELOG.md">Changelog</a></li>
-        </ul>
-      </div>
-      <div>
-        <h4>The tools</h4>
-        <ul>
-          <li><a href="GAIA_Assessment_Tool.xlsx" download>Excel workbook</a></li>
-          <li><a href="https://github.com/moseskolleh/GAIA-Framework-/tree/main/data">Data tables (CSV)</a></li>
-          <li><a href="https://github.com/moseskolleh/GAIA-Framework-/blob/main/build_site.py">Site generator</a></li>
-          <li><a href="https://github.com/moseskolleh/GAIA-Framework-/blob/main/build_workbook.py">Workbook generator</a></li>
-        </ul>
-      </div>
-      <div>
-        <h4>Principles</h4>
-        <ul>
-          <li>Traceable or absent</li>
-          <li>Uncertainty is part of the answer</li>
-          <li>Rates before totals</li>
-          <li>No composite scores</li>
-        </ul>
-      </div>
-    </div>
-    <div class="base">
-      <span>This page is a build artifact of <code>build_site.py</code> and <code>data/*.csv</code>.</span>
-      <span>No fonts, no CDN, no analytics — nothing is requested at runtime.</span>
-    </div>
+    <p><b>GAIA {{VERSION}}</b> of <span class="date">{{VERSION_DATE}}</span>. Open source under the MIT licence.</p>
+    <ul>
+      <li><a href="https://github.com/moseskolleh/GAIA-Framework-/blob/main/FRAMEWORK.md">Specification</a></li>
+      <li><a href="https://github.com/moseskolleh/GAIA-Framework-/blob/main/COMPARISON.md">Comparison with other frameworks</a></li>
+      <li><a href="https://github.com/moseskolleh/GAIA-Framework-/blob/main/DECISIONS.md">Decisions</a></li>
+      <li><a href="https://github.com/moseskolleh/GAIA-Framework-/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/moseskolleh/GAIA-Framework-/issues">Report an error</a></li>
+      <li><a href="GAIA_Assessment_Tool.xlsx" download>Excel workbook</a></li>
+    </ul>
+    <p class="fine">One file, no fonts, no trackers. It loads nothing from the network and sends nothing.</p>
   </div>
 </footer>
 
-<div class="minibar" id="minibar" aria-hidden="true">
-  <div class="inner">
-    <span class="mg g-B" id="mini-grade">B</span>
-    <span class="mv"><b id="mini-energy">—</b> · <span id="mini-carbon">—</span>/mo</span>
-    <a href="#est-results">See result</a>
-  </div>
+<section class="minibar" id="minibar" aria-label="Result at a glance" hidden></section>
+<div class="messages">
+  <div class="toasts" role="status"></div>
+  <p class="sr live" aria-live="polite"></p>
 </div>
-
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 {{DATA}}

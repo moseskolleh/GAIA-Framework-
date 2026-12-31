@@ -1,0 +1,6 @@
+use_case,model,task_class,region,facility,requests_per_month,tokens_in,tokens_out,wh_per_request,kwh_per_month,kg_co2e_location_per_month,kg_co2e_embodied_per_month,litres_per_month,grade,tier
+Customer support assistant,Gemma 4 26B-A4B,Standard,Global average,Unknown (API default),420000,900,220,0.0031620000000000003,1.32804,0.6281629200000001,0.15704073000000002,3.7627800000000002,A,T4
+Ticket classification,LFM2.5-2.6B,Light,Global average,Unknown (API default),1800000,350,40,0.00054,0.972,0.459756,0.114939,2.754,A,T4
+Internal code assistant,GPT-5.6 Terra,Heavy,Global average,Unknown (API default),160000,4000,900,0.46799999999999997,74.88,35.41824,8.85456,212.16,A,T4
+Contract review agent,GPT-6 Astra,Reasoning/agentic,Global average,Unknown (API default),4000,12000,6000,10.368,41.472,19.616256,4.904064,117.504,C,T4
+Weekly research digest,GPT-6 Astra,Reasoning/agentic,Global average,Unknown (API default),200,20000,8000,14.399999999999999,2.8799999999999994,1.3622399999999997,0.3405599999999999,8.159999999999998,C,T4

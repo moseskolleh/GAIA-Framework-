@@ -1,0 +1,1345 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://moseskolleh.github.io/GAIA-Framework-/schemas/gaia-report.schema.json",
+  "title": "GAIA report, format gaia-report/1",
+  "description": "The JSON file that the GAIA page writes for one use case or for a whole portfolio (FRAMEWORK.md, section 8). Every number that depends on the energy figure of a model comes as low, central and high. Results are rounded to six significant digits, inputs are not rounded. A field that is not known is null or an empty string, never left out.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "tool",
+    "title",
+    "organisation",
+    "prepared_by",
+    "period",
+    "assessed_on",
+    "boundary",
+    "use_cases",
+    "totals_per_month",
+    "data_quality",
+    "gaps"
+  ],
+  "properties": {
+    "format": {
+      "const": "gaia-report/1",
+      "description": "Name and version of this format. A change that breaks a reader gets a new number."
+    },
+    "tool": {
+      "type": "object",
+      "description": "What produced the file.",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "data_date",
+        "specification"
+      ],
+      "properties": {
+        "name": {
+          "const": "GAIA",
+          "description": "Name of the tool."
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "description": "Version of the method and the data, major.minor.patch."
+        },
+        "data_date": {
+          "$ref": "#/$defs/date",
+          "description": "Date of that version, YYYY-MM-DD."
+        },
+        "specification": {
+          "const": "FRAMEWORK.md",
+          "description": "The document that defines the method."
+        }
+      }
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Title of the report."
+    },
+    "organisation": {
+      "type": "string",
+      "description": "Organisation the report is about. Empty when not given."
+    },
+    "prepared_by": {
+      "type": "string",
+      "description": "Person or team that prepared the report. Empty when not given."
+    },
+    "period": {
+      "type": "string",
+      "description": "Period covered, in the words of the author. Empty when not given."
+    },
+    "assessed_on": {
+      "$ref": "#/$defs/date",
+      "description": "Local date on which the file was written, YYYY-MM-DD."
+    },
+    "boundary": {
+      "type": "object",
+      "description": "What the figures count.",
+      "additionalProperties": false,
+      "required": [
+        "in_scope",
+        "out_of_scope",
+        "deviations"
+      ],
+      "properties": {
+        "in_scope": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What is counted."
+        },
+        "out_of_scope": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What is not counted."
+        },
+        "deviations": {
+          "type": "string",
+          "description": "What the author left out or added, and why. Empty when nothing."
+        }
+      }
+    },
+    "use_cases": {
+      "type": "array",
+      "description": "One record per AI use case, in the order of the portfolio.",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/use_case"
+          },
+          {
+            "$ref": "#/$defs/incomplete_use_case"
+          }
+        ]
+      }
+    },
+    "totals_per_month": {
+      "type": "object",
+      "description": "Sums over all use cases that could be computed, per average month. The low values are added up and so are the high values.",
+      "additionalProperties": false,
+      "required": [
+        "energy_kwh",
+        "carbon_location_kg",
+        "carbon_market_kg",
+        "embodied_kg",
+        "water_l",
+        "by_deployment"
+      ],
+      "properties": {
+        "energy_kwh": {
+          "$ref": "#/$defs/bounded",
+          "description": "Electricity including the overhead of the data centre, kWh per month."
+        },
+        "carbon_location_kg": {
+          "$ref": "#/$defs/bounded",
+          "description": "Operational carbon, location-based, kg CO2e per month."
+        },
+        "carbon_market_kg": {
+          "$ref": "#/$defs/bounded_or_null",
+          "description": "Operational carbon, market-based, kg CO2e per month. Null unless every use case has a market-based factor."
+        },
+        "embodied_kg": {
+          "$ref": "#/$defs/bounded",
+          "description": "Embodied carbon of the serving hardware, kg CO2e per month. Not part of the two figures above."
+        },
+        "water_l": {
+          "$ref": "#/$defs/bounded",
+          "description": "Water on site and at power stations, litres per month."
+        },
+        "by_deployment": {
+          "type": "array",
+          "description": "Central values per way of deployment, for a greenhouse gas inventory. Only the ways that occur.",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "deployment",
+              "name",
+              "scope",
+              "use_cases",
+              "energy_kwh",
+              "carbon_location_kg"
+            ],
+            "properties": {
+              "deployment": {
+                "$ref": "#/$defs/deployment",
+                "description": "How the models are deployed."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The same in words."
+              },
+              "scope": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Where the GHG Protocol places the operational carbon."
+              },
+              "use_cases": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Number of use cases."
+              },
+              "energy_kwh": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Electricity, kWh per month, central value."
+              },
+              "carbon_location_kg": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Operational carbon, location-based, kg CO2e per month, central value."
+              }
+            }
+          }
+        }
+      }
+    },
+    "data_quality": {
+      "type": "object",
+      "description": "How well the model figures behind the totals are known.",
+      "additionalProperties": false,
+      "required": [
+        "by_tier"
+      ],
+      "properties": {
+        "by_tier": {
+          "type": "array",
+          "description": "One entry per evidence tier, from T1 (measured) to T4 (modelled).",
+          "prefixItems": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/tier_share"
+                },
+                {
+                  "properties": {
+                    "tier": {
+                      "const": "T1"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/tier_share"
+                },
+                {
+                  "properties": {
+                    "tier": {
+                      "const": "T2"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/tier_share"
+                },
+                {
+                  "properties": {
+                    "tier": {
+                      "const": "T3"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/tier_share"
+                },
+                {
+                  "properties": {
+                    "tier": {
+                      "const": "T4"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "items": false,
+          "minItems": 4
+        }
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "description": "What is still missing for a report that follows FRAMEWORK.md section 8, one sentence each.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "$defs": {
+    "date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "deployment": {
+      "enum": [
+        "api",
+        "cloud",
+        "own"
+      ]
+    },
+    "tier": {
+      "enum": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ]
+    },
+    "grade": {
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ]
+    },
+    "bounded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "low",
+        "central",
+        "high"
+      ],
+      "properties": {
+        "low": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Value at the low bound of the model figure."
+        },
+        "central": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Best estimate."
+        },
+        "high": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Value at the high bound of the model figure."
+        }
+      }
+    },
+    "bounded_or_null": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/bounded"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tier_share": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tier",
+        "use_cases",
+        "share_of_energy"
+      ],
+      "properties": {
+        "tier": {
+          "$ref": "#/$defs/tier",
+          "description": "Evidence tier of the model figure."
+        },
+        "use_cases": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of use cases."
+        },
+        "share_of_energy": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Share of the monthly energy, 0 to 1. Null when the total is zero."
+        }
+      }
+    },
+    "use_case": {
+      "type": "object",
+      "description": "A use case with a result.",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "inputs",
+        "factors",
+        "results",
+        "judgement",
+        "fit_for_purpose",
+        "commitments"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the use case."
+        },
+        "inputs": {
+          "$ref": "#/$defs/inputs"
+        },
+        "factors": {
+          "$ref": "#/$defs/factors"
+        },
+        "results": {
+          "$ref": "#/$defs/results"
+        },
+        "judgement": {
+          "$ref": "#/$defs/judgement"
+        },
+        "fit_for_purpose": {
+          "$ref": "#/$defs/fit_for_purpose"
+        },
+        "commitments": {
+          "$ref": "#/$defs/commitments"
+        }
+      }
+    },
+    "incomplete_use_case": {
+      "type": "object",
+      "description": "A use case that cannot be computed. It keeps everything that was entered, and it is left out of every total.",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "inputs",
+        "entered",
+        "fit_for_purpose",
+        "commitments",
+        "problems"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the use case."
+        },
+        "inputs": {
+          "$ref": "#/$defs/inputs_as_entered"
+        },
+        "entered": {
+          "$ref": "#/$defs/entered"
+        },
+        "fit_for_purpose": {
+          "$ref": "#/$defs/fit_for_purpose"
+        },
+        "commitments": {
+          "$ref": "#/$defs/commitments"
+        },
+        "problems": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "What has to be corrected, one sentence each."
+        }
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "description": "What the user entered or accepted as a default.",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "task_code",
+        "task_class",
+        "deployment",
+        "tokens_in",
+        "tokens_out",
+        "cached_input_share",
+        "requests_per_month",
+        "facility",
+        "region",
+        "embodied_share",
+        "market_ci_g_per_kwh",
+        "users",
+        "requests_per_outcome"
+      ],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the row in data/models.csv, or the name of the user's own figure."
+        },
+        "task_code": {
+          "$ref": "#/$defs/task_code",
+          "description": "Task class, short form (FRAMEWORK.md section 5.1)."
+        },
+        "task_class": {
+          "$ref": "#/$defs/task_class",
+          "description": "Task class in words."
+        },
+        "deployment": {
+          "$ref": "#/$defs/deployment",
+          "description": "api: provider API. cloud: rented servers. own: own hardware."
+        },
+        "tokens_in": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000.0,
+          "description": "Input tokens per request."
+        },
+        "tokens_out": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1000000000.0,
+          "description": "Output tokens per request, hidden reasoning tokens included."
+        },
+        "cached_input_share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Share of the input tokens served from a prompt cache, 0 to 1."
+        },
+        "requests_per_month": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000.0,
+          "description": "Requests per month."
+        },
+        "facility": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the row in data/facilities.csv, or the user's own facility."
+        },
+        "region": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the row in data/regions.csv, or the name of the user's own region."
+        },
+        "embodied_share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Embodied carbon as a share of operational location-based carbon, 0 to 1."
+        },
+        "market_ci_g_per_kwh": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 5000,
+          "description": "Market-based emission factor of the electricity, g CO2e per kWh. Null when not known."
+        },
+        "users": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "People who use it each month. Null when not given."
+        },
+        "requests_per_outcome": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "description": "Requests per finished outcome. Null when not given."
+        }
+      }
+    },
+    "inputs_as_entered": {
+      "type": "object",
+      "description": "The same fields as in a complete use case, in the same units, but without limits. A number that is missing is null.",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "task_code",
+        "task_class",
+        "deployment",
+        "tokens_in",
+        "tokens_out",
+        "cached_input_share",
+        "requests_per_month",
+        "facility",
+        "region",
+        "embodied_share",
+        "market_ci_g_per_kwh",
+        "users",
+        "requests_per_outcome"
+      ],
+      "properties": {
+        "model": {
+          "type": "string",
+          "description": "Name as entered. It may be missing from data/models.csv."
+        },
+        "task_code": {
+          "$ref": "#/$defs/task_code",
+          "description": "Task class, short form."
+        },
+        "task_class": {
+          "$ref": "#/$defs/task_class",
+          "description": "Task class in words."
+        },
+        "deployment": {
+          "$ref": "#/$defs/deployment",
+          "description": "api: provider API. cloud: rented servers. own: own hardware."
+        },
+        "tokens_in": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Input tokens per request."
+        },
+        "tokens_out": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Output tokens per request."
+        },
+        "cached_input_share": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Share of the input tokens served from a prompt cache, 0 to 1 when valid."
+        },
+        "requests_per_month": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Requests per month."
+        },
+        "facility": {
+          "type": "string",
+          "description": "Name as entered. It may be missing from data/facilities.csv."
+        },
+        "region": {
+          "type": "string",
+          "description": "Name as entered. It may be missing from data/regions.csv."
+        },
+        "embodied_share": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Embodied carbon as a share of operational carbon, 0 to 1 when valid."
+        },
+        "market_ci_g_per_kwh": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Market-based emission factor, g CO2e per kWh."
+        },
+        "users": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "People who use it each month."
+        },
+        "requests_per_outcome": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Requests per finished outcome."
+        }
+      }
+    },
+    "entered": {
+      "type": "object",
+      "description": "Values that the user entered in place of a row of a table, without limits. Null where a row of the table is named.",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "facility",
+        "grid"
+      ],
+      "properties": {
+        "model": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Energy figure of the user.",
+          "additionalProperties": false,
+          "required": [
+            "wh_per_1k_output_tokens",
+            "tier",
+            "source",
+            "own"
+          ],
+          "properties": {
+            "wh_per_1k_output_tokens": {
+              "type": "object",
+              "description": "Wh per 1,000 output tokens.",
+              "additionalProperties": false,
+              "required": [
+                "low",
+                "central",
+                "high"
+              ],
+              "properties": {
+                "low": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "Low bound."
+                },
+                "central": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "Central value."
+                },
+                "high": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "High bound."
+                }
+              }
+            },
+            "tier": {
+              "$ref": "#/$defs/tier",
+              "description": "Evidence tier (FRAMEWORK.md section 4.5)."
+            },
+            "source": {
+              "type": "string",
+              "description": "Source of the figure. Empty when not given."
+            },
+            "own": {
+              "const": true,
+              "description": "The user entered the figure or chose a class estimate."
+            },
+            "meter": {
+              "$ref": "#/$defs/meter",
+              "description": "The reading behind the figure."
+            }
+          }
+        },
+        "facility": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Factors of the data centre.",
+          "additionalProperties": false,
+          "required": [
+            "pue",
+            "wue_l_per_kwh",
+            "own"
+          ],
+          "properties": {
+            "pue": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Power usage effectiveness."
+            },
+            "wue_l_per_kwh": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "On-site water, litres per kWh of IT energy."
+            },
+            "own": {
+              "const": true,
+              "description": "The user entered the values."
+            }
+          }
+        },
+        "grid": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Factors of the electricity grid.",
+          "additionalProperties": false,
+          "required": [
+            "ci_g_per_kwh",
+            "ewif_l_per_kwh",
+            "own"
+          ],
+          "properties": {
+            "ci_g_per_kwh": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Location-based grid carbon intensity, g CO2e per kWh."
+            },
+            "ewif_l_per_kwh": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Water of electricity generation, litres per kWh."
+            },
+            "own": {
+              "const": true,
+              "description": "The user entered the values."
+            }
+          }
+        }
+      }
+    },
+    "task_code": {
+      "enum": [
+        "L",
+        "S",
+        "H",
+        "R"
+      ]
+    },
+    "task_class": {
+      "enum": [
+        "Light",
+        "Standard",
+        "Heavy",
+        "Reasoning/agentic"
+      ]
+    },
+    "factors": {
+      "type": "object",
+      "description": "The factor values behind the result, so that the record can be checked after a table has changed.",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "facility",
+        "grid"
+      ],
+      "properties": {
+        "model": {
+          "type": "object",
+          "description": "Energy figure of the model.",
+          "additionalProperties": false,
+          "required": [
+            "wh_per_1k_output_tokens",
+            "tier",
+            "basis_type",
+            "provider",
+            "capability_class",
+            "weights",
+            "vintage",
+            "basis",
+            "source",
+            "facts_source",
+            "own"
+          ],
+          "properties": {
+            "wh_per_1k_output_tokens": {
+              "type": "object",
+              "description": "Energy of the whole server before the overhead of the building, Wh per 1,000 output tokens.",
+              "additionalProperties": false,
+              "required": [
+                "low",
+                "central",
+                "high"
+              ],
+              "properties": {
+                "low": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Low bound, Wh per 1,000 output tokens."
+                },
+                "central": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Central value, Wh per 1,000 output tokens."
+                },
+                "high": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "High bound, Wh per 1,000 output tokens."
+                }
+              }
+            },
+            "tier": {
+              "$ref": "#/$defs/tier",
+              "description": "Evidence tier (FRAMEWORK.md section 4.5)."
+            },
+            "basis_type": {
+              "enum": [
+                "placeholder",
+                "derived",
+                "published",
+                "own"
+              ],
+              "description": "placeholder: one value for a whole class of closed models. derived: calculated from active parameters. published: from a source. own: entered by the user."
+            },
+            "provider": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Provider of the model."
+            },
+            "capability_class": {
+              "enum": [
+                "Frontier",
+                "Mid",
+                "Small",
+                "Tiny",
+                null
+              ],
+              "description": "Capability class. Null for a figure of the user."
+            },
+            "weights": {
+              "enum": [
+                "open",
+                "closed",
+                "unknown"
+              ],
+              "description": "Whether the weights can be downloaded."
+            },
+            "vintage": {
+              "type": "string",
+              "description": "Date of the figure. Empty for a figure of the user."
+            },
+            "basis": {
+              "type": "string",
+              "minLength": 1,
+              "description": "How the figure was obtained."
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Source of the energy figure."
+            },
+            "facts_source": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Source of the other facts in the row."
+            },
+            "own": {
+              "type": "boolean",
+              "description": "True when the user entered the figure or chose a class estimate."
+            },
+            "meter": {
+              "$ref": "#/$defs/meter",
+              "description": "The reading behind the figure."
+            }
+          }
+        },
+        "facility": {
+          "type": "object",
+          "description": "Factors of the data centre.",
+          "additionalProperties": false,
+          "required": [
+            "pue",
+            "wue_l_per_kwh",
+            "source",
+            "own"
+          ],
+          "properties": {
+            "pue": {
+              "type": "number",
+              "minimum": 1,
+              "description": "Power usage effectiveness, facility energy divided by IT energy."
+            },
+            "wue_l_per_kwh": {
+              "type": "number",
+              "minimum": 0,
+              "description": "On-site water, litres per kWh of IT energy."
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Source of both values."
+            },
+            "own": {
+              "type": "boolean",
+              "description": "True when the user entered the values."
+            }
+          }
+        },
+        "grid": {
+          "type": "object",
+          "description": "Factors of the electricity grid.",
+          "additionalProperties": false,
+          "required": [
+            "ci_g_per_kwh",
+            "ewif_l_per_kwh",
+            "vintage",
+            "source",
+            "ewif_source",
+            "own"
+          ],
+          "properties": {
+            "ci_g_per_kwh": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Location-based carbon intensity, g CO2e per kWh."
+            },
+            "ewif_l_per_kwh": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Off-site water of power generation, litres per kWh."
+            },
+            "vintage": {
+              "type": "string",
+              "description": "Year of the carbon intensity. Empty for values of the user."
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Source of the carbon intensity."
+            },
+            "ewif_source": {
+              "type": "string",
+              "description": "Source of the off-site water factor. Empty when none has been recorded."
+            },
+            "own": {
+              "type": "boolean",
+              "description": "True when the user entered the values."
+            }
+          }
+        }
+      }
+    },
+    "results": {
+      "type": "object",
+      "description": "Results per request and per month. The bounds cover the energy figure of the model only.",
+      "additionalProperties": false,
+      "required": [
+        "energy_wh_per_request",
+        "carbon_location_g_per_request",
+        "carbon_market_g_per_request",
+        "water_ml_per_request",
+        "sci_g_per_request",
+        "energy_kwh_per_month",
+        "carbon_location_kg_per_month",
+        "carbon_market_kg_per_month",
+        "embodied_kg_per_month",
+        "water_l_per_month",
+        "water_on_site_l_per_month",
+        "water_off_site_l_per_month"
+      ],
+      "properties": {
+        "energy_wh_per_request": {
+          "$ref": "#/$defs/bounded",
+          "description": "Electricity including the overhead of the data centre, Wh per request. The grade is based on the central value."
+        },
+        "carbon_location_g_per_request": {
+          "$ref": "#/$defs/bounded",
+          "description": "Operational carbon, location-based, g CO2e per request."
+        },
+        "carbon_market_g_per_request": {
+          "$ref": "#/$defs/bounded_or_null",
+          "description": "Operational carbon, market-based, g CO2e per request. Null without a market-based factor."
+        },
+        "water_ml_per_request": {
+          "$ref": "#/$defs/bounded",
+          "description": "Water on site and at power stations, mL per request."
+        },
+        "sci_g_per_request": {
+          "$ref": "#/$defs/bounded",
+          "description": "SCI score of ISO/IEC 21031 with one request as R: location-based plus embodied carbon, g CO2e per request."
+        },
+        "energy_kwh_per_month": {
+          "$ref": "#/$defs/bounded",
+          "description": "Electricity, kWh per month."
+        },
+        "carbon_location_kg_per_month": {
+          "$ref": "#/$defs/bounded",
+          "description": "Operational carbon, location-based, kg CO2e per month."
+        },
+        "carbon_market_kg_per_month": {
+          "$ref": "#/$defs/bounded_or_null",
+          "description": "Operational carbon, market-based, kg CO2e per month. Null without a market-based factor."
+        },
+        "embodied_kg_per_month": {
+          "$ref": "#/$defs/bounded",
+          "description": "Embodied carbon of the serving hardware, kg CO2e per month."
+        },
+        "water_l_per_month": {
+          "$ref": "#/$defs/bounded",
+          "description": "Water on site and at power stations, litres per month."
+        },
+        "water_on_site_l_per_month": {
+          "$ref": "#/$defs/bounded",
+          "description": "Water used for cooling at the data centre, litres per month."
+        },
+        "water_off_site_l_per_month": {
+          "$ref": "#/$defs/bounded",
+          "description": "Water used at power stations, litres per month."
+        }
+      }
+    },
+    "judgement": {
+      "type": "object",
+      "description": "The reading of the result (FRAMEWORK.md section 5).",
+      "additionalProperties": false,
+      "required": [
+        "grade",
+        "grade_at_low",
+        "grade_at_high",
+        "fit_flag",
+        "guidance",
+        "notices"
+      ],
+      "properties": {
+        "grade": {
+          "$ref": "#/$defs/grade",
+          "description": "Energy grade of the central value within the task class."
+        },
+        "grade_at_low": {
+          "$ref": "#/$defs/grade",
+          "description": "Grade at the low bound."
+        },
+        "grade_at_high": {
+          "$ref": "#/$defs/grade",
+          "description": "Grade at the high bound."
+        },
+        "fit_flag": {
+          "enum": [
+            "F0",
+            "F1",
+            "F2+",
+            "Not assessed"
+          ],
+          "description": "Number of fit-for-purpose questions answered with no. Not assessed while an open question can still change it."
+        },
+        "guidance": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the grade and the flag mean together."
+        },
+        "notices": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Warnings about the inputs. They never change a result."
+        }
+      }
+    },
+    "fit_for_purpose": {
+      "type": "array",
+      "description": "The three questions of FRAMEWORK.md section 5.3, always in this order.",
+      "prefixItems": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/answer"
+            },
+            {
+              "properties": {
+                "question": {
+                  "const": "necessity"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/answer"
+            },
+            {
+              "properties": {
+                "question": {
+                  "const": "right_sizing"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/answer"
+            },
+            {
+              "properties": {
+                "question": {
+                  "const": "token_discipline"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "items": false,
+      "minItems": 3
+    },
+    "answer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "question",
+        "answer",
+        "evidence"
+      ],
+      "properties": {
+        "question": {
+          "enum": [
+            "necessity",
+            "right_sizing",
+            "token_discipline"
+          ],
+          "description": "Which question."
+        },
+        "answer": {
+          "enum": [
+            "yes",
+            "no",
+            null
+          ],
+          "description": "Null when nobody has answered it."
+        },
+        "evidence": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "What supports the answer. Empty when not given."
+        }
+      }
+    },
+    "commitments": {
+      "type": "object",
+      "description": "The reduction plan of this use case.",
+      "additionalProperties": false,
+      "required": [
+        "owner",
+        "review_date",
+        "levers"
+      ],
+      "properties": {
+        "owner": {
+          "type": "string",
+          "description": "Who makes it happen. Empty when not given."
+        },
+        "review_date": {
+          "type": "string",
+          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+          "description": "Next review, YYYY-MM-DD. Empty when not given."
+        },
+        "levers": {
+          "type": "array",
+          "description": "The chosen measures, in the order of data/mitigation.csv.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "lever",
+              "setting",
+              "description",
+              "modelled_carbon_change"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z_]*$",
+                "description": "Id of the row in data/mitigation.csv."
+              },
+              "lever": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The measure in words."
+              },
+              "setting": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ],
+                "description": "New value of the input: a model, a region, output tokens per request, or a cached share from 0 to 1. Null for a measure that changes no input."
+              },
+              "description": {
+                "type": "string",
+                "description": "The old and the new value in words. Empty for a measure that changes no input."
+              },
+              "modelled_carbon_change": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": -1,
+                "description": "Relative change of location-based carbon by this measure alone, for example -0.4 for 40% less. Null when the size is not known."
+              }
+            }
+          }
+        }
+      }
+    },
+    "meter": {
+      "type": "object",
+      "description": "The meter reading behind a figure of the user, over one period. Present only when the figure was worked out from a reading.",
+      "additionalProperties": false,
+      "required": [
+        "boundary",
+        "kwh",
+        "tokens_out",
+        "tokens_in",
+        "pue"
+      ],
+      "properties": {
+        "boundary": {
+          "enum": [
+            "it",
+            "facility",
+            "gpu"
+          ],
+          "description": "What the meter covers. it: the whole server. facility: the server and the overhead of the building. gpu: the accelerator alone."
+        },
+        "kwh": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "description": "Electricity used in the period, kWh."
+        },
+        "tokens_out": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Output tokens in the period."
+        },
+        "tokens_in": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Input tokens in the period. Null when they were not entered."
+        },
+        "pue": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "PUE of the building. It counts only when the meter covers the building."
+        }
+      }
+    }
+  }
+}

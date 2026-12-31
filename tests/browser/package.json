@@ -1,0 +1,14 @@
+{
+  "name": "gaia-browser-tests",
+  "private": true,
+  "description": "Browser tests for the GAIA page. Used for testing only, nothing here reaches the page.",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test --test-reporter=./reporter.js"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.63.0"
+  }
+}
