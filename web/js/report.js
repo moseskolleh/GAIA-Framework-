@@ -274,7 +274,7 @@ function reportBlocks(evaluated, meta) {
   add("p", IN_SCOPE); add("p", OUT_OF_SCOPE);
   if (rep.boundary.deviations) add("p", "Deviations: " + rep.boundary.deviations);
   add("table", ["Use case", "Model", "Task class", "Deployment", "Region", "Facility", num("Tokens in / out"), num("Requests per month")],
-    evaluated.map(e => [name(e), modelName(e.use), TASK_ROW[e.use.task].name, DEPLOYMENT_ROW[e.use.deployment].name, regionWords(e.use), facilityWords(e.use),
+    evaluated.map(e => [name(e), modelName(e.use), TASK_ROW[e.use.task].name, DEPLOYMENT_ROW[e.use.deployment].name, ...placeCells(e.use),
       count(e.use.tokens_in) + " / " + count(e.use.tokens_out) + (e.use.cache ? ", " + sig(e.use.cache * 100) + "% of the input cached" : ""), count(e.use.requests)]));
 
   add("h2", "2. Intensity per request");

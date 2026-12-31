@@ -1,5 +1,6 @@
 /* Tests of the page modules that need no browser: numbers, results, links,
-   files, reports and measures. test_page_import.js has the imports.
+   files, reports and measures. test_page_import.js has the imports, and
+   test_page_headings.js the tables that people and programs write.
 
        node tests/test_page_logic.js
 
@@ -91,7 +92,7 @@ test("CSV cells cannot run as formulas and survive a spreadsheet", t => {
 /* ------------------------------------------------------------- results */
 test("A case worked by hand gives these numbers", t => {
   // The estimate that version 2.3.0 opens with, written out so that newer factors do not change it.
-  const e = run({ model: page.OWN, own_model: { label: "Mid class", e_out: 0.3, lo: 0.1, hi: 0.9, tier: "T4", source: "FRAMEWORK.md" }, task: "S", tokens_in: 500, tokens_out: 300, requests: 10000,
+  const e = run({ model: page.OWN, own_model: { label: "Mid class", e_out: 0.3, lo: 0.1, hi: 0.9, tier: "T4", source: "FRAMEWORK.md" }, task: "S", tokens_in: 500, tokens_out: 300, requests: 10000, adder: 0.25,
     region: page.OWN, own_region: { label: "World 2024", ci: 473, ewif: 2 }, facility: page.OWN, own_facility: { pue: 1.2, wue: 1 } }), r = e.result, want = { energy_wh: 0.126, energy_month_kwh: 1.26, carbon_g_per_request: 0.059598, carbon_kg: 0.59598, water_ml_per_request: 0.357, water_l: 3.57,
     embodied_kg: 0.148995, sci_g_per_request: 0.0744975, water_on_site_l: 1.05, water_off_site_l: 2.52 };
   Object.keys(want).forEach(k => t.near(r[k], want[k], k));
@@ -143,6 +144,8 @@ test("Rows, places and classes have the right words", t => {
   const grid = { label: "Our grid", ci: 35, ewif: 1 }, site = { pue: 1.2, wue: 0 }, words = patch => [page.regionWords(make(patch)), page.facilityWords(make(patch))];
   t.same([words({}), words({ region: "Germany", facility: "On-premises (legacy)" }), words({ region: page.OWN, own_region: grid, facility: page.OWN, own_facility: site }), words({ region: page.OWN, facility: page.OWN })],
     [["region not known", "data centre not known"], ["Germany", "On-premises (legacy)"], ["Our grid (35 g CO₂e/kWh)", "My own facility (PUE 1.2)"], ["My own region", "My own facility"]], "places in words");
+  t.same([{}, { region: "Germany", facility: "On-premises (legacy)" }, { region: page.OWN, own_region: grid, facility: page.OWN, own_facility: site }].map(patch => page.placeCells(make(patch))),
+    [["Not known", page.DEFAULTS.facility], ["Germany", "On-premises (legacy)"], ["Our grid (35 g CO₂e/kWh)", "My own facility (PUE 1.2)"]], "places in a table");
   t.same(page.REGION_CHOICES.map(c => c[0]), D.regions.map(r => r.region).filter(r => r !== page.DEFAULTS.region).sort((a, b) => a.localeCompare(b)), "the regions to choose from, without the one that stands for none");
   // A value of your own that is no longer chosen is not part of a link.
   t.ok(!/(^|&)(ci|ew|rn|pue|wue|oe)=/.test(page.encodeUseCase(make({ region: "Germany", own_region: grid, own_facility: site, own_model: own("x").own_model }))), "a link holds only what is chosen");
@@ -234,6 +237,12 @@ test("A link that another program has changed", t => {
   const cut = (u, end) => { const link = page.encodeUseCase(u), whole = link.indexOf(end) + end.length, wrong = []; for (let n = 3; n <= link.length; n++) if ((page.decodeUseCase(link.slice(0, n)).notices.indexOf(LATE) >= 0) !== (n < whole)) wrong.push(link.slice(0, n)); return wrong; };
   const support = { requests: 250000, region: "France", frugality: [true, false, null] }, full = make(Object.assign({ name: "Support", users: 40, evidence: ["Seen by Ada", "", "Tested in May"], plan: { cache: 0.6, meter: true }, review: "2027-05-01", owner: "Ada" }, support));
   t.same([cut(make(support), "&fr=10-"), cut(make(Object.assign({ name: "Support" }, support)), "&v=2"), cut(full, "&v=2")], [[], [], []], "cut links");
+  // The start of a number is another number: 25 of 250000. So a number at the cut has its starting value, as if it were not there.
+  const numbers = page.encodeUseCase(make({ name: "N", tokens_in: 4000, tokens_out: 812.5, requests: 250000, adder: 0.35, cache: 0.625, market_ci: 41.5, users: 4000, requests_per_outcome: 2.5, plan: { cache: 0.65, output_length: 250, meter: true }, ...own("Own", { e_out: 0.55, lo: 0.45, hi: 0.65 }),
+    facility: page.OWN, own_facility: { pue: 1.35, wue: 1.25 }, region: page.OWN, own_region: { label: "Grid", ci: 412.5, ewif: 1.75 } })), seen = [];
+  numbers.split("&").forEach((part, i, all) => { const [key, value] = part.split("="), before = all.slice(0, i).join("&"); if (!i || key === "v" || !(value && isFinite(value))) return; seen.push(key);
+    for (let n = before.length + key.length + 3; n <= before.length + 1 + part.length; n++) t.same(page.decodeUseCase(numbers.slice(0, n)).use, page.decodeUseCase(before + "&n=N").use, "a number that is cut off: " + key); });
+  t.same(seen.sort().join(" "), "a c ci ew mci oe oh ol po pue q ti to u wue xcache xoutput_length", "the numbers of a link");
   // The answers stay answers, wherever the end is lost behind them.
   const link = page.encodeUseCase(full), answered = link.indexOf("&fr=10-") + 7;
   for (let n = answered; n <= link.length; n++) { const got = page.decodeUseCase(link.slice(0, n)); t.same([got.use.frugality, got.use.requests, got.notices.filter(x => x !== LATE && !/^The plan in|review date belongs|version/.test(x))], [[true, false, null], 250000, []], "the answers in a link that is cut off behind them"); }
@@ -244,16 +253,16 @@ test("A link that another program has changed", t => {
 
 test("Links of 2.2 still open", t => {
   const open = link => page.decodeUseCase(link), base = "&f=Unknown+%28API+default%29&r=Global+average&a=25&c=0&fr=---";
-  t.same(open("m=GPT-5.6+Terra&t=S&ti=500&to=300&q=10000" + base), { use: make({ model: "GPT-5.6 Terra" }), notices: [] }, "the default of 2.2");
+  t.same(open("m=GPT-5.6+Terra&t=S&ti=500&to=300&q=10000" + base), { use: make({ model: "GPT-5.6 Terra", adder: 0.25 }), notices: [] }, "the default of 2.2");
   const full = open("m=Claude+Opus+5&t=H&ti=1500&to=800&q=25000&f=Hyperscale+cloud+%28typical%29&r=France&a=30&c=40&mci=41.5&fr=101");
   t.same(full, { use: make({ model: "Claude Opus 5", task: "H", tokens_in: 1500, tokens_out: 800, requests: 25000, facility: "Hyperscale cloud (typical)", region: "France", adder: 0.3, cache: 0.4, market_ci: 41.5, frugality: [null, false, null] }),
     notices: ["This link comes from an older version, where the three fit-for-purpose questions were ticked from the start. A tick in it is not taken as an answer."] }, "every parameter of 2.2, where a tick was the starting state and no answer");
   t.same(open("m=GPT-4o&fr=101&v=" + D.version).use.frugality, [true, false, true], "a tick in a link of this version is an answer");
   t.near(page.evaluate(full.use).result.energy_wh, page.MODEL_ROW["Claude Opus 5"].e_out * (800 + 1500 * 0.6 / 10) / 1000 * page.FACILITY_ROW["Hyperscale cloud (typical)"].pue, "its energy, as 2.2 calculated it");
-  t.same(open("m=GPT-4o&t=L").use, make({ model: "GPT-4o", task: "L", tokens_in: 300, tokens_out: 80 }), "a short link takes the tokens of its class");
+  t.same(open("m=GPT-4o&t=L").use, make({ model: "GPT-4o", task: "L", tokens_in: page.TASK_ROW.L.tin, tokens_out: page.TASK_ROW.L.tout }), "a short link takes the tokens of its class");
   const mine = open("m=Custom+%2F+my+own+model&t=S&ti=500&to=300&q=10000" + base).use;
   t.same([mine.model, page.problemsOf(mine), mine.own_model.e_out > 0], [page.OWN, [], true], "the placeholder of 2.2 becomes a figure of your own");
-  t.same([open("m=GPT-6+Astra&t=S").use.task, open("m=GPT-6+Astra&t=S").use.tokens_out], ["S", 300], "a class named in a link is kept, also for a model that always reasons");
+  t.same([open("m=GPT-6+Astra&t=S").use.task, open("m=GPT-6+Astra&t=S").use.tokens_out], ["S", page.TASK_ROW.S.tout], "a class named in a link is kept, also for a model that always reasons");
 });
 
 test("A damaged or outdated link says what is wrong", t => {
@@ -334,7 +343,7 @@ test("The CSV template can be filled in by hand", t => {
   [false, true].forEach(commas => {
     const text = page.templateCSV(commas), example = text.trim().split("\r\n")[1], own = example.replace("Example: support assistant", "Desk"), read = page.readUsage(text.trim() + "\r\n" + own), u = read.uses;
     t.throws(() => page.readUsage(text), "This table holds only the example row. Write your use cases below it.", "the example of the template is no use case");
-    t.same([u.length, u[0].name, page.problemsOf(u[0]).length, u[0].adder, read.notes], [1, "Desk", 0, 0.25, ["The example row is left out."]], "a row below the example");
+    t.same([u.length, u[0].name, page.problemsOf(u[0]).length, u[0].adder, read.notes], [1, "Desk", 0, D.constants.embodied_adder.value, ["The example row is left out."]], "a row below the example");
   });
   const got = page.readUsage('name,model,task_class,tokens_in,tokens_out,requests_per_month,cached_input_share\nBot,GPT-5.6 Terra,Standard,"1,200",300,"10,000",50%\nBlank,,Standard,500,300,10000,0\n').uses;
   t.same([got[0].tokens_in, got[0].requests, got[0].cache], [1200, 10000, 0.5], "numbers the way people write them");
@@ -403,24 +412,24 @@ test("Every kind of gap is counted in words", t => {
 test("The report says what was computed", t => {
   // Two use cases worked by hand with figures of their own, one in an unknown region and one without a plan. The last two have no requests, so they add nothing to the totals.
   const lever = id => D.mitigation.find(l => l.id === id).lever, clean = page.CLEANEST, global = D.regions.find(r => r.region === D.defaults.region), meter = own("Meter A", { e_out: 0.5, lo: 0.4, hi: 0.66, source: "Meter log, week 40" });
-  const bot = make(Object.assign({ name: "Support bot", region: page.OWN, own_region: { label: "Our grid", ci: 35, ewif: 1.5 }, facility: page.OWN, own_facility: { pue: 1.2, wue: 0.4 }, market_ci: 12, deployment: "own", frugality: [true, true, true], plan: { output_length: 150, meter: true }, owner: "Ada", review: "2099-01-15" }, meter));
-  const draft = make(Object.assign({ name: "Drafting", task: "H", tokens_in: 2000, tokens_out: 1000, cache: 0.5, requests: 2000, adder: 0.3, region: page.OWN, own_region: { label: "", ci: 400, ewif: 2.4 }, facility: page.OWN, own_facility: { pue: 1.5, wue: 1 }, deployment: "cloud", frugality: [true, false, null], plan: { batch: true, disclosure: true } }, own("Benchmark B", { e_out: 1, lo: 0.5, hi: 2, tier: "T3", source: "Lab report" })));
-  const night = make({ name: "Night job", requests: 0, plan: { clean_region: clean.region }, owner: "Bo" }), idea = Object.assign(page.copyUseCase(bot), { name: "Idea", requests: 0, plan: {}, owner: "Cy", review: "", deployment: "api" });
+  const bot = make(Object.assign({ name: "Support bot", region: page.OWN, own_region: { label: "Our grid", ci: 35, ewif: 1.5 }, facility: page.OWN, own_facility: { pue: 1.2, wue: 0.4 }, market_ci: 12, deployment: "own", adder: 0.25, frugality: [true, true, true], plan: { output_length: 150, meter: true }, owner: "Ada", review: "2099-01-15" }, meter));
+  const draft = make(Object.assign({ name: "Drafting", task: "H", tokens_in: 2000, tokens_out: 1000, cache: 0.5, requests: 2000, adder: 0.36, region: page.OWN, own_region: { label: "", ci: 400, ewif: 2.4 }, facility: page.OWN, own_facility: { pue: 1.5, wue: 1 }, deployment: "cloud", frugality: [true, false, null], plan: { batch: true, disclosure: true } }, own("Benchmark B", { e_out: 1, lo: 0.5, hi: 2, tier: "T3", source: "Lab report" })));
+  const night = make(Object.assign({ name: "Night job", requests: 0, plan: { clean_region: clean.region }, owner: "Bo" }, own("Estimate C", { tier: "T4" }))), idea = Object.assign(page.copyUseCase(bot), { name: "Idea", requests: 0, plan: {}, owner: "Cy", review: "", deployment: "api" });
   const blocks = page.reportBlocks([bot, draft, night, idea].map(page.evaluate), Object.assign(page.blankMeta(), { title: "Our report", organisation: "Acme", period: "November 2026", deviations: "None" })), head = b => b.head.map(c => c.label || c);
   const under = (title, from) => { const list = from || blocks, i = list.findIndex(b => b.type === "h2" && b.text === title), rest = list.slice(i + 1), end = rest.findIndex(b => b.type === "h2"); return end < 0 ? rest : rest.slice(0, end); }, tables = (title, from) => under(title, from).filter(b => b.type === "table"), row = (b, name) => b.rows.find(r => r[0] === name);
   t.same(blocks.slice(0, 2), [{ type: "title", text: "Our report", items: "Our report", head: "Our report", rows: undefined }].concat(blocks[1]), "the title"); t.same(blocks[1].items.map(f => f[0]), ["Organisation", "Period", "Assessed on", "Method and data"], "facts that were given");
   t.ok(page.toMarkdown(blocks).indexOf("# Our report\n\n**Organisation:** Acme  \n**Period:** November 2026  \n**Assessed on:** ") === 0, "its first lines as Markdown", page.toMarkdown(blocks).slice(0, 200)); t.ok(under("1. Inventory and boundary").some(b => b.text === "Deviations: None"), "deviations from the boundary");
   t.same([bot, draft].map(u => row(tables("1. Inventory and boundary")[0], u.name)), [["Support bot", "Meter A", "Standard", "Own hardware", "Our grid (35 g CO₂e/kWh)", "My own facility (PUE 1.2)", "500 / 300", "10,000"], ["Drafting", "Benchmark B", "Heavy", "Rented cloud servers", "My own region (400 g CO₂e/kWh)", "My own facility (PUE 1.5)", "2,000 / 1,000, 50% of the input cached", "2,000"]], "inventory");
   const per = tables("2. Intensity per request")[0]; t.same(head(per), ["Use case", "Energy, Wh", "Location-based carbon, mg CO₂e", "Market-based carbon, mg CO₂e", "Water, mL", "SCI score, mg CO₂e", "Evidence"], "one unit in each column");
-  t.same([bot, draft].map(u => row(per, u.name)), [["Support bot", "0.21 (0.168 to 0.277)", "7.35 (5.88 to 9.7)", "2.52 (2.02 to 3.33)", "0.385 (0.308 to 0.508)", "9.19 (7.35 to 12.1)", "T1"], ["Drafting", "1.65 (0.825 to 3.3)", "660 (330 to 1,320)", "not provided", "5.06 (2.53 to 10.1)", "858 (429 to 1,720)", "T3"]], "per request");
-  const [sums, scopes] = tables("3. Totals per month"); t.same(sums.rows, [["Energy", "3.33", "5.4", "9.37", "kWh", "64.8 kWh"], ["Operational carbon, location-based", "0.719", "1.39", "2.74", "kg CO₂e", "16.7 kg CO₂e"], ["Operational carbon, market-based", "–", "not provided for every use case", "–", "", "–"], ["Embodied carbon", "0.213", "0.414", "0.816", "kg CO₂e", "4.97 kg CO₂e"], ["Water", "8.14", "14", "25.3", "L", "168 L"]], "totals, and twelve times the month");
+  t.same([bot, draft].map(u => row(per, u.name)), [["Support bot", "0.21 (0.168 to 0.277)", "7.35 (5.88 to 9.7)", "2.52 (2.02 to 3.33)", "0.385 (0.308 to 0.508)", "9.19 (7.35 to 12.1)", "T1"], ["Drafting", "1.65 (0.825 to 3.3)", "660 (330 to 1,320)", "not provided", "5.06 (2.53 to 10.1)", "898 (449 to 1,800)", "T3"]], "per request");
+  const [sums, scopes] = tables("3. Totals per month"); t.same(sums.rows, [["Energy", "3.33", "5.4", "9.37", "kWh", "64.8 kWh"], ["Operational carbon, location-based", "0.719", "1.39", "2.74", "kg CO₂e", "16.7 kg CO₂e"], ["Operational carbon, market-based", "–", "not provided for every use case", "–", "", "–"], ["Embodied carbon", "0.252", "0.494", "0.975", "kg CO₂e", "5.92 kg CO₂e"], ["Water", "8.14", "14", "25.3", "L", "168 L"]], "totals, and twelve times the month");
   t.same(scopes.rows, D.deployments.map(d => [d.name, d.scope].concat({ api: ["0 kWh", "0 kg CO₂e"], cloud: ["3.3 kWh", "1.32 kg CO₂e"], own: ["2.1 kWh", "73.5 g CO₂e"] }[d.id])), "by deployment");
   const advice = (grade, flag) => page.engine.guidance(grade, flag, D.guidance); t.same([bot, draft].map(u => row(tables("4. Grade and fit for purpose")[0], u.name)), [["Support bot", "A", "A", "F0", advice("A", "F0")], ["Drafting", "B", "A to C", "Not assessed", advice("B", "Not assessed")]], "judgement");
   t.same(tables("5. Data quality")[0].rows, [["T1 Measured", "2", "38.9%"], ["T2 Disclosed", "0", "0%"], ["T3 Benchmarked", "1", "61.1%"], ["T4 Modelled", "1", "0%"]], "evidence by share of energy"); t.ok(under("5. Data quality").some(b => b.text === "Steps to better evidence: Drafting (ask the provider for a measured figure)."), "steps to better evidence");
   t.same(tables("6. Commitments")[0].rows, [["Support bot", lever("output_length") + ": 300 → 150 output tokens per request", "−42.9%", "Ada", "2099-01-15"], ["Drafting", lever("batch"), "no direct saving", "–", "–"], ["Drafting", lever("disclosure"), "no direct saving", "–", "–"],
     ["Night job", lever("clean_region") + ": " + global.region + " (" + page.sig(global.ci) + " g/kWh) → " + clean.region + " (" + page.sig(clean.ci) + " g/kWh)", "lower, size not known", "Bo", "–"], ["Idea", "No measure chosen yet", "–", "Cy", "–"]], "commitments");
-  const sources = tables("7. Sources and vintages")[0].rows, factor = (what, name) => sources.find(r => r[0] === what && r[1] === name), user = "Entered by the user", share = "Embodied carbon, share of operational carbon";
-  t.same([factor("Model energy, Wh per 1,000 output tokens", "Meter A"), factor("Grid, g CO₂e/kWh", "Our grid"), factor("Market-based factor, g CO₂e/kWh", "Support bot"), factor(share, "Drafting"), factor(share, "Default"), factor("Grid, g CO₂e/kWh", global.region)].map(r => r.slice(2)), [["0.5 (0.4 to 0.66)", "–", "Meter log, week 40"], ["35", "–", user], ["12", "–", user], ["30%", "–", user], ["25%", "–", D.constants.embodied_adder.source], [page.sig(global.ci), global.vintage, global.source]], "sources");
+  const sources = tables("7. Sources and vintages")[0].rows, factor = (what, name) => sources.find(r => r[0] === what && r[1] === name), user = "Entered by the user", share = "Embodied carbon, share of operational carbon", usual = page.sig(D.constants.embodied_adder.value * 100) + "%";
+  t.same([factor("Model energy, Wh per 1,000 output tokens", "Meter A"), factor("Grid, g CO₂e/kWh", "Our grid"), factor("Market-based factor, g CO₂e/kWh", "Support bot"), factor(share, "Drafting"), factor(share, "Default"), factor("Grid, g CO₂e/kWh", global.region)].map(r => r.slice(2)), [["0.5 (0.4 to 0.66)", "–", "Meter log, week 40"], ["35", "–", user], ["12", "–", user], ["36%", "–", user], [usual, "–", D.constants.embodied_adder.source], [page.sig(global.ci), global.vintage, global.source]], "sources");
   const alone = page.reportBlocks([page.evaluate(bot)], page.blankMeta()); t.same(tables("3. Totals per month", alone)[0].rows[2], ["Operational carbon, market-based", "20.2", "25.2", "33.3", "g CO₂e", "0.302 kg CO₂e"], "market-based carbon when every use case has it");
   const own2 = page.reportBlocks([page.evaluate(Object.assign(page.copyUseCase(draft), { plan: { meter: true } }))], page.blankMeta()); t.ok(under("5. Data quality", own2).some(b => b.text === "Steps to better evidence: Drafting (meter the deployment)."), "a meter as the step");
   const empty = page.reportBlocks([], page.blankMeta()), nothing = page.buildReport([], page.blankMeta()); t.ok(under("6. Commitments", empty).some(b => b.text === "None yet."), "no commitments"); t.same([tables("6. Commitments", empty).length, nothing.totals_per_month.carbon_market_kg, tables("5. Data quality", empty)[0].rows[0]], [0, null, ["T1 Measured", "0", "–"]], "a report without use cases");
@@ -428,10 +437,10 @@ test("The report says what was computed", t => {
 });
 
 test("The exports say what a reader needs", t => {
-  const day = new Date().toISOString().slice(0, 10), e = run({ name: "Cached", cache: 0.4, adder: 0.3 }), doc = list => page.toMarkdown(page.reportBlocks(list, page.blankMeta()));
+  const day = page.today(), e = run({ name: "Cached", cache: 0.4, adder: 0.31 }), doc = list => page.toMarkdown(page.reportBlocks(list, page.blankMeta()));
   t.ok(/\| 500 \/ 300, 40% of the input cached \|/.test(doc([e])), "the report names the cached share", doc([e]).slice(0, 1200));
-  t.ok(/\| Embodied carbon, share of operational carbon \| Cached \| 30% \|/.test(doc([e])), "the report names an embodied share of one's own");
-  t.ok(/\| Embodied carbon, share of operational carbon \| Default \| 25% \|/.test(doc([run({})])), "and the default one");
+  t.ok(/\| Embodied carbon, share of operational carbon \| Cached \| 31% \|/.test(doc([e])), "the report names an embodied share of one's own");
+  t.ok(doc([run({})]).indexOf("| Embodied carbon, share of operational carbon | Default | " + page.sig(D.constants.embodied_adder.value * 100) + "% |") > 0, "and the default one");
   // Version and date stand in every row, also where nothing could be computed.
   const rows = page.parseCSV(page.recordsCSV([run({ name: "A" }), run({ name: "B", tokens_out: 0 })], false));
   t.same(rows.map(r => [r.name, r.gaia_version, r.assessed_on]), [["A", D.version, day], ["B", D.version, day]], "version and date in the CSV");
@@ -453,7 +462,8 @@ test("The exports say what a reader needs", t => {
 
 /* -------------------------------------------------------------- levers */
 test("A plan has a joint effect, not a sum", t => {
-  const base = make({ facility: page.OWN, own_facility: { pue: 1.2, wue: 1 } }), before = page.evaluate(base), plan = { clean_region: "Norway", output_length: 150, cache: 0.8 }, after = page.evaluate(page.withPlan(base, plan));
+  // 0.36 Wh per 1,000 output tokens and a tenth of it for the input: 0.36 × (300 + 50) / 1000 = 0.126 Wh, and 0.36 × (150 + 10) / 1000 = 0.0576 Wh with the plan.
+  const base = make(Object.assign({ facility: page.OWN, own_facility: { pue: 1, wue: 1 } }, own("Ours", { e_out: 0.36, lo: 0.3, hi: 0.45 }))), before = page.evaluate(base), plan = { clean_region: "Norway", output_length: 150, cache: 0.8 }, after = page.evaluate(page.withPlan(base, plan));
   const share = 0.0576 * page.REGION_ROW.Norway.ci / (0.126 * page.REGION_ROW["Global average"].ci);
   t.near(after.result.energy_wh, 0.0576, "150 output tokens and a fifth of 500 input tokens"); t.near(after.result.carbon_kg / before.result.carbon_kg - 1, share - 1, "carbon");
   t.same(page.pct(after.result.carbon_kg / before.result.carbon_kg - 1), "−" + ((1 - share) * 100).toFixed(1).replace(".0", "") + "%", "in words");

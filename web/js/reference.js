@@ -27,7 +27,7 @@ function drawMethod() {
     h("p.note", null, "F0: all three questions passed. F1: one failed. F2+: two or three failed. An open question leaves the flag at “Not assessed”."));
   const dry = D.regions.filter(r => !r.ewif_source).length;
   byId("method-water").textContent = dry ? "The off-site factor of " + dry + " of the " + D.regions.length + " regions has no recorded source yet." : "";
-  redraw(byId("method-standards"), table("Standards GAIA builds on", ["Standard", "Role in GAIA"], D.standards.map(s => [s.name, s.note])));
+  redraw(byId("method-standards"), table("Standards GAIA builds on", ["Standard", "Role in GAIA"], D.standards.map(s => [s.name, s.note.slice(0, 1).toUpperCase() + s.note.slice(1)])));
   redraw(byId("method-frameworks"), h("details.more", { "data-key": "fw" }, h("summary", null, "Other frameworks and tools"), table("Other frameworks", ["Framework", "Organisation", "What it does", "Relation to GAIA"], D.frameworks.map(f => [f.framework, [f.org, h("small", null, f.type)], f.what, f.relation]))),
     h("details.more", { "data-key": "al" }, h("summary", null, "Reporting frameworks and the GAIA output that supports them"), table("Reporting frameworks", ["Framework", "Element", "Requirement", "GAIA output that supports it"], D.alignment.map(a => [a.framework, a.element, a.requirement, a.gaia_output])),
       h("p.note", null, "This table shows where a GAIA figure can be used. It does not say that a requirement is met.")));

@@ -44,8 +44,9 @@ function finish(name, least) {
   process.exit(failures.length ? 1 : 0);
 }
 
-/* What most groups need. */
-const make = patch => Object.assign(page.blankUseCase(), patch);
+/* What most groups need. The tokens are written out, so that another example
+   profile in data/grading.csv does not change what a test expects. */
+const make = patch => Object.assign(page.blankUseCase(), { tokens_in: 500, tokens_out: 300 }, patch);
 module.exports = {
   page, test, finish, say, make,
   run: patch => page.evaluate(make(patch)),

@@ -1,7 +1,7 @@
 /* Work without a mouse and without sight: every stop of the Tab key, dialogs,
    forced colours, and the sentences that a screen reader reads out. */
 "use strict";
-const { DESKTOP, PHONE, VIEWS, WORLD, assert, check, linkOf, logic, make, says, stored } = require("./lib.js");
+const { BIG, DESKTOP, FIRST, PHONE, VIEWS, assert, check, linkOf, logic, make, says, stored } = require("./lib.js");
 
 const LIST = [make({ name: "Support bot", requests: 420000 }), make({ name: "Agent", model: "GPT-6 Astra", task: "R", tokens_in: 20000, tokens_out: 40000, requests: 900, region: "India", frugality: [false, false, true] })];
 const STORE = Object.assign(stored(LIST), { "gaia.compare.v1": LIST.map((use, i) => ({ id: "x" + i, use })) });
@@ -9,7 +9,10 @@ const STORE = Object.assign(stored(LIST), { "gaia.compare.v1": LIST.map((use, i)
 /* What the control with the focus shows: whether any part of it can be seen,
    whether it is marked, and what it is called. A heading from which the next Tab
    goes on is a place and no control, so it has no mark. */
-const stop = () => {
+const stop = async () => {
+  // Where the page has moved, the bar with the result comes or goes one frame later.
+  if (window.wasAt !== scrollY) await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  window.wasAt = scrollY;
   const n = document.activeElement;
   if (!n || n === document.body) return null;
   const r = n.getBoundingClientRect(), own = n.closest("label, .field, .choices") || n, marked = x => { const c = getComputedStyle(x); return c.outlineStyle !== "none" && parseFloat(c.outlineWidth) > 0 || c.boxShadow !== "none"; };
@@ -51,7 +54,7 @@ check("a dialog keeps the focus inside, closes with Escape and gives the focus b
   }
 });
 
-check("a screen reader hears one sentence when the typing stops, and the mistake first", { hash: linkOf(make(WORLD)) }, async ({ page, type, at, soon, go, press }) => {
+check("a screen reader hears one sentence when the typing stops, and the mistake first", { hash: linkOf(make(FIRST)) }, async ({ page, type, at, soon, go, press }) => {
   const live = () => page.evaluate(() => document.querySelector("body > .messages .live").textContent), heard = pattern => soon(async () => says(await live(), pattern));
   await at("requests").focus(); await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.type("250000", { delay: 20 });
   await heard(/^Grade A\. 0\.126 Wh per request\. 14\.9 kg CO₂e per month\. Fit for purpose: not assessed\.$/);
@@ -86,8 +89,8 @@ check("the focus stays in sight after a step, on the way through its message and
   await page.locator('details[data-key="all"] summary').focus(); await keys(tab, "Enter"); assert.equal(await enter(tab, item("all", "Delete all")), "Portfolio"); assert.equal(await keys(tab, "Tab", "Enter"), "menu all"); assert.equal((await tab.rows()).length, 3);
 });
 
-check("a step on Compare and in the list of models leaves the page and the focus where they are", { size: [1366, 768], hash: "#compare", store: { "gaia.compare.v1": [{ id: "x1", use: make({ requests: 1 }) }] } }, async tab => {
-  const { page, at, go, focused } = tab, down = () => page.evaluate(() => Math.round(scrollY)), remove = page.locator('[data-key^="remove-"]');
+check("a step on Compare and in the list of models leaves the page and the focus where they are", { size: [1366, 768], hash: linkOf(make({ model: BIG })), store: { "gaia.compare.v1": [{ id: "x1", use: make({ requests: 1 }) }] } }, async tab => {
+  await tab.go("compare"); const { page, at, go, focused } = tab, down = () => page.evaluate(() => Math.round(scrollY)), remove = page.locator('[data-key^="remove-"]');
   // where() says whether the control is in sight. More rows can make the rows above them higher, so the page may go down.
   const step = async (node, key) => { await node.scrollIntoViewIfNeeded(); await tab.settled(); const was = await down(), to = await enter(tab, node); assert.ok(await down() > was - 200, (key || to) + ": the page went from " + was + " to " + await down()); return to; };
   assert.equal(await step(at("tip-copy")), "tip-copy", "the button of the next copy"); assert.equal(await remove.count(), 2);
@@ -97,6 +100,71 @@ check("a step on Compare and in the list of models leaves the page and the focus
   await enter(tab, remove.nth(2)); assert.equal(await focused(), ids[1], "the option before the last one"); await enter(tab, remove.nth(1)); assert.equal(await enter(tab, remove.nth(0)), "Choose an alternative to begin", "none is left");
   await go("models"); const name = await step(at("all-models"), "Show all"), rows = await page.locator("tr[data-model]").evaluateAll(list => list.map(r => r.dataset.model));
   assert.equal(name, "open-" + rows[40], "the first of the new rows"); assert.equal(rows.length, logic.CURRENT.length);
+});
+
+check("the first alternative on Compare leads to the top of what is new, and a press with the mouse moves nothing", { hash: linkOf(make({ model: BIG })), store: { "gaia.compare.v1": [] } }, async tab => {
+  await tab.go("compare"); const { page, at, press, settled } = tab, chart = page.locator("#compare-chart");
+  for (const [width, height] of [[1366, 768], PHONE]) for (const key of ["tip-copy", "tip-right_size"]) {
+    await page.setViewportSize({ width, height }); await page.evaluate(() => scrollTo(0, 0)); assert.equal(await enter(tab, at(key)), await tab.text("#view-compare h1"));
+    assert.ok(await chart.evaluate(n => { const r = n.getBoundingClientRect(); return r.top > 0 && r.top < innerHeight - 100; }), "the new chart is in sight at " + width + " px");
+    await page.locator('[data-key^="remove-"]').click(); await at(key).evaluate(n => { n.scrollIntoView({ block: "center" }); }); await settled();
+    // New buttons appear above the chips. Where they are out of sight, the browser scrolls by their height, so that what is in sight stays.
+    const place = () => page.locator("#compare-body").evaluate(n => [scrollY, n.getBoundingClientRect().top]), was = await place(); await press(key); await settled(); const now = await place();
+    assert.ok(was.some((x, i) => Math.abs(x - now[i]) <= 1), "with the mouse the page stays: " + was + " and " + now); await page.locator('[data-key^="remove-"]').click();
+  }
+});
+
+/* Every stop of the Tab key, once around the page or the dialog, that nobody can see. */
+async function hiddenStops(page, ...keys) {
+  const out = [];
+  for (const key of keys) {
+    const seen = new Set(); await page.evaluate(() => document.querySelectorAll("[data-stop]").forEach(n => { delete n.dataset.stop; }));
+    for (let i = 0; i < 200; i++) {
+      await page.keyboard.press(key); const at = await page.evaluate(stop);
+      // From the last control of a dialog the browser goes to its own buttons first.
+      if (!at) continue; if (seen.has(at.id)) break;
+      seen.add(at.id); if (!at.seen) out.push(key + ": " + at.name);
+    }
+    assert.ok(seen.size > 5, seen.size + " stops");
+  }
+  return out;
+}
+const THINKS = logic.CURRENT.find(m => m.reasoning === "always").model;
+for (const [size, font] of [[[320, 568], 16], [PHONE, 16], [[390, 700], 24]]) {
+  check("a long message hides no stop of the Tab key, at " + size.join(" x ") + " with a text size of " + font + " px", { size, font, script: STAYS }, async ({ page, press }) => {
+    await press("model"); await page.keyboard.type(THINKS); await page.keyboard.press("Enter"); await page.locator("dialog").waitFor({ state: "detached" });
+    assert.ok(await page.locator(".toast span").evaluate(n => n.getClientRects().length && n.offsetHeight > 2.5 * parseFloat(getComputedStyle(n).lineHeight)), "the message has three lines or more");
+    await page.locator("[data-skip]").focus(); assert.deepEqual(await hiddenStops(page, "Tab"), []); await page.locator("footer.site a").last().focus(); assert.deepEqual(await hiddenStops(page, "Shift+Tab"), []);
+  });
+}
+check("the bar with the result covers nothing that has the focus when it comes up", { size: PHONE }, async ({ page, settled }) => {
+  // A window so high that a link is at its lower edge when the result leaves it at the upper one.
+  const link = page.locator('#view-estimate .hint a[href="#act"]'), bar = page.locator("#minibar"), bottom = what => what.evaluate(n => n.getBoundingClientRect().bottom), end = () => bottom(page.locator("#estimate-result"));
+  const below = await bottom(link) - await end(), roll = async to => { await page.evaluate(y => scrollBy(0, y), await end() - to); await settled(); };
+  await page.setViewportSize({ width: PHONE[0], height: Math.round(below + 100) });
+  for (const keys of [true, false]) {
+    if (keys) { await page.keyboard.press("Tab"); await link.focus(); } else await page.mouse.click(2, 200);
+    await roll(95); assert.equal(await bar.isVisible(), false); await roll(65); assert.equal(await bar.isVisible(), true);
+    if (!keys) { assert.ok(Math.abs(await end() - 65) <= 1, "without the keyboard nothing moves"); continue; }
+    assert.ok(await link.evaluate(n => n === document.activeElement && n.getBoundingClientRect().bottom <= document.getElementById("minibar").getBoundingClientRect().top), "the link is above the bar");
+    // What someone has scrolled away from does not call the page back.
+    await roll(95); assert.equal(await bar.isVisible(), false); await roll(-600); assert.deepEqual([await bar.isVisible(), Math.round(await end())], [true, -600]);
+  }
+});
+for (const [size, font] of [[[390, 420], 16], [[320, 400], 16], [[360, 640], 24], [[375, 667], 28]]) {
+  check("the foot of the import hides no stop of the Tab key, at " + size.join(" x ") + " with a text size of " + font + " px", { size, font, store: stored(LIST), hash: "#portfolio" }, async tab => {
+    const { page, press, at } = tab, name = logic.CURRENT[0].model, title = page.locator("dialog h2").first();
+    for (const [what, text, full] of [["a list that does not fit", "name,model,task_class,tokens_in,tokens_out,requests_per_month\n" + ("Use," + name + ",S,500,300,10\n").repeat(1999), 1], ["a usage table", "model,input tokens,output tokens,requests\n" + name + ",1000000,200000,500\nSomething else,1000,200,5\n", 0]]) {
+      await press("Import"); await tab.pick("list.csv", text); await at("add").waitFor(); if (!full) await tab.type("days", 30); await tab.settled();
+      assert.equal(await page.locator("dialog .sheet-foot .bad").count(), full, what); await title.focus(); assert.deepEqual(await hiddenStops(page, "Tab", "Shift+Tab"), [], what); await page.keyboard.press("Escape");
+    }
+  });
+}
+
+check("a button that was pressed with the keyboard stays in sight when its message takes the place", { size: [844, 390], hash: "#portfolio" }, async tab => {
+  await tab.press("Import"); const save = tab.page.locator("dialog").getByRole("button", { name: "Download the CSV template" });
+  await tab.download(() => enter(tab, save)); await tab.page.locator("dialog .toast").waitFor(); await tab.settled();
+  assert.deepEqual(await tab.page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(), d = document.querySelector("dialog").getBoundingClientRect(); return [document.activeElement.innerText.trim(), r.top >= d.top && r.bottom <= d.bottom + 1]; }), ["Download the CSV template", true]);
 });
 
 check("a link that goes with its reason hands the focus on", { size: [1366, 768], store: stored(LIST) }, async tab => {

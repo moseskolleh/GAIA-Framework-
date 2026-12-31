@@ -151,7 +151,7 @@ check("an export can be loaded again without loss, as JSON and as CSV", { store:
   await tab.undo(); assert.equal((await tab.rows()).length, 12);
 });
 
-check("a browser set to decimal commas offers both kinds of CSV", { store: stored(THREE), locale: "de-DE" }, async tab => {
+check("a browser set to decimal commas offers both kinds of CSV", { store: stored(THREE.concat(make({ name: "A quarter", cache: 0.25 }))), locale: "de-DE" }, async tab => {
   const { go, menu, download } = tab;
   await go("portfolio");
   const commas = await download(() => menu("all", "CSV with decimal commas")), points = await download(() => menu("all", "CSV with decimal points"));

@@ -7,10 +7,16 @@
 const byId = id => document.getElementById(id);
 const onPhone = matchMedia("(max-width: 43.75em)");   // the same width as in web/css
 
+/* A date in a text stays on one line. The one at the end of "gpt-4o-2024-08-06" is a part of the name. */
 function add(node, kids) {
   [kids].flat(Infinity).forEach(k => {
     if (k === null || k === undefined || k === false || k === "") return;
-    node.appendChild(typeof k === "object" ? k : document.createTextNode(String(k)));
+    if (typeof k === "object") node.appendChild(k);
+    else String(k).split(/(\d{4}-\d\d-\d\d)/).forEach((x, i, all) => {
+      const text = document.createTextNode(x), box = i % 2 && !/[\w-]$/.test(all[i - 1]) ? document.createElement("span") : text;
+      if (box !== text) { box.className = "date"; box.appendChild(text); }
+      if (x) node.appendChild(box);
+    });
   });
   return node;
 }
@@ -48,6 +54,8 @@ function icon(name) {
   p.setAttribute("d", ICONS[name]); s.appendChild(p);
   return s;
 }
+/* A button that opens a list has the arrow of the lists beside it. */
+const listButton = (attrs, ...inside) => h("button.cellbtn", Object.assign({ type: "button" }, attrs), h("span", null, inside), icon("chevron"));
 /* idle: there is nothing to do now, but the control keeps the focus.
    twin: the same word on two buttons that stand in for each other. */
 const button = (label, onclick, o) => h("button.btn" + (o && o.kind ? "." + o.kind : ""), {
@@ -68,6 +76,12 @@ function giveFocus(node) {
   if (/^(H\d|P)$/.test(node.tagName)) node.tabIndex = -1;
   node.focus({ preventScroll: true });
   if (node.matches(":focus-visible")) node.scrollIntoView({ block: "nearest" });
+}
+/* A message or a bar that comes up at the lower edge must not cover what has
+   the focus. What someone has scrolled away from stays away. */
+function uncover() {
+  const node = document.activeElement, r = node.getBoundingClientRect();
+  if (node.matches(":focus-visible") && r.bottom > 0 && r.top < innerHeight) node.scrollIntoView({ block: "nearest" });
 }
 /* Gives the focus to the first of these controls that is still there, or to
    its twin. In a closed menu that is the button of the menu. The heading of
@@ -148,6 +162,8 @@ function toast(text, undo, from) {
     undo && h("button.link", { type: "button", onclick: () => { endToast(); const said = undo(); focusAgain([from, last]); if (said) toast(said); else announce("Undone."); } }, "Undo"),
     h("button.x", { type: "button", "aria-label": "Close message", onclick: close }, icon("close"))));
   document.addEventListener("keydown", tab, true); document.addEventListener("pointerdown", away, true);
+  document.documentElement.style.setProperty("--message", box.offsetHeight + "px");
+  uncover();
   later();
 }
 function callout(kind, ...kids) {
@@ -204,8 +220,12 @@ function sheet(title, o) {
   if (!opt.firm) box.addEventListener("mousedown", ev => { const r = box.getBoundingClientRect(), x = ev.clientX, y = ev.clientY; if (ev.target === box && (x < r.left || x > r.right || y < r.top || y > r.bottom)) box.close(); });
   document.body.appendChild(box);
   box.showModal();
+  onSize(foot, () => box.style.setProperty("--foot", foot.offsetHeight + "px"));
   return { box, body, foot, close: () => box.close() };
 }
+/* What stays in its place while the rest scrolls grows with the text size of
+   the reader. The style sheet has to know its height. */
+const onSize = (node, tell) => { if (typeof ResizeObserver === "function") new ResizeObserver(tell).observe(node); };
 
 /* A word with its definition one press away. */
 function term(id, label) {

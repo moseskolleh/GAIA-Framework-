@@ -40,7 +40,7 @@ tbody th { font-weight: 600; }
 tbody tr:last-child > * { border-bottom: 0; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 td small, th small { display: block; }
-td.num, td.date { white-space: nowrap; }
+td.num, .date { white-space: nowrap; }
 .long { overflow-wrap: anywhere; }
 thead td { border-bottom-color: var(--line-2); }
 

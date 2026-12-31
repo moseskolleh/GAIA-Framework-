@@ -41,7 +41,7 @@ const takeOption = (id, i) => setUse(DECIDES.reduce((o, k) => { o[k] = optionUse
 /* The rows of the table: a label, how to build a cell for an option and how
    to say the same thing for the estimate. */
 const COMPARE_INPUTS = [
-  ["Model", "model", u => modelName(u)], ["Region", "region", u => u.region === DEFAULTS.region ? "Not known" : regionWords(u)], ["Data centre", "facility", u => u.facility === DEFAULTS.facility ? facilityName(u) : facilityWords(u)],
+  ["Model", "model", u => modelName(u)], ["Region", "region", u => placeCells(u)[0]], ["Data centre", "facility", u => placeCells(u)[1]],
   ["Input tokens", "tokens_in", u => count(u.tokens_in)], ["Output tokens", "tokens_out", u => count(u.tokens_out)],
   ["Cached input", "cache", u => u.cache === null ? "–" : sig(u.cache * 100) + "%"], ["Requests per month", "requests", u => count(u.requests)],
 ];
@@ -49,9 +49,9 @@ function optionField(o, i, key) {
   const get = () => optionUse(o.id), label = letterOf(i) + ": " + COMPARE_INPUTS.find(r => r[1] === key)[0].toLowerCase();
   const base = { key: key + "-" + o.id, field: key, label, cls: "quiet", get: () => get()[key], set: v => setOption(o.id, { [key]: v }) };
   if (key === "model") {
-    const id = fieldId(), bad = h("p.bad", { id }), b = h("button.cellbtn", { type: "button", "data-key": base.key, "aria-describedby": id, onclick: () => pickModel({ title: "Model for " + letterOf(i).toLowerCase(), current: get().model, own: get().own_model, use: get(), onpick: p => setOption(o.id, p) }) });
+    const id = fieldId(), bad = h("p.bad", { id }), b = listButton({ "data-key": base.key, "aria-describedby": id, onclick: () => pickModel({ title: "Model for " + letterOf(i).toLowerCase(), current: get().model, own: get().own_model, use: get(), onpick: p => setOption(o.id, p) }) });
     return { node: h("div", null, b, bad), sync(problems) {
-      b.textContent = modelName(get()); b.setAttribute("aria-label", label + ", " + modelName(get()) + ". Change");
+      b.firstChild.textContent = modelName(get()); b.setAttribute("aria-label", label + ", " + modelName(get()) + ". Change");
       bad.textContent = messageFor(problems, key); b.toggleAttribute("data-bad", !!bad.textContent);
     } };
   }
@@ -130,12 +130,18 @@ function drawCompare() {
       h("button.chip", { type: "button", "data-key": "tip-copy", onclick: () => addOption({}) }, h("b", null, "A copy"), h("small", null, "Change it yourself"))));
   if (!options.length) { matrix = null; redraw(box, adder); return; }
   const fresh = !matrix || matrix.key !== options.map(o => o.id).join() || !box.contains(matrix.node);
+  const begins = !matrix && box.contains(document.activeElement), left = matrix ? matrix.node.scrollLeft : 0;
   if (fresh) buildMatrix();
   syncMatrix(base, list);
   drawCompareChart(base, list);
   redraw(matrix.adder, adder);
-  // In one step and complete, so the page keeps its place and its focus.
-  if (fresh) redraw(box, matrix.chart, matrix.notes, matrix.node, matrix.adder);
+  if (!fresh) return;
+  // In one step and complete, so page and table keep their place and the focus.
+  redraw(box, matrix.chart, matrix.notes, matrix.node, matrix.adder);
+  matrix.node.scrollLeft = left;
+  // The first alternative puts the chart and the table above the button that
+  // was pressed. The reader starts at the top of what is new.
+  if (begins) focusAgain([]);
 }
 let said = [];
 function syncMatrix(base, list) {

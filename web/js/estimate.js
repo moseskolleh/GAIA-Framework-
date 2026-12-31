@@ -232,11 +232,13 @@ function breakdown(e) {
 }
 function unitTable(e) {
   const r = e.result, u = e.use, has = { user_month: u.users > 0 && u.requests > 0, outcome: u.requests_per_outcome > 0 };
-  const market = r.carbon_market_g_per_request !== null, units = [["1 request", 1], ["1 million output tokens", engine.unitsPer("million_output_tokens", e.config)]]
-    .concat(has.user_month ? [["1 user for a month", engine.unitsPer("user_month", e.config)]] : [], has.outcome ? [["1 finished outcome", engine.unitsPer("outcome", e.config)]] : [], u.requests > 0 ? [["1 month", u.requests], ["1 year", u.requests * 12]] : []);
+  const cols = [["Energy", "energy_wh", "wh", "kwh"], ["Carbon", "carbon_g_per_request", "g", "kg"], r.carbon_market_g_per_request !== null && ["Market-based", "carbon_market_g_per_request", "g", "kg"], ["Water", "water_ml_per_request", "ml", "l"], ["SCI score", "sci_g_per_request", "g", "kg"]].filter(Boolean);
+  // The rows for a month and a year have the units of the card with the result.
+  const units = [["1 request", 1], ["1 million output tokens", engine.unitsPer("million_output_tokens", e.config)]]
+    .concat(has.user_month ? [["1 user for a month", engine.unitsPer("user_month", e.config)]] : [], has.outcome ? [["1 finished outcome", engine.unitsPer("outcome", e.config)]] : [], u.requests > 0 ? [["1 month", u.requests, 1], ["1 year", u.requests * 12, 1]] : []);
   return h("section.card.pad", null, h("h2", null, "For other units"), h("p.hint", null, "Central values per ", term("unit", "functional unit"), ". The ", term("sci", "SCI score"), " adds embodied carbon to location-based carbon."),
-    table("Results per functional unit", ["Unit", { label: "Energy", num: 1 }, { label: "Carbon", num: 1 }].concat(market ? [{ label: "Market-based", num: 1 }] : [], [{ label: "Water", num: 1 }, { label: "SCI score", num: 1 }]),
-      units.map(([name, n]) => [name, show("wh", r.energy_wh * n), show("g", r.carbon_g_per_request * n)].concat(market ? [show("g", r.carbon_market_g_per_request * n)] : [], [show("ml", r.water_ml_per_request * n), show("g", r.sci_g_per_request * n)]))),
+    table("Results per functional unit", ["Unit"].concat(cols.map(c => ({ label: c[0], num: 1 }))),
+      units.map(([name, n, total]) => [name].concat(cols.map(([, key, one, many]) => total ? show(many, r[key] * n / 1000) : show(one, r[key] * n))))),
     !(has.user_month && has.outcome) && h("p.hint", null, "Add the number of users or the requests per outcome under “More settings” for a result per user or per outcome."));
 }
 const FACTOR_NAME = { model: "Model energy", k_in: "Input against output energy", pue: "Data centre overhead", wue: "On-site water", ci: "Grid carbon", ewif: "Off-site water", adder: "Embodied carbon" };

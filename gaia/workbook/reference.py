@@ -50,6 +50,11 @@ def sparser_model(m, pool):
 
 
 # ------------------------------------------------------------------- sheets
+def cell_of(value, otherwise=DASH):
+    """A cell of a table as the sheet shows it. An empty one says so, and a 0 is a number."""
+    return otherwise if value in (None, "") else value
+
+
 def _show_checks(page, table):
     c, r = table.letter("check"), table.first
     page.alert("%s%d:%s%d" % (c, r, c, table.last), 'AND(%s%d<>"",%s%d<>"OK")' % (c, r, c, r))
@@ -132,12 +137,12 @@ def models(book):
         "cls": ("Capability class", 11), "reasoning": ("Reasoning", 11), "openness": ("Weights", 10),
         "license": ("Licence", 18), "arch": ("Architecture", 13),
         "params_total": ("Parameters, total (billion)", 12), "params_active": ("Parameters, active (billion)", 12),
-        "ctx_tokens": ("Context window (tokens)", 12), "released": ("Released", 12),
+        "ctx_tokens": ("Context window (tokens)", 15), "released": ("Released", 12),
         "lo": ("Low, Wh per 1,000 output tokens", 13), "e_out": ("Central, Wh per 1,000 output tokens", 13),
         "hi": ("High, Wh per 1,000 output tokens", 13), "tier": ("Evidence tier", 10),
         "kind": ("Kind of figure", 12), "vintage": ("Date of the figure", 12), "check": ("Row check", 34),
-        "basis": ("Basis of the figure", 120), "energy_source": ("Source of the energy figure", 60),
-        "source": ("Source of the model facts", 60), "smaller": ("Smaller model to test", 28),
+        "basis": ("Basis of the figure", 132), "energy_source": ("Source of the energy figure", 64),
+        "source": ("Source of the model facts", 44), "smaller": ("Smaller model to test", 28),
         "sparse": ("Sparse alternative", 28)}
     page = Page(book, refs.MODELS, [heads[k][1] for k in MODEL.columns], "reference")
     page.heading("Model Database", last="L", height=62, note=(
@@ -172,14 +177,12 @@ def models(book):
             values["basis"] = "Your own row: replace the name and the numbers. The numbers that stand here are only an example."
             values["license"] = values["vintage"] = None
         for key, column in c.items():
-            value = values[key]
-            if value in (None, "") and not own and key not in ("smaller", "sparse"):
-                value = DASH
+            value = values[key] if own or key in ("smaller", "sparse") else cell_of(values[key])
             kind = "data_name" if key == "model" else "data_num" if key in number else "data"
             if own and key != "check":
                 kind = "optional_num" if key in number else "optional"
             page.put("%s%d" % (column, r), value, kind, number.get(key, KEPT.get(key) if own else None))
-        page.fit(r, [(values["basis"], heads["basis"][1]), (values["energy_source"], 60), (values["source"], 60)], size=10)
+        page.height(r, 17)
     _own_rows(page, MODEL, number)
     for r in range(MODEL.filled + 1, last + 1):
         page.put("%s%d" % (c["check"], r), check(r), "data")
@@ -251,12 +254,12 @@ def regions(book):
             if key in LOCKED:
                 page.put("%s%d" % (column, r), formula(key, r), {"check": "data", "rank": "data_num"}.get(key, "working"), number.get(key))
             elif row:
-                page.put("%s%d" % (column, r), row[key] or (refs.NO_SOURCE if key == "ewif_source" else DASH),
+                page.put("%s%d" % (column, r), cell_of(row[key], refs.NO_SOURCE if key == "ewif_source" else DASH),
                          "data_name" if key == "region" else "data_num" if key in number else "data", number.get(key))
             else:
                 page.put("%s%d" % (column, r), None, "optional_num" if key in number else "optional", number.get(key, KEPT.get(key)))
         if row:
-            page.fit(r, [(row["source"], 40), (row["ewif_source"], 40), (row["notes"], 46)], size=10)
+            page.height(r, 17)
         else:
             page.height(r, OWN_ROW)
     page.merged("N4", "O4", "Working columns", "note")
@@ -293,12 +296,12 @@ def facilities(book):
                     ("pue_lo", "pue", "pue_hi", "own_pue", "the PUE, from 1 to 10"),
                     ("wue_lo", "wue", "wue_hi", "own_wue", "the WUE, from 0 to 100")]), "data")
             elif row:
-                page.put("%s%d" % (column, r), row[key] or DASH, "data_name" if key == "profile" else
+                page.put("%s%d" % (column, r), cell_of(row[key]), "data_name" if key == "profile" else
                          "data_num" if key in number else "data", number.get(key))
             else:
                 page.put("%s%d" % (column, r), None, "optional_num" if key in number else "optional", number.get(key))
         if row:
-            page.fit(r, [(row["source"], 60), (row["notes"], 44), (row["profile"], 34)], size=10)
+            page.height(r, 17)
         else:
             page.height(r, OWN_ROW)
     _show_checks(page, FACILITY)
@@ -332,7 +335,7 @@ def grading(book):
         page.row(r, [g["name"], g["code"], g["tin"], g["tout"], g["out_min"],
                      refs.NO_LIMIT if g["out_max"] is None else g["out_max"], g["a"], g["b"], g["c"], g["d"], g["desc"]],
                  ["data_name", "data"] + ["data_num"] * 8 + ["data"], fmts=[None, None] + [WHOLE] * 4 + ["General"] * 4 + [None])
-        page.fit(r, [(g["desc"], 62)], size=10)
+        page.height(r, 17)
     for letter, column in zip("ABCD", "GHIJ"):
         page.put("%s%d" % (column, TASK.head), "%s up to" % letter, "head_num")
 
@@ -341,15 +344,12 @@ def grading(book):
         for (key, span), label in zip(table.columns.items(), heads):
             a, b = span.split(":")[0], span.split(":")[-1]
             page.merged("%s%d" % (a, table.head), "%s%d" % (b, table.head), label, "head")
-        widths = page.widths
         for r, row in enumerate(table.rows, table.first):
-            texts = []
             for i, (key, span) in enumerate(table.columns.items()):
                 a, b = span.split(":")[0], span.split(":")[-1]
                 value = NOTICE_TITLE.get(row["id"], row["id"]) if key == "title" else row[key]
                 page.merged("%s%d" % (a, r), "%s%d" % (b, r), value, "data_name" if i == 0 else "data")
-                texts.append((value, sum(widths[ord(a) - 65:ord(b) - 64])))
-            page.fit(r, texts, size=10)
+            page.height(r, 17)
 
     block(refs.GUIDANCE, "Guidance for each pair of grade and fit-for-purpose flag", ["Grade, flag", "Guidance"])
     block(refs.QUESTION, "Fit-for-purpose check: three questions, F0 when all pass, F1 when one fails, F2+ when two or three fail",

@@ -227,8 +227,8 @@ ROW_HEADS = {
     "c_mid": "Carbon per month, location-based, central (kg CO2e)", "c_high": "Carbon per month, location-based, high (kg CO2e)",
     "c_market": "Carbon per month, market-based (kg CO2e)", "embodied": "Embodied carbon per month (kg CO2e)",
     "water": "Water per month (L)", "grade": "Grade", "grades": "Grade, low to high", "flag": "Fit for purpose", "tier": "Evidence tier"}
-SHORT = {"always_reasons": "The model always reasons: count hidden tokens.", "outside_profile": "Output length not typical for the class.",
-         "over_context": "Tokens exceed the context window.", "anchored": "Class placeholder."}
+SHORT = {"always_reasons": "Always reasons: count hidden tokens.", "outside_profile": "Output length not typical.",
+         "over_context": "Larger than the context window.", "anchored": "Class placeholder."}
 BAD_ROW = [
     ({"model": "Nobody 1"}, "“Nobody 1” is not in the Model Database."), ({"model": "Claude*"}, "“Claude*” is not in"), ({"model": None}, "Choose a model."),
     ({"task": "Huge"}, "Choose a task class."), ({"region": None}, "Choose a region"), ({"region": "Atlantis"}, "“Atlantis” is not in"),

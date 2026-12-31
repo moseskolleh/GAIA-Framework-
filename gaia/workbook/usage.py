@@ -24,12 +24,12 @@ EXAMPLE_STATUS = "Example, not counted. Give it your own name to count it."
 
 INPUTS = [
     ("month", "Month", 13, "input", MONTH),
-    ("name", "Use case", 25, "input", refs.AS_TYPED),
+    ("name", "Use case", 34, "input", None),
     ("model", "Model", 25, "input", None),
-    ("tokens_in", "Input tokens in the month", 14, "input_num", WHOLE),
-    ("tokens_out", "Output tokens in the month", 14, "input_num", WHOLE),
-    ("cached", "Of the input tokens: from the cache", 14, "optional_num", WHOLE),
-    ("requests", "Requests in the month", 13, "optional_num", WHOLE),
+    ("tokens_in", "Input tokens in the month", 18, "input_num", WHOLE),
+    ("tokens_out", "Output tokens in the month", 18, "input_num", WHOLE),
+    ("cached", "Of the input tokens: from the cache", 18, "optional_num", WHOLE),
+    ("requests", "Requests in the month", 18, "optional_num", WHOLE),
     ("region", "Region", 18, "input", None),
     ("facility", "Facility", 23, "input", None),
     ("market_ci", "Market-based factor (g CO2e/kWh)", 14, "optional_num", "General"),
@@ -222,7 +222,7 @@ def _total(page):
     page.put("%s%d" % (COLUMN["energy"], r), '=IF(SUMIFS({q},{ok},1)>0,SUMIFS({e},{ok},1)*1000/SUMIFS({q},{ok},1),"–")'.format(
         q=_here("r_known"), e=_here("e_known"), ok=ok), "result", NUMBER)
     page.put("%s%d" % (COLUMN["tier"], r), None, "result")
-    page.height(r, 24)
+    page.height(r, 32)
 
 
 def _months(page):

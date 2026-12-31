@@ -30,6 +30,6 @@
   .matrix.matrix :is(th, td) { min-width: 0; width: auto; }
   .matrix td[data-say]::before { content: attr(data-say); }
   .matrix td[data-say] > *, .matrix thead a { display: none; }
-  .grade, .bands span, .bar i, .odds span, .dot, .whisker, .rail i, .mdot, .meter i { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .grade, .bands span, .bar i, .odds span, .dot, .whisker, .rail i, .mdot, .meter i, .legend i, .gridline, .changed { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   a { color: inherit; }
 }

@@ -198,6 +198,8 @@ table does not hold every grid.
   formulas of a spreadsheet follow such cells and would then read the wrong ones.
 - Lists refuse unknown entries. Sheets are protected without a password, so that a
   formula cannot be overwritten by accident.
+- Texts and numbers have room. Rows are high enough for the longest message and for a name of
+  two lines, and large numbers do not turn into ####.
 
 ### Web page
 
@@ -205,9 +207,12 @@ table does not hold every grid.
 - **Import of usage data**: the usage exports of the OpenAI and Anthropic APIs,
   OpenTelemetry GenAI traces, and any table once its columns are named. A heading such as
   "Requests (thousands)" is read in its unit, and the page says so. Tokens written to a
-  prompt cache count as input. Rows with totals are left out. When the file does not settle
-  whether 1.250 means 1,250 or 1.25, the page names the cell. The file is read in the browser
-  and is not sent anywhere.
+  prompt cache count as input, and the thinking tokens that Google lists beside the answer
+  count as output. The page names what it leaves out: rows with totals or examples, a second
+  table in the same file, cells that are no number, and columns with counts that it does not
+  use. It says when there is no column for input tokens. It also names a heading with a word
+  that it does not know, and a cell such as 1.250 when the file does not settle whether that
+  is 1,250 or 1.25. The file is read in the browser and is not sent anywhere.
 - **Compare**: the current estimate against up to four alternatives.
 - **Portfolio**: totals with bounds, a list of what to do first, import and export as CSV
   and JSON, and undo. A list of use cases from a spreadsheet can be loaded too. The page
@@ -222,13 +227,14 @@ table does not hold every grid.
 - Every number behind a result is listed with its bounds, its kind of evidence and its
   source. The glossary explains the technical terms.
 - **Links**: every view and every estimate has an address. A link that a message changed or
-  cut off still opens as far as it can be read, and the page names what is missing.
+  cut off still opens as far as it can be read, and the page says so. A number at the cut
+  is left out, because 25 can be the start of 250,000.
 - When the browser cannot store the portfolio, the page says so and asks you to export it.
   What a second tab stores in the meantime stays in the list of both tabs.
 - A page opened as a file on the computer keeps a second copy of the portfolio in its tab.
   Chromium browsers sometimes show such a page an empty store after a reload.
 - A Content-Security-Policy forbids the page to load anything from the network and to
-  send requests in the background. The page weighs about 340 KB (2.2.0: 263 KB) and has a
+  send requests in the background. The page weighs about 349 KB (2.2.0: 263 KB) and has a
   budget of 350 KB.
 
 ### Tests and build
@@ -237,8 +243,8 @@ table does not hold every grid.
 - The package `gaia/` holds one loader for all tables, the Python reference engine, the
   validation rules and the sheets of the workbook. The page is built from the modules in
   `web/js/` and `web/css/` in the order of `web/modules.json`. They replace one script of
-  1,753 lines and one stylesheet of 706. The page stores a sentence that stands in several
-  rows of a table only once.
+  1,753 lines and one stylesheet of 706. The page stores a value that stands in several rows
+  of a table only once.
 - **Published test vectors.** `tests/vectors/engine-v2.json` holds 230 cases with plain
   inputs, results and a tolerance. A tool that reproduces them implements the method.
 - The three engines are compared on these cases and on every row of the tables, Python and

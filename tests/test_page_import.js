@@ -49,6 +49,7 @@ test("The rows of an export cover a whole period", t => {
     ["moments with an end", [["2026-11-01T00:00:00Z", "2026-11-02T00:00:00Z"]], "2026-11-01 to 2026-11-02"], ["a row without a date", ["2026-11-03", "total"], "2026-11-03 to 2026-11-04"], ["no date at all", ["total", ""], null]]
     .forEach(([what, rows, want]) => t.same(period(rows), want, what));
   t.same([["2026-11-03", "n/a", "", "3 Nov"], ["2026-11-03"]].map(cells => page.periodOf(cells.map(date => ({ date })), "date", "").unread), [2, 0], "dates that nobody can read are counted");
+  t.same(page.periodOf([{ date: "2026-11-03", end: "2026-11-04" }, { date: "n/a", end: "2026-11-05" }], "date", "end").unread, 1, "also where the rows have an end");
   t.same(["2026-11-01", "2026-11-30"].map(c => period([c], "Month")), ["2026-11-01 to 2026-12-01", "2026-11-01 to 2026-12-01"], "one row in a column of months");
   [["2026-11-01", "2026-12-01", "1 to 30 November 2026"], ["2026-11-01", "2026-11-02", "1 November 2026"], ["2026-10-30", "2026-11-03", "30 October 2026 to 2 November 2026"], ["2026-12-30", "2027-01-02", "30 December 2026 to 1 January 2027"], ["2026-10-31T23:00:00Z", "2026-11-30T23:00:00Z", "1 to 30 November 2026"], ["2026-11-01T05:00:00Z", "2026-11-03T05:00:00Z", "1 to 2 November 2026"],
     ["2026-11-01T10:05:00Z", "2026-11-02T18:00:00Z", "1 to 2 November 2026"], ["2026-11-03T10:00:00Z", "2026-11-03T13:00:00Z", "3 hours on 3 November 2026"], ["2026-11-03T10:00:00Z", "2026-11-03T11:29:00Z", "89 minutes on 3 November 2026"], ["2026-11-03T10:00:00Z", "2026-11-03T11:30:00Z", "2 hours on 3 November 2026"], ["2026-11-03T10:00:00Z", "2026-11-03T10:00:20Z", "1 minute on 3 November 2026"]]
@@ -62,6 +63,7 @@ test("Provider usage files are read as documented", t => {
   const o = imported("openai-completions.json");
   t.same([o.f.source, o.s.days], ["OpenAI", 2], "OpenAI: two daily buckets");
   t.same(o.s.lines.map(lineOf), [["gpt-5.6-terra", "", 900000, 0, 2700000, 900], ["gpt-4o-mini-2024-07-18", "", 8000000, 5000000, 1600000, 8000]], "OpenAI: cached tokens are part of the input");
+  t.same(page.summarise(o.f.rows, Object.assign({}, o.f.mapping, { cached_inside: false })).lines.map(lineOf), [["gpt-5.6-terra", "", 900000, 0, 2700000, 900], ["gpt-4o-mini-2024-07-18", "", 13000000, 5000000, 1600000, 8000]], "OpenAI: the person may say that the cached tokens stand beside the input");
   t.same(o.uses.map(useOf), [["gpt-5.6-terra", "GPT-5.6 Terra", "R", 1000, 3000, 13697, 0], ["gpt-4o-mini-2024-07-18", "GPT-4o mini", "S", 1000, 200, 121750, 0.625]], "OpenAI: scaled to a month of 30.4375 days");
   const a = imported("anthropic-usage-report.json");
   t.same([a.f.source, a.s.days], ["Anthropic", 2], "Anthropic usage report");
@@ -74,7 +76,7 @@ test("Provider usage files are read as documented", t => {
   const sorted = page.mappingFor(["input_audio_tokens", "input_cached_tokens", "input_tokens", "model", "num_model_requests", "output_audio_tokens", "output_tokens", "project_id"], "OpenAI");
   t.same([sorted.input, sorted.output, sorted.requests, sorted.group], [["input_tokens"], "output_tokens", "num_model_requests", ""], "OpenAI: the totals, whatever stands before them");
   const quiet = JSON.parse(fixture("openai-completions.json")), next = Math.max(...quiet.data.map(d => d.end_time)); quiet.data.push(Object.assign({}, quiet.data[0], { start_time: next, end_time: next + 86400, results: [] }));
-  const calm = imported({ text: JSON.stringify(quiet) }).s; t.same([calm.days, calm.skipped], [3, { other_operations: 0, no_output: 0, totals: 0 }], "a day without use is a day of the period and no row that was left out");
+  const calm = imported({ text: JSON.stringify(quiet) }).s; t.same([calm.days, calm.skipped], [3, { other_operations: 0, no_output: 0, rows: [] }], "a day without use is a day of the period and no row that was left out");
   t.same([true, false, "true", undefined].map(has_more => page.readUsage(JSON.stringify(Object.assign(JSON.parse(fixture("openai-completions.json")), { has_more }))).more), [true, false, false, false], "a report says whether more pages follow");
   // Energy is linear in tokens, so the monthly total does not depend on how the requests are cut.
   const monthly = [100, 300, 4000].map(per => page.evaluate(imported("anthropic-usage-report.json", per).uses[0]).result.energy_month_kwh);
@@ -82,10 +84,11 @@ test("Provider usage files are read as documented", t => {
 });
 test("Traces count every model call once", t => {
   const o = imported("otlp-traces.json");
-  t.same([o.f.source, o.s.skipped], ["OpenTelemetry", { other_operations: 3, no_output: 1, totals: 0 }], "agent, tool and embedding spans are left out");
+  t.same([o.f.source, o.s.skipped], ["OpenTelemetry", { other_operations: 3, no_output: 1, rows: [] }], "agent, tool and embedding spans are left out");
   t.same(o.s.lines.map(lineOf), [["gpt-5.6-terra-2026-07-09", "support-bot", 2400, 1800, 700, 2], ["gpt-5.6-luna", "ticket-router", 720, 0, 100, 2]], "one line per service and model");
   t.near(o.s.days, 2, "days", 1e-4); t.same(o.uses.map(u => u.name), ["support-bot (gpt-5.6-terra-2026-07-09)", "ticket-router (gpt-5.6-luna)"], "names");
   t.same(page.otelAttributes([["a", { stringValue: "x" }], ["b", { intValue: "300" }], ["c", { doubleValue: 1.5 }], ["d", { boolValue: true }], ["e"]].map(([key, value]) => ({ key, value }))), { a: "x", b: 300, c: 1.5, d: true, e: undefined }, "every type of attribute");
+  t.same([page.mappingFor(["gen_ai.usage.input_tokens", "gen_ai.usage.cache_creation.input_tokens", "gen_ai.usage.output_tokens"], "OpenTelemetry").written, page.mappingFor(["input_tokens", "output_tokens"], "OpenAI").written], [["gen_ai.usage.cache_creation.input_tokens"], []], "the tokens written to the cache, which decide whether the page asks about them");
   const l = imported("otel-spans.jsonl");
   t.same([l.f.source, l.s.days, l.s.skipped.other_operations, l.s.lines.map(lineOf)], ["OpenTelemetry", 11, 1, [["claude-opus-5", "report-writer", 10000, 3000, 4000, 2]]], "one span per line");
 });
@@ -127,11 +130,11 @@ test("Plain tables are read", t => {
     own("model," + heads + ",input_tokens,output_tokens,requests", "gpt-5.6-terra,40,96,1000,500,2", heads + " before the totals", ["gpt-5.6-terra", "", 1000, 0, 500, 2]); t.same(page.mappingFor(("model," + heads + ",requests").split(","), "Table").output, "", heads + " alone are no totals"); });
   const isRequests = c => page.mappingFor(["model", c], "Table").requests === c; t.same([["requests_per_month", "Requests/month", "number_of_requests", "Requests (last 30 days)", "Requests (past 7 days)", "Requests (2026)"], ["Requests (failed)", "Requests per minute", "Request ID"]].map(all => all.map(isRequests)), [[true, true, true, true, true, true], [false, false, false]], "the column of requests");
   // Rows that add up others are left out, whatever their label and wherever the model stands.
-  const totals = (text, what, want, left) => { const x = imported({ text }).s; t.same([x.days, x.lines.map(lineOf), x.skipped.totals], [2, want, left === undefined ? 1 : left], what); }, two = [["", "", 150000, 0, 60000, 300]], three = [["gpt-5.6-terra", "", 150000, 0, 60000, 300]];
+  const totals = (text, what, want, left) => { const x = imported({ text }).s; t.same([x.days, x.lines.map(lineOf), x.skipped.rows.length], [2, want, left === undefined ? 1 : left], what); }, two = [["", "", 150000, 0, 60000, 300]], three = [["gpt-5.6-terra", "", 150000, 0, 60000, 300]];
   ["Total", "Totals", "TOTAL:", "Grand total", "Subtotal", "Sub-total", "Sum", "Summe", "Gesamt", "Gesamtsumme"].forEach(label => totals("Date,Requests,Input tokens,Output tokens\n2026-11-01,100,50000,20000\n2026-11-02,200,100000,40000\n" + label + ",300,150000,60000\n", "a row called " + label, two));
   totals("Date,Model,Requests,Input tokens,Output tokens\n2026-11-01,gpt-5.6-terra,100,50000,20000\n2026-11-02,gpt-5.6-terra,200,100000,40000\nTotal,,300,150000,60000\n", "a total without a model", three); totals("Date,Model,Requests,Input tokens,Output tokens\n2026-11-01,gpt-5.6-terra,100,50000,20000\n2026-11-02,gpt-5.6-terra,200,100000,40000\n,Total,300,150000,60000\n", "a total in the column of the models", three);
   ["Total for November", "Total 2026", "Total (USD)", "Totals per model", "Sum of all days"].forEach(label => totals("Requests,Day,Input tokens,Output tokens\n100,2026-11-01,50000,20000\n200,2026-11-02,100000,40000\n300," + label + ",150000,60000\n", label + " in the second column", two));
-  t.same(imported({ text: "Project,Input tokens,Output tokens\nTotal care,1000,500\nSum-Up bot,10,5\nSummary,10,5\n" }).s.skipped.totals, 0, "names that begin like a total, without a model"); t.same(imported({ text: "Type,Input tokens,Output tokens\nTotal,1000,500\nTotal,10,5\n" }).s.lines.map(l => l.output), [505], "where every row is a total, they are what there is");
+  t.same(imported({ text: "Project,Input tokens,Output tokens\nTotal care,1000,500\nSum-Up bot,10,5\nSummary,10,5\n" }).s.skipped.rows, [], "names that begin like a total, without a model"); t.same(imported({ text: "Type,Input tokens,Output tokens\nTotal,1000,500\nTotal,10,5\n" }).s.lines.map(l => l.output), [505], "where every row is a total, they are what there is");
   totals("Service,Date,Model,Requests,Input tokens,Output tokens\nTotal care,2026-11-01,gpt-5.6-terra,100,50000,20000\nSummary bot,2026-11-02,gpt-5.6-terra,200,100000,40000\n", "names that begin like a total", [["gpt-5.6-terra", "Summary bot", 100000, 0, 40000, 200], ["gpt-5.6-terra", "Total care", 50000, 0, 20000, 100]], 0);
   t.same(imported({ text: JSON.stringify({ model: "gpt-5.6-terra", input_tokens: 20, output_tokens: 1, requests: 1 }) }).s.lines.map(lineOf), [["gpt-5.6-terra", "", 20, 0, 1, 1]], "a file with a single object, whose answer is one token long");
   t.same(imported({ text: "model,input_tokens,cached_tokens,output_tokens,requests\ngpt-5.6-terra,9000,0,500,2\ngpt-5.6-luna,1000,3000,500,2\n" }).uses.map(u => u.cache), [0, 1], "no more than all of the input comes from the cache");
@@ -139,7 +142,10 @@ test("Plain tables are read", t => {
   t.same(page.readUsage("model,output_tokens,requests\ngpt-5.6-terra,400,1\n").more, false, "a table has no further pages");
   const few = imported({ text: "model,output_tokens,requests\ngpt-5.6-terra,400,1000\n" }), short = page.useFromLine(few.s.lines[0], "GPT-5.6 Terra", 30.4375, 300);
   t.same([short.tokens_in, short.tokens_out, short.cache, short.requests], [0, 1, 0, 1000], "no input, and less than one output token per request");
-  t.same(page.readUsage("when;what;how many, about\n2026-11-01;Acme LM 7;5\n").rows, [{ when: "2026-11-01", what: "Acme LM 7", "how many, about": "5" }], "the separator that is most frequent, where no heading is known");
+  const per = (line, days) => { const u = page.useFromLine(Object.assign({ model: "", group: "" }, line), "GPT-5.6 Terra", days, 300); return [u.tokens_in, u.tokens_out, u.cache, u.requests]; }, month = 365.25 / 12;
+  t.same([per({ input: 100, cached: 0, output: 900, requests: 1 }, month), per({ input: 1, cached: 1, output: 900, requests: 0 }, month), per({ input: 50, cached: 10, output: 100, requests: 7 }, 3), per({ input: 50, cached: 10, output: 100, requests: 1 }, 92), per({ input: 500, cached: 0, output: 1000, requests: 10 }, 3)],
+    [[100, 900, 0, 1], [0.3, 300, 1, 3], [7.1, 14.3, 0.2, 71], [50, 100, 0.2, 0.331], [50, 100, 0, 101]], "one request, no count of requests, and other periods than a month");
+  t.same(page.readUsage("when;what;how many, about\n2026-11-01;Acme LM 7;5\n").rows.slice(), [{ when: "2026-11-01", what: "Acme LM 7", "how many, about": "5" }], "the separator that is most frequent, where no heading is known");
   const u = page.readUsage(fixture("unknown-table.csv"));
   t.same([u.source, u.mapping.model, u.mapping.output, u.rows[0].service], ["Table", "", "", "Search, internal"], "columns that nobody can guess stay open");
   const map = Object.assign({}, u.mapping, { model: "name", output: "completion", input: ["prompt"], requests: "count", start: "when", group: "service" }), x = page.summarise(u.rows, map);
@@ -171,17 +177,17 @@ test("A heading may name a unit, and a price is no count", t => {
   // A number that counts people, a limit or a window is no unit.
   const none = ["Model", "input_tokens_cache_write_5m", "cache_creation.ephemeral_1h_input_tokens", "num_model_requests", "Requests (last 30 days)", "Tokens per 1,000 requests", "Network", "Requests (m2)", "Requests per month (2,000 employees)", "Tokens in (average of 1,000 requests)", "Tokens in (1,000 requests)", "Output tokens (max 4,000)", "Output tokens max 4 000", "Output tokens (limit 128,000)", "Input tokens (1M context)",
     "Input tokens, 1M context", "Input tokens (128 k context)", "Requests per month (for 3 million customers)", "Requests for 3 million customers", "Requests (M-series)", "Requests (Team M, Berlin)", "USD per 1M", "Tokens (per million)", "Requests (b)", "requests_b", "Requests (2026)", "Requests 2,000", "Requests 1000", "Output tokens, context 1M", "Users (1,000 seats)", "k", ""];
-  none.forEach(h => t.same([page.unitOf(h), page.withoutUnit(h)], [1, h], "a heading without a unit: " + h));
+  none.forEach(h => t.same(page.unitOf(h), 1, "a heading without a unit: " + h));
   t.same(["Requests (thousands)", "Requests (M)", "Requests (bn)"].map(page.unitNote), ["“Requests (thousands)” is read in thousands.", "“Requests (M)” is read in millions.", "“Requests (bn)” is read in billions."], "what is said about a unit");
   // The numbers of a column. One decimal number settles what the point or the comma in the others means, and a cell with a unit of its own needs none.
   const sum = (cells, head) => { const u = page.usageOf(cells.map(c => ({ Model: "gpt-5.6-terra", [head || "Output tokens (millions)"]: c }))); return page.summarise(u.rows, u.mapping).lines[0].output; };
   [[["12.500", "0.350"], 12850000], [["12,500", "0,350"], 12850000], [["12.500", "1.250"], 13750000000], [["1.2M", "300"], 301200000], [["1.5 million tokens", "2"], 3500000], [[1.25, 0.5], 1750000]].forEach(([cells, want]) => t.near(sum(cells), want, "output of " + cells.join(" and "), 1e-9));
   // Counts are whole, so a sign in them groups three digits, and the other sign is a decimal one. The first number is a count of requests, the second one of tokens in thousands.
+  const check = (cell, is, not) => "“" + cell + "” is read as " + is + ". Check that it is not " + not + ".";
   const pair = (requests, tokens) => { const u = page.usageOf([{ Model: "gpt-5.6-terra", Requests: requests, "Output tokens (k)": tokens }]), s = page.summarise(u.rows, u.mapping); return [s.lines[0].requests, Math.round(s.lines[0].output), s.doubt]; };
-  [["607,219", "119.781", [607219, 119781, ""]], ["607.219", "119,781", [607219, 119781, ""]], ["607,219", "1,250", [607219, 1250000, ""]], ["607.219", "1.250", [607219, 1250000, ""]], ["607219", "119.781", [607219, 119781, ""]], ["607219", "119,781", [607219, 119781, ""]],
+  [["607,219", "119.781", [607219, 119781, ""]], ["607.219", "119,781", [607219, 119781, ""]], ["607,219", "1,250", [607219, 1250000, ""]], ["607.219", "1.250", [607219, 1250000, ""]], ["607219", "119.781", [607219, 119781, check("119.781", "119.781", "119,781")]], ["607219", "119,781", [607219, 119781, check("119,781", "119.781", "119,781")]],
     ["607 219", "119,781", [607219, 119781, ""]], ["607\u202f219", "1\u202f250,5", [607219, 1250500, ""]], ["607'219", "119.781", [607219, 119781, ""]], ["607’219", "1’250", [607219, 1250000, ""]], ["1,234,567", "1.250", [1234567, 1250, ""]], ["1.234.567", "1,250", [1234567, 1250, ""]],
-    ["12", "1.250", [12, 1250000, "1.250"]], ["12", "1,250", [12, 1250000, "1,250"]], ["12", "1,250.5", [12, 1250500, ""]], ["12", "1.250,5", [12, 1250500, ""]], ["12", "2500", [12, 2500000, ""]], ["12", "125", [12, 125000, ""]]].forEach(([requests, tokens, want]) => t.same(pair(requests, tokens), want, requests + " requests and " + tokens + " thousand tokens"));
-  t.same(["1.250", "119,781"].map(page.doubtNote), ["“1.250” is read as 1,250. Check that it is not 1.25.", "“119,781” is read as 119,781. Check that it is not 119.781."], "a number that can be read in two ways");
+    ["12", "1.250", [12, 1250000, check("1.250", "1,250", "1.25")]], ["12", "1,250", [12, 1250000, check("1,250", "1,250", "1.25")]], ["12", "1,250.5", [12, 1250500, ""]], ["12", "1.250,5", [12, 1250500, ""]], ["12", "2500", [12, 2500000, ""]], ["12", "125", [12, 125000, ""]]].forEach(([requests, tokens, want]) => t.same(pair(requests, tokens), want, requests + " requests and " + tokens + " thousand tokens"));
   [[["1.250", "0.5"], 1.75], [["1.250", "750"], 2000], [["1,250", "0.5"], 1250.5], [["1.250", "0,5"], 1250.5], [["120k", "1.5k"], 121500], [["2.5e3", "1"], 2501]].forEach(([cells, want]) => t.near(sum(cells, "Output tokens"), want, "output without a unit of " + cells.join(" and "), 1e-9));
 });
 test("Several pages of a report count as one", t => {
@@ -203,15 +209,18 @@ test("Model names of providers find their row", t => {
   keys.forEach(k => ["-preview", "-beta-2", "-preview-09-2026"].forEach(end => { const got = page.matchModel(k + end); t.same([got.model, got.sure], [k.length > 3 ? whole(k) : "", false], k + end); }));
   // The other way round, a table can hold the longer name. Today none does, so one is added here.
   const name = "Acme LM Preview", key = page.modelKey(name); page.MODEL_BY_KEY[key] = name; t.same(["acme-lm", "acme-l", "acme-lm-preview"].map(page.matchModel), [{ model: name, sure: false }, { model: "", sure: false }, { model: name, sure: true }], "a name without its last word"); delete page.MODEL_BY_KEY[key];
+  page.MODEL_BY_KEY.ab1 = "AB1"; t.same(["ab1", "ab1-preview"].map(page.matchModel), [{ model: "AB1", sure: true }, { model: "", sure: false }], "a name of three letters is no beginning of others"); delete page.MODEL_BY_KEY.ab1;
   // A relative of a listed model may be offered, but a person has to agree.
   ["gpt-5-mini", "gpt-4-0613", "o3-mini", "o3-pro", "mistral-large-2411", "claude-opus-4-20250514", "gpt", "whisper-1", "text-embedding-3-small", ""].forEach(k => t.same(page.matchModel(k).sure, false, say(k)));
 });
 
 /* --------------------------------------------------------------- lists */
 test("The Inventory of the workbook, saved as CSV, is read", t => {
-  const want = [make({ name: "Support bot", model: "GPT-5.6 Terra", requests: 24000, region: "Germany", facility: "Hyperscale cloud (typical)" }),
+  // Where the sheet leaves the tokens empty, those of the class stand in.
+  const usual = code => ({ task: code, tokens_in: page.TASK_ROW[code].tin, tokens_out: page.TASK_ROW[code].tout });
+  const want = [make({ name: "Support bot", ...usual("S"), model: "GPT-5.6 Terra", requests: 24000, region: "Germany", facility: "Hyperscale cloud (typical)" }),
     make({ name: "Drafting", model: "Gemma 4 31B", task: "H", tokens_in: 1500, tokens_out: 812.5, requests: 1200, region: "France", facility: "On-premises (legacy)", cache: 0.25, adder: 0.1, market_ci: 41.5, frugality: [true, false, true], evidence: ["Minutes of 4 March", "", ""] }),
-    make({ name: "No requests yet", model: "Claude Opus 5", task: "L", tokens_in: 300, tokens_out: 80, requests: null })];
+    make({ name: "No requests yet", ...usual("L"), model: "Claude Opus 5", requests: null })];
   ["points", "commas"].forEach(kind => {
     const text = fixture("workbook-inventory-" + kind + ".csv"), f = page.readUsage(text);
     t.same([f.kind, f.notes, f.uses], ["list", [], want], "titles above the headings, an example, empty rows and a breakdown below, with decimal " + kind);

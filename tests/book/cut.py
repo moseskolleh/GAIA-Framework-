@@ -199,6 +199,8 @@ def cut_inputs(checks, program):
     """One input of the Assessment after the other goes to the input below it."""
     R, use = assessment.RESULT_ROWS, dict(GOOD, name="Help desk", tokens_in=9000, market_ci=80, cache=0.1, own_e=0.3, own_tier="T1", own_pue=1.2, necessity="Yes")
     keys = list(chain.INPUT_ROWS)
+    notes = ["F%d" % r for r in chain.INPUT_ROWS.values() if ("Assessment", r, 6) in FILE["model"].formulas]
+    checks("some notes beside the inputs are calculated", len(notes) > 4, str(notes))
     for i, key in enumerate(keys):
         a, b = chain.INPUT_ROWS[key], chain.INPUT_ROWS[keys[i - 1 if i == len(keys) - 1 else i + 1]]
         run = cut(on_assessment(use), "Assessment", {"%s%d" % (c, a): "%s%d" % (c, b) for c in "BCD"}, program)
@@ -207,6 +209,7 @@ def cut_inputs(checks, program):
         same(checks, here + ": the status line", "Check this input. Input cells: some" + WORDS, run["Assessment", "A6"])
         checks(here + ": no result", run["Assessment", "A5"].startswith("No result yet"), run["Assessment", "A5"])
         same(checks, here + ": no value", [DASH] * 6, [run["Assessment", "%s%d" % (c, R[x])] for x in ("energy_wh", "carbon_kg") for c in "BCD"])
+        same(checks, here + ": a calculated note would speak of another cell, so all are empty", [""] * len(notes), [run["Assessment", ref] for ref in notes])
         said = run["Scenario Compare", compare.cell(2, "status")]
         checks(here + ": the other sheets point there", "Correct" in said and "Correct" in run["Mitigation", mitigation.cell("cache", "note")], said)
 
@@ -225,6 +228,12 @@ def cut_choices(checks, program):
         same(checks, here, ["OK", of_option, "OK" if program == "LibreOffice" else of_option, "OK"], status(run))
         run = cut(base, "Scenario Compare", cells(1, 4, r, r), program)
         same(checks, "%s, %s of option 1 was cut" % (program, key), [of_option] + ["Correct option 1 first."] * 3, status(run))
+    # An option without a value of its own is not in use, but a cut cell of it still counts.
+    empty = {**base, **{("Scenario Compare", "%s%d" % (compare.COLUMNS[o][0], r)): None for o in (2, 3, 4) for r in compare.OWN.values()}}
+    same(checks, "empty options before a cut", ["OK"] + ["Not used"] * 3, status(FILE["model"].run(empty)))
+    for key, r in compare.OWN.items():
+        run = cut(empty, "Scenario Compare", cells(2, 3, r, r), program)
+        same(checks, "%s, the empty %s of option 2 was cut to option 3" % (program, key), ["OK", of_option, "Not used" if program == "LibreOffice" else of_option, "Not used"], status(run))
     for r in compare.SHARED.values():
         run = cut(base, "Scenario Compare", cells(1, 1, r, r - 1 if r > min(compare.SHARED.values()) else r + 1), program)
         no_errors(checks, "%s, the shared cell B%d was cut" % (program, r), run, LISTS)

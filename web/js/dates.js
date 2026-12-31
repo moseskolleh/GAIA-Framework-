@@ -55,6 +55,9 @@ function calendarDay(s, dayFirst) {
   return null;
 }
 
+/* The date of a cell that nothing else explains, whichever number is the day. */
+const anyDate = cell => readDate(cell, true) || readDate(cell, false);
+
 /* 02/11/2026 is in November here and in February there. One part above 12
    settles it for the whole column, then the part that changes from row to row,
    and only then the language of the browser. */

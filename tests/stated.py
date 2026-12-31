@@ -25,6 +25,7 @@ SENTENCES = {
         "{derived} values are derived from active parameters and record this as",
         "The other {anchored} T4 values are placeholders, set by capability class,",
         "For {dry} of the {regions} regions the off-site water factor has no recorded source,",
+        "tests/vectors/engine-v2.json holds {vectors} cases",
     ],
     "COMPARISON.md": [
         "({open} of {all} rows; {derived} values derived from active parameters)",
@@ -55,11 +56,13 @@ SENTENCES = {
         "parameters, and the bounds of the two do not overlap (§4.5). The conflict is not resolved. {sparse} of the "
         "{derived_now} current derived rows are mixtures of experts.",
         "holds {grids} regions and the global average,",
+        "on the cleanest and on the dirtiest grid of the table, {cleanest:g} to {dirtiest:g} g CO2e/kWh,",
         "These sources are recorded for {wet:word} rows of the region table, Global average and United States. For the "
         "off-site water factor of the other {dry} of {regions} regions no source is recorded,",
         "The off-site water factor has no recorded source for {dry} of {regions} regions.",
         "and {always} of the current models always reason.",
         "In {repeated} of the {all} model rows the vintage repeats the release date of the model,",
+        "tests/vectors/engine-v2.json holds {vectors} cases",
     ],
     "ROADMAP.md": [
         "{t4_now} of {now} ({t4_share:.0%}). {t2_now:Word} are T2 and {t31_now:word} is T3 or T1. Every T3 row is a "
@@ -95,8 +98,16 @@ SENTENCES = {
         "Current rows that are not T4 | 2 of 118 (2%) | {not_t4} of {now} ({not_t4_share:.0%}) |",
         "Current open-weight rows with a benchmark or accepted receipts (T3) | 0 of 76 | {open_t3} of {open_now} |",
         "Median high ÷ low interval, current rows | ×9.2 | ×{median:.1f} |",
+        "Countries and zones, plus cloud-region codes resolved | 20 (none in Africa) / 0 | {regions} (none in Africa) / 0 |",
     ],
 }
+# The documents say that no region of the table lies in Africa and one in Latin America.
+AFRICA = ("Algeria|Angola|Benin|Botswana|Burkina|Burundi|Cabo Verde|Cameroon|Chad|Comoros|Congo|Djibouti|Egypt|Eritrea|"
+          "Eswatini|Ethiopia|Gabon|Gambia|Ghana|Guinea|Ivory Coast|Kenya|Lesotho|Liberia|Libya|Madagascar|Malawi|Mali|"
+          "Mauritania|Mauritius|Morocco|Mozambique|Namibia|Niger|Rwanda|Senegal|Seychelles|Sierra Leone|Somalia|Sudan|"
+          "Tanzania|Togo|Tunisia|Uganda|Zambia|Zimbabwe|Africa")
+LATIN = ("Argentina|Bolivia|Brazil|Chile|Colombia|Costa Rica|Cuba|Dominican|Ecuador|El Salvador|Guatemala|Honduras|"
+         "Mexico|Nicaragua|Panama|Paraguay|Peru|Uruguay|Venezuela|Latin America")
 WORDS = "none one two three four five six seven eight nine ten eleven twelve".split()
 MARK = "[*`]*"
 
@@ -126,11 +137,11 @@ class Rows(dict):
 
 
 def open_lines(*fields):
-    """The lines in evidence/ on these columns that wait for a person."""
-    folder, found = os.path.join(ROOT, "evidence"), 0
+    """The models in evidence/ for which a line on one of these columns waits for a person."""
+    folder, found = os.path.join(ROOT, "evidence"), []
     for name in sorted(f for f in os.listdir(folder) if f.endswith(".csv")):
         with open(os.path.join(folder, name), encoding="utf-8", newline="") as f:
-            found += sum(line["state"] == "open" and line["field"] in fields for line in csv.DictReader(f))
+            found += [line["model"] for line in csv.DictReader(f) if line["state"] == "open" and line["field"] in fields]
     return found
 
 
@@ -141,6 +152,8 @@ def values():
     now, model = [m for m in rows if m["status"] == "current"], Rows({m["model"]: m for m in rows})
     region, classes = Rows({r["region"]: r for r in tables.regions()}), {g["code"]: g for g in tables.grading()}
     sites = {f["profile"]: f for f in tables.facilities()}
+    grid = {name: r["ci"] for name, r in region.items() if name != tables.DEFAULTS["region"]}
+    low, high = min(grid.values()), max(grid.values())
     with open(VECTORS, encoding="utf-8") as f:
         vectors = len(json.load(f)["cases"])
 
@@ -187,7 +200,8 @@ def values():
         "l70": l70["e_out"], "l70_formula": formula(l70), "l8": l8["e_out"], "l8_formula": formula(l8),
         "grade_a": letters.count("A"), "grade_b": letters.count("B"),
         "reach": count(lambda m: len(reached(m)) > 1, now),
-        "open_windows": open_lines("context_window"), "open_counts": open_lines("params_total_b", "params_active_b"),
+        "open_windows": len(open_lines("context_window")),
+        "open_counts": len(open_lines("params_total_b", "params_active_b")),
         "grids": len(region) - 1, "wet": sum(bool(r["ewif_source"]) for r in region.values()),
         "dry": sum(not r["ewif_source"] for r in region.values()),
         "median": statistics.median(m["hi"] / m["lo"] for m in now),
@@ -196,7 +210,7 @@ def values():
         "off_site": first["water_off_site_l"] / first["water_l"], "gpt5": model["GPT-5"]["e_out"],
         "deep": deep["e_out"], "deep_wh": run(deep, "R")["energy_wh"],
         "o3": o3["e_out"], "o3_wh": run(o3, "R")["energy_wh"],
-        "india": region["India"]["ci"] / region["Sweden"]["ci"],
+        "india": region["India"]["ci"] / region["Sweden"]["ci"], "cleanest": low, "dirtiest": high,
     }
     for tier in tables.TIERS:
         said[tier.lower()] = count(lambda m: m["tier"] == tier)
@@ -204,6 +218,14 @@ def values():
     said.update(not_t4=len(now) - said["t4_now"], t31_now=said["t3_now"] + said["t1_now"])
     said.update(t4_share=said["t4_now"] / len(now), not_t4_share=said["not_t4"] / len(now))
     given = sorted({run(m, code, site)["grade"] for m in now for code in classes for site in sites})
+
+    def inside(lands):
+        return [name for name in region if re.search(lands, name)]
+
+    span = "about %.0fx across the regions in data/regions.csv, from %g g CO2e/kWh (%s) to %g (%s)" % (
+        high / low, low, ", ".join(n for n in grid if grid[n] == low), high, ", ".join(n for n in grid if grid[n] == high))
+    lever = next(m for m in tables.mitigation() if m["id"] == "clean_region")["effect"]
+
     claims = [
         ("FRAMEWORK.md §5.2: every current model gets an A or a B", given in (["A"], ["A", "B"]),
          "the engine gives %s" % ", ".join(given)),
@@ -212,7 +234,16 @@ def values():
          all(m["openness"] == ("open" if m["derived"] else "closed") for m in rows if m["derived"] or m["anchored"]), ""),
         ("FRAMEWORK.md §4.5: the bounds of DeepSeek-R1 and DeepSeek-V3.2 do not overlap", r1["lo"] > v3["hi"], ""),
         ("COMPARISON.md: no row names a URL", not count(lambda m: "http" in m["source"]), ""),
-        ("FRAMEWORK.md and ROADMAP.md: the grid factors are of 2024", {r["vintage"] for r in region.values()} == {"2024"}, ""),
+        ("README.md, COMPARISON.md, FRAMEWORK.md and ROADMAP.md: the grid factors are of 2024",
+         {r["vintage"] for r in region.values()} == {"2024"}, ""),
+        ("data/mitigation.csv, lever clean_region, and FRAMEWORK.md §6: the span of the grids", span in lever,
+         "Today it is " + span),
+        ("FRAMEWORK.md §10 and ROADMAP.md §0, step 1.2 and success measures: no region lies in Africa and one in Latin "
+         "America", (inside(AFRICA), inside(LATIN)) == ([], ["Brazil"]), str(inside(AFRICA) + inside(LATIN))),
+        ("ROADMAP.md, open question 18: the parameters of Granite 4.2 30B and Qwen3 32B wait for a person, and the row "
+         "of Granite counts 9 of 30 billion", "Granite 4.2 30B" in open_lines("params_active_b")
+         and "Qwen3 32B" in open_lines("params_total_b")
+         and (model["Granite 4.2 30B"]["params_total"], model["Granite 4.2 30B"]["params_active"]) == (30, 9), ""),
         ("FRAMEWORK.md §4.4: the water factor has a source for Global average and United States",
          {r["region"] for r in region.values() if r["ewif_source"]} == {"Global average", "United States"}, ""),
     ]

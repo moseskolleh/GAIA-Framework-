@@ -33,12 +33,13 @@ from book.entries import mistakes, references, reminders
 from book.broken import broken_inputs, broken_measures, broken_model, broken_options, broken_rows
 from book.cut import PROGRAMS, cut_choices, cut_inputs, cut_rows, edges
 from book.file import arithmetic, formulas_and_values, limits_of_cells, office, rebuild, structure
+from book.room import room
 
 # ------------------------------------------------------------------- the run
 PARTS = [(rebuild,), (levers,), (assessments, 0, 3), (assessments, 1, 3), (assessments, 2, 3), (invalid,), (inventories, 0), (inventories, 1), (inventories, 2),
          (scenarios, 0), (scenarios, 1), (usages, 0), (usages, 1), (formulas_and_values,), (limits_of_cells,), (structure,),
          (references,), (mistakes,), (reminders,), (broken_rows,), (broken_model,), (broken_inputs, 0), (broken_inputs, 1), (broken_measures,), (broken_options,), (arithmetic,), (check_labels,),
-         (edges,)] + [(x, program) for x in (cut_rows, cut_inputs, cut_choices) for program in PROGRAMS]
+         (edges,), (room,)] + [(x, program) for x in (cut_rows, cut_inputs, cut_choices) for program in PROGRAMS]
 
 
 def part(call):

@@ -14,7 +14,7 @@ from .chain import on_assessment
 from .layout import CHANGE, DASH, DATE, NAME as FRAMEWORK, NUMBER, WHOLE, Page
 from .refs import FACILITY, GUIDANCE, MODEL, REGION, figures, text
 
-WIDTHS = [37, 26, 26, 26, 25, 26, 18, 17, 3, 11, 9, 11, 60]
+WIDTHS = [37, 26, 26, 26, 25, 26, 18, 18, 3, 11, 9, 11, 60]
 LAST = "H"                              # the last printed column
 FILTER, AT = "J", "K"                   # print filter; row of the use case in the Inventory
 USE_CASES, SOURCES = inventory.ROWS, 50
@@ -221,6 +221,7 @@ def _use_cases(page, head, heads, columns):
         for a, b, template, kind, fmt in columns:
             value = re.sub(r"\{([a-z_]+)\}", lambda m: "INDEX(%s,%s)" % (inventory.col(m.group(1)), at), template)
             page.merged("%s%d" % (a, r), "%s%d" % (b, r), '=IF(%s="","",%s)' % (at, value), kind, fmt)
+        page.height(r, 30)              # two lines, as in the Inventory: a name can be long
         _filter(page, r, '%s=""' % at)
 
 
@@ -311,7 +312,7 @@ def _part_3(page):
             page.put("%s%d" % (column, r), '=IF(%s,%s/%s,"–")' % (have, value, shown), "result_strong" if column == "C" else "result", NUMBER)
         page.put("E%d" % r, "=IF(%s,%s,%s)" % (have, unit, text("not provided for every use case")), "note")
         page.put("F%d" % r, '=IF(%s,12*%s/%s,"–")' % (have, central, shown), "result", NUMBER)
-        page.height(r, 18)
+        page.height(r, 32 if key == "market" else 18)
     page.digits("B%d:D%d" % (ROW["total_energy"], ROW["total_off"]))
     page.digits("F%d:F%d" % (ROW["total_energy"], ROW["total_off"]))
     head = ROW["paths"]
@@ -327,7 +328,7 @@ def _part_3(page):
         page.merged("B%d" % r, "C%d" % r, scope, "note")
         for a, b, source, fmt in (("D", "D", "C", WHOLE), ("E", "E", "D", NUMBER), ("F", "F", "E", NUMBER), ("G", "H", "F", NUMBER)):
             page.merged("%s%d" % (a, r), "%s%d" % (b, r), "=" + inventory.part("path", name, source), "result", fmt)
-        page.fit(r, [(scope, 52)], least=18, size=10)
+        page.height(r, 18)
         if name == inventory.NOT_STATED:
             _filter(page, r, "$D%d=0" % r)
     page.digits("E%d:G%d" % (head + 1, head + len(names)))
@@ -363,8 +364,8 @@ def _part_5(page):
     r = ROW["steps"]
     meter, ask = (mitigation.cell(x, "counts", sheet=True) for x in ("meter", "disclosure"))
     page.merged("A%d" % r, "%s%d" % (LAST, r), (
-        '=IF({m}+{a}=0,"No step to better evidence has been chosen yet.","Steps to better evidence: "&IF({m}=1,"meter the deployment","")'
-        '&IF({m}+{a}=2," and ","")&IF({a}=1,"ask the provider for a measured figure","")&".")').format(m=meter, a=ask), "text")
+        '=IF({m}+{a}=0,IF({idle}>0,"No step to better evidence is part of the plan.","No step to better evidence has been chosen yet."),"Steps to better evidence: "&IF({m}=1,"meter the deployment","")'
+        '&IF({m}+{a}=2," and ","")&IF({a}=1,"ask the provider for a measured figure","")&".")').format(m=meter, a=ask, idle=mitigation.IDLE), "text")
 
 
 def _part_6(page):
@@ -398,7 +399,8 @@ def _part_6(page):
                 ("G", "G", blank("review"), "result_text", DATE), ("H", "H", kinds, "note", None)):
             page.merged("%s%d" % (a, r), "%s%d" % (b, r), '=IF(%s="","",%s)' % (at, value), kind, fmt)
         if i == 0:
-            page.ws["A%d" % r].value = '=IF(%s="","None yet. Choose measures on the sheet Mitigation.",%s)' % (at, pick("lever"))
+            page.ws["A%d" % r].value = '=IF(%s="",IF(%s>0,"None yet. See the column Note on the sheet Mitigation.","None yet. Choose measures on the sheet Mitigation."),%s)' % (
+                at, mitigation.IDLE, pick("lever"))
         else:
             _filter(page, r, '%s=""' % at)
         page.height(r, 32)

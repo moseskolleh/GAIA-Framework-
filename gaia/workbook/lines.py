@@ -152,11 +152,12 @@ def notices(pos="pos_task"):
     }
 
 
-# A few words for a table cell. The full text stands on the sheet Grading.
+# A few words for a table cell, so that all four fit into two lines. The full text
+# stands on the sheet Grading under the same names.
 NOTICE_SHORT = {
-    "always_reasons": "The model always reasons: count hidden tokens.",
-    "outside_profile": "Output length not typical for the class.",
-    "over_context": "Tokens exceed the context window.",
+    "always_reasons": "Always reasons: count hidden tokens.",
+    "outside_profile": "Output length not typical.",
+    "over_context": "Larger than the context window.",
     "anchored": "Class placeholder.",
 }
 

@@ -18,8 +18,8 @@ check("a plan shows its joint effect, not the sum of the single effects", { hash
     assert.equal(rows[i + 1][0], label); sameAmount(rows[i + 1][1], 1000 * before.result[key], label + " now"); sameAmount(rows[i + 1][2], 1000 * after.result[key], label + " with the plan");
     assert.equal(rows[i + 1][3], logic.pct(after.result[key] / before.result[key] - 1));
   });
-  // By hand: 0.3 × (150 + 500 × 0.2 / 10) × 1.2 / 1000 Wh against 0.126 Wh, and 30 against 708 g/kWh.
-  assert.deepEqual([rows[1][3], rows[2][3]], ["−54.3%", logic.pct(0.0576 * 30 / (0.126 * 708) - 1)]);
+  // By hand: 150 + 500 × 0.2 / 10 output tokens of work against 300 + 500 / 10, and the two grids.
+  const { India, Norway } = logic.REGION_ROW; assert.deepEqual([rows[1][3], rows[2][3]], ["−54.3%", logic.pct(160 / 350 * Norway.ci / India.ci - 1)]);
   await at("period-year").check(); sameAmount((await table("#view-act .result .scroll"))[1][1], 12000 * before.result.energy_month_kwh, "per year");
   // The setting of a measure changes the plan at once.
   await type("set-output_length", "200"); await type("set-cache", "50"); await at("set-clean_region").selectOption("France");
@@ -40,7 +40,9 @@ check("only one measure can swap the model", { hash: linkOf(BOT) }, async tab =>
   await press("set-sparse"); await page.keyboard.type("Mistral Small 4"); await page.keyboard.press("Enter"); says(await text("#view-act .result ul"), /Mistral Small 4/);
 });
 
-check("a measure that does not apply says why, and none sells self-hosting as a saving", {}, async tab => {
+/* A model with closed weights and no published figure, for which the page names an open one that is sparse. */
+const CLOSED = logic.CURRENT.find(m => { const by = id => logic.leversFor(logic.evaluate(make({ model: m.model }))).find(l => l.id === id); return m.openness === "closed" && m.tier === "T4" && by("sparse").value && !by("sparse").why; }).model;
+check("a measure that does not apply says why, and none sells self-hosting as a saving", { hash: linkOf(make({ model: CLOSED })) }, async tab => {
   const { go, page, at, text, copied, press } = tab;
   await go("act");
   const off = await page.locator(".lever.off").evaluateAll(list => list.map(n => [n.querySelector("input").dataset.key, n.querySelector("input").disabled, n.querySelector(".effect").innerText.trim()]));
@@ -48,7 +50,7 @@ check("a measure that does not apply says why, and none sells self-hosting as a 
   says(await text('.lever:has([data-key="take-sparse"])'), /open weights, so someone has to host it\. An idle or inefficient server can cost more energy than the switch saves\./);
   says(await text('.lever:has([data-key="take-disclosure"])'), /The bounds would narrow from a factor of 3\.\d+ to a factor of 1\.\d+ around the central value\. This counts every factor, as “How sure is this\?” on Estimate does\./);
   says(await text('.lever:has([data-key="take-clean_region"])'), /Your region is not known/);
-  says(await copied(() => press("Copy the message")), new RegExp("We use " + literally(START) + " and "));
+  says(await copied(() => press("Copy the message")), new RegExp("We use " + literally(CLOSED) + " and "));
   assert.ok(await at("ask").locator("pre").isHidden());
 });
 

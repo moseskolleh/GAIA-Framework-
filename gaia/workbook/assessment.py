@@ -147,7 +147,7 @@ def _section(page, r, title):
 def _field(page, key, label, unit, note, value=None, optional=True, number=None, height=17):
     r = INPUT_ROWS[key]
     page.put("A%d" % r, label, "label")
-    kind = ("optional" if optional else "input") + ("_num" if number not in (None, refs.AS_TYPED) else "")
+    kind = ("optional" if optional else "input") + ("_num" if number else "")
     page.merged("B%d" % r, "D%d" % r, value, kind, number)
     page.put("E%d" % r, unit, "note")
     if note.startswith("="):                # after a cut it would speak of another cell
@@ -162,7 +162,7 @@ def _inputs(page):
     task = next(g for g in tables.grading() if g["code"] == d["task"])["name"]
     limit = lambda key, title, prompt=None: page.limit("B%d" % INPUT_ROWS[key], *LIMITS[key], title, prompt)
     _section(page, 8, "1. Start with these")
-    _field(page, "name", "Name of the use case", "", "A short name, for example customer support assistant.", optional=False, number=refs.AS_TYPED)
+    _field(page, "name", "Name of the use case", "", "A short name, for example customer support assistant.", optional=False, height=32)
     kind = c("pos_model")
     known = ('IF({k}="placeholder","Class placeholder: no published figure stands behind it.",IF({k}="derived","Derived from the '
              'active parameters of the model.",IF({k}="published","Published figure.","Your own row in the Model Database.")))').format(
@@ -171,7 +171,7 @@ def _inputs(page):
         '=IF({p}=0,"Choose from the list. If you do not know the model, take one of the first four rows.",IF({row}<>"OK",{open},{known}&" Tier "&{tier}&'
         '". Reasoning: "&{reasoning}&"."&IF({status}="legacy"," This model is superseded and kept for comparison.","")))').format(
         p=kind, row=c("row_model"), open=text(lines.UNFINISHED % ("model", refs.MODELS)), known=known, tier=MODEL.at("tier", kind),
-        reasoning=MODEL.at("reasoning", kind), status=MODEL.at("status", kind)), d["model"], optional=False, height=32)
+        reasoning=MODEL.at("reasoning", kind), status=MODEL.at("status", kind)), d["model"], optional=False, height=46)
     page.choose(ref, MODEL.col("model"), "Choose a model from the list. Your own models go into the yellow rows of the Model Database.",
                 "Model", "Current models come first, superseded ones last. If you do not know the model, take one of the first four rows.")
     ref = _field(page, "task", "Task class", "", '=IF({p}=0,"Choose the kind of work one request does.",{d}&".")'.format(
@@ -262,7 +262,7 @@ def _answers(page):
         page.put("A%d" % r, "%s. %s" % (q["name"], q["question"]), "label")
         page.put("B%d" % r, None, "optional")
         page.merged("C%d" % r, "F%d" % r, None, "optional")
-        page.fit(r, [("%s. %s" % (q["name"], q["question"]), WIDTHS[0])], least=48)
+        page.height(r, 48)
         page.choose("B%d" % r, ("Yes", "No"), "Choose Yes or No, or leave the cell blank while the question is open.", q["name"],
                     "If the answer is no: %s." % q["if_no"].rstrip("."))
 
@@ -292,7 +292,7 @@ def _results(page):
         _three(page, r, key, strong=look == "strong", central=key != "carbon_range_kg")
         page.put("E%d" % r, unit, "note")
         page.put("F%d" % r, note, "note")
-        page.height(r, 30 if len(note) > 50 or note.startswith("=") else 17)
+        page.height(r, 30 if note.startswith("=") else 17)
     page.digits("B%d:D%d" % (RESULT_ROWS["energy_wh"], RESULT_ROWS["sci_g_per_request"]))
 
 

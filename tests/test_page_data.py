@@ -343,8 +343,12 @@ def packed(checks):
     long = ["One sentence that stands in more than one text.", "Another sentence of some length.", "A third one, with 1,000 in it."]
     kinds = [lambda: r.choice((0, 1, 2.5, 1000000, 12345.678)), lambda: r.choice((True, False)), lambda: r.choice((None, 0, 1, True, "1", "")),
              lambda: r.choice(("A word", "Another word that is longer", "")), lambda: " ".join(r.sample(long, r.randint(0, 3))),
-             lambda: r.choice((["A", "B"], ["A", "B", "C"], [], [0, 1], [long[0], long[1]])), lambda: r.choice(({"low": 1}, {"low": 1, "why": long[0]})), lambda: r.random()]
-    tables_ = [{"t%d" % i: [{"c%d" % k: kind() for k, kind in enumerate(kinds)} for _ in range(r.choice((1, 2, 40)))], "one": {"a": [1, "1"]}, "none": []} for i in range(60)]
+             lambda: r.choice((["A", "B"], ["A", "B", "C"], [], [0, 1], [long[0], long[1]])), lambda: r.choice(({"low": 1}, {"low": 1, "why": long[0]})), lambda: r.random(), lambda: "Value number %d" % r.randrange(60)]
+    def row():
+        return {"c%d" % k: kind() for k, kind in enumerate(kinds)}
+    # A list of rows, rows by their id, and what is no table: rows of different columns, and nothing at all.
+    tables_ = [{"t%d" % i: [row() for _ in range(r.choice((1, 2, 40, 400)))], "ids": {"id %d" % k: row() for k in range(r.choice((1, 2, 40)))},
+                "one": {"a": [1, "1"]}, "uneven": {"a": {"low": 1}, "b": {"low": 1, "high": 2}}, "mixed": {"a": {"low": 1}, "b": 2}, "none": [], "empty": {}} for i in range(60)]
     code = "const fs = require('fs'), unpack = new Function(fs.readFileSync(process.argv[1], 'utf8') + '\\nreturn unpack;')();" \
            "process.stdout.write(JSON.stringify(JSON.parse(fs.readFileSync(0, 'utf8')).map(unpack)));"
     done = subprocess.run(["node", "-e", code, os.path.join(ROOT, "web", "js", "data.js")], input=json.dumps([build_site.pack(json.loads(json.dumps(t))) for t in tables_]),
@@ -377,6 +381,14 @@ SCRIPTS = [
     ("if (a) {\n  b(1,\n    2);\n  c\n}\nd", "if(a){b(1,2);\nc}\nd"),
     ("a =>\n  b\n    .c(d &&\n e\n || f)\n[g]", "a=>b.c(d&&e||f)\n[g]"),
     ('x = {\n  y: "z"\n}\nw', 'x={y:"z"}\nw'),
+    # Neighbours with "const" become one statement, and only they.
+    ("const a = 1;\nconst b = 2, c = 3; const d = 4;\ne", "const a=1,\nb=2,c=3,d=4;\ne"),
+    ("const a = () => { const b = 1; const c = [b]; return c; };\nconst d = { e: 1 };", "const a=()=>{const b=1,c=[b];return c;},\nd={e:1};"),
+    ("a();\nconst b = 1;\nc();\nconst d = 2;", "a();\nconst b=1;\nc();\nconst d=2;"),
+    ("const a = 1\nb();\nconst c = 2;", "const a=1\nb();\nconst c=2;"),
+    ("a.const = 1;\nconst b = 2;", "a.const=1;\nconst b=2;"),
+    ("for (const a of b) c(a);\nconst d = 1;", "for(const a of b)c(a);\nconst d=1;"),
+    ("let a = 1;\nconst b = 2;\nlet c = 3;", "let a=1;\nconst b=2;\nlet c=3;"),
 ]
 STYLES = [
     ('a { content: "} /* x */ ;  " ; }  /* note */\nb  >  c { d: 1px  2px }', 'a{content:"} /* x */ ;  "}\nb > c{d:1px 2px}'),

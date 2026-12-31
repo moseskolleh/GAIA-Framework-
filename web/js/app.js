@@ -117,10 +117,12 @@ function minibar(box, parts, label) {
   drawBar();
 }
 function drawBar() {
-  const node = byId("minibar"), b = bar;
+  const node = byId("minibar"), b = bar, was = node.hidden;
   node.hidden = !b.box || !b.parts || b.inSight;
   document.documentElement.classList.toggle("has-minibar", !node.hidden);
-  if (!node.hidden) redraw(node, b.parts, button(b.label, () => jumpTo(b.box), { key: "see" }));
+  if (node.hidden) return;
+  redraw(node, b.parts, button(b.label, () => jumpTo(b.box), { key: "see" }));
+  if (was) uncover();
 }
 
 function drawTheme() {
@@ -136,12 +138,9 @@ function drawTally() {
   t.hidden = !n; t.textContent = "";
   if (n) add(t, [h("span", { "aria-hidden": "true" }, String(n)), h("span.sr", null, ", " + plural(n, "use case"))]);
 }
-/* The header grows with the text size of the reader. What stays below it has
-   to know its height. */
 function watchHeader() {
-  if (typeof ResizeObserver !== "function") return;
   const head = document.querySelector("header.site");
-  new ResizeObserver(() => document.documentElement.style.setProperty("--bar", (getComputedStyle(head).position === "sticky" ? head.offsetHeight : 0) + "px")).observe(head);
+  onSize(head, () => document.documentElement.style.setProperty("--bar", (getComputedStyle(head).position === "sticky" ? head.offsetHeight : 0) + "px"));
 }
 
 /* Paper cannot open a detail or show an address, so both are written out. */

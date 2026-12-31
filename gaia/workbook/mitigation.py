@@ -288,13 +288,13 @@ def _levers(page):
         for name in ("energy", "carbon", "water"):
             put(name, "result", CHANGE)
         page.put("G%d" % r, None, "input")
-        for name in ("owner", "target"):
-            page.put(cell(key, name).replace("$", ""), None, "optional", refs.AS_TYPED)
+        page.put("H%d" % r, None, "optional")
+        page.put("I%d" % r, None, "optional", refs.AS_TYPED)
         page.put("J%d" % r, None, "optional", DATE)
         put("note", "note")
         for name in NAMES:
             put(name, "working")
-        page.height(r, {"model": 58, "region": 46}.get(kind, 32))
+        page.height(r, 58 if kind in ("model", "region") else 46 if key in ("meter", "disclosure") else 32)
         ref = "C%d" % r
         if kind == "model":
             page.choose(ref, MODEL.col("model"), "Choose a model from the list, or leave the cell blank.", "New model")
@@ -308,6 +308,7 @@ def _levers(page):
     rule = DataValidation(type="date", operator="between", formula1="36526", formula2="109574", allow_blank=True)
     page._rule(rule, "Enter a date, for example 30 June 2027.", "Review date", "When you will check whether the target is reached.")
     rule.add("J%d:J%d" % (FIRST, LAST))
+    page.hint("I%d:I%d" % (FIRST, LAST), "Target", "For example: -20% by June. The cell keeps what you type, so it calculates no formula.")
 
 
 def _plan(page):
@@ -355,11 +356,14 @@ def _plan(page):
     page.put("D%d" % r["grade"], None, "result")
     page.grades("B%d:C%d" % (r["grade"], r["grade"]))
     page.digits("B%d:C%d" % (r["energy_month"], r["carbon"]))
+    # Without the name of this sheet, a copy of it speaks of its own measures.
+    here = lambda formula: formula.replace(refs.MITIGATION + "!", "")
     page.merged("E%d" % r["energy_month"], "K%d" % r["grade"], (
         '=IF({idle}=0,"",IF({idle}=1,"1 chosen measure is left out.",{idle}&" chosen measures are left out.")&" The column Note says why. ")&IF({conflict},"Two chosen measures change the model. Only one new model fits into a plan: keep one of the two.",IF(SUM({all})=0,'
-        '"No measure is part of the plan yet, so both columns are the same.","The measures are calculated together, so this can be less than the sum of '
-        'the single effects."&IF({size},""," The size of one of them is not known, so only the direction is shown.")))').format(
-        conflict=conflict, idle=IDLE, all=column("counts"), size=size("carbon")), "note")
+        '"No measure is part of the plan yet, so both columns are the same.",IF({sized}=0,"The effect of the chosen measures is not calculated, so both columns are the same.",'
+        '"The measures with a calculated effect are taken together, so this can be less than the sum of '
+        'the single effects."&IF({size},""," The size of one of them is not known, so only the direction is shown."))))').format(
+        conflict=conflict, idle=here(IDLE), all=here(column("counts")), sized="+".join(count(m) for m in SETS), size=size("carbon")), "note")
 
 
 def _facts(page):
@@ -373,11 +377,9 @@ def _facts(page):
         r = FACT_ROW[lever["id"]]
         values = ["%d. %s" % (lever["rank"], lever["short"]), lever["lever"], lever["who"], lever["acts_on"],
                   EVIDENCE[lever["evidence_type"]], lever["effect"], lever["evidence"]]
-        texts = []
         for (a, b, _), value in zip(spans, values):
             page.merged("%s%d" % (a, r), "%s%d" % (b, r), value, "data_name" if a == "A" else "data")
-            texts.append((value, sum(WIDTHS[ord(a) - 65:ord(b) - 64])))
-        page.fit(r, texts, size=10)
+        page.height(r, 17)
     page.merged("A%d" % END, "K%d" % END, (
         "Measured: the effect comes from published measurements. Modelled: it follows from the equations of GAIA. Direction only: no effect "
         "size has a recorded source. Better evidence: the measure saves nothing and narrows the bounds. Manufacturer figure: from the maker of "

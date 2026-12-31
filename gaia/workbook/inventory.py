@@ -20,12 +20,12 @@ NOT_STATED = "Not stated"
 
 # key, header, width, kind of cell, number format
 INPUTS = [
-    ("name", "Use case", 28, "input", refs.AS_TYPED),
+    ("name", "Use case", 34, "input", None),
     ("model", "Model", 25, "input", None),
     ("task", "Task class", 17, "input", None),
-    ("tokens_in", "Input tokens per request", 11, "optional_num", WHOLE),
-    ("tokens_out", "Output tokens per request", 11, "optional_num", WHOLE),
-    ("requests", "Requests per month", 13, "input_num", WHOLE),
+    ("tokens_in", "Input tokens per request", 15, "optional_num", WHOLE),
+    ("tokens_out", "Output tokens per request", 15, "optional_num", WHOLE),
+    ("requests", "Requests per month", 18, "input_num", WHOLE),
     ("deployment", "Deployment", 17, "optional", None),
     ("region", "Region", 18, "input", None),
     ("facility", "Facility", 23, "input", None),
@@ -53,7 +53,7 @@ RESULTS = [
     ("grades", "Grade, low to high", 11, "result_text", None),
     ("flag", "Fit for purpose", 13, "result_text", None),
     ("tier", "Evidence tier", 10, "result_text", None),
-    ("points", "Points to check", 36, "note", None),
+    ("points", "Points to check", 54, "note", None),
 ]
 WORKING = ["ok", "number", "dash", "pos_model", "pos_task", "pos_region", "pos_facility", "pos_deployment",
            "called", "dry", "no_market", "no_proof", "hidden", "too_long", "path", "t_in", "t_out", "c_share", "share_m", "e_out", "f_low", "f_high", "pue", "wue", "ci", "ewif",
@@ -252,12 +252,14 @@ def _total(page):
     left_out = lines.left_out(status, _here("model"))
     page.put("A%d" % r, '="Total: "&{0}&IF({0}=1," use case"," use cases")'.format(count), "result_strong")
     page.ws["A%d" % r].alignment = page.ws["A%d" % (r + 1)].alignment.copy(horizontal="left")
-    page.merged("B%d" % r, "%s%d" % (COLUMN["evidence"], r), (
+    page.merged("B%d" % r, "%s%d" % (COLUMN["facility"], r), (
         '=IF({left}=0,"No row is left out because of a problem.",IF({left}=1,"1 row is",{left}&" rows are")&" left out of the totals. '
         'The column Status says what to correct.")&{lost}&{example}').format(
         left=left_out, count=count, example=lines.examples_left_out(status),
         lost=lines.without_status(status, _here("model"))), "status")
-    page.alert("B%d:%s%d" % (r, COLUMN["evidence"], r), "%s>0" % left_out)
+    page.alert("B%d:%s%d" % (r, COLUMN["facility"], r), "%s>0" % left_out)
+    for key in ("cache", "adder", "market_ci", "necessity", "right_sizing", "token_discipline", "evidence"):
+        page.put("%s%d" % (COLUMN[key], r), None, "result")
     page.put("%s%d" % (COLUMN["status"], r), "Totals per month", "label_strong")
     page.put("%s%d" % (COLUMN["energy"], r), None, "result")
     for key in ("e_low", "e_mid", "e_high", "c_low", "c_mid", "c_high", "embodied", "water"):
@@ -290,7 +292,7 @@ def _breakdown(page):
             page.put("B%d" % i, words, "note")
             for column, (value, fmt) in zip("CDEF", values):
                 page.put("%s%d" % (column, i), value, "result", fmt)
-            page.fit(i, [(words, page.widths[1])], least=16, size=10)
+            page.height(i, 16)
         return start + len(rows) + 2
 
     tier = [(t, TIER[t], [("=COUNTIFS(%s,1,%s,$A{r})" % (ok, _here("tier")), WHOLE),

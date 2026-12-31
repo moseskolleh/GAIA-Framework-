@@ -232,9 +232,10 @@ def defaults(checks, spec):
     spec.spans("4.4", "the off-site water factor", float(world["ewif_low"]), float(world["ewif_high"]))
 
     # "30 to 708 g CO2e/kWh": the range across the regions, wherever it is written.
+    # DECISIONS.md keeps the numbers of the day of a decision.
     known = [float(r["ci_location_gco2_kwh"]) for r in regions if r is not world]
     said = 0
-    for name in ("FRAMEWORK.md", "README.md", "COMPARISON.md", "DECISIONS.md"):
+    for name in ("FRAMEWORK.md", "README.md", "COMPARISON.md"):
         for low, high in re.findall(r"(?<![\d.])(\d+)" + TO + r"(\d+)\s*g(?:rams)?\b", plain(read_text(name))):
             said += 1
             checks("%s: the range of the grids" % name, (float(low), float(high)) == (min(known), max(known)),

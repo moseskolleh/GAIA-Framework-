@@ -1,7 +1,7 @@
 /* The numbers on the page equal the engine, and every view that shows a number
    shows the same one. The expected values come from tests/page_logic.js. */
 "use strict";
-const { WORLD, assert, assertValid, check, linkOf, logic, make, sameAmount, says, stored } = require("./lib.js");
+const { FIRST, assert, assertValid, check, linkOf, logic, make, sameAmount, says, stored } = require("./lib.js");
 const { generator } = require("../fixtures/random.js");
 
 const { D } = logic;
@@ -45,7 +45,7 @@ for (const [name, use] of CASES) {
     const { page, at, go, press, table, text } = tab;
     /* ---- Estimate */
     says(await text("#estimate-result .verdict"), new RegExp("^Grade " + e.result.grade + " .*Energy grade " + e.result.grade + " " + g.name.replace("/", "\\/") + " class, "
-      + (e.grade_low === e.grade_high ? "at both bounds" : "between " + e.grade_low + " and " + e.grade_high + " within the bounds") + "\\. " + e.config.model.tier + " "));
+      + (e.grade_low === e.grade_high ? "at both bounds" : "between " + e.grade_low + " and " + e.grade_high + " within the bounds") + "\\. " + e.config.model.tier + " " + logic.TIER_NAME[e.config.model.tier] + (e.config.model.anchored ? ", class placeholder$" : "$")));
     says(await text("#estimate-result .guidance"), new RegExp("^" + (e.guidance + ". " + (logic.reviewWords(use) || (e.flag === "F0" && "AB".includes(e.result.grade) ? "Set a review date" : ""))).trim().replace(/[.?]/g, "\\$&") + "$"));
     for (const [period, months] of [["month", 1], ["year", 12]]) {
       await at("period-" + period).check();
@@ -115,10 +115,12 @@ check("the detail under an estimate adds up", { hash: linkOf(OWN_ALL) }, async (
   assert.equal(row("Market-based carbon factor")[1], "12.5 g CO₂e/kWh"); assert.equal(row("Embodied share")[1], "30%");
 });
 
-check("the estimate that 2.3.0 opened with shows these numbers", { hash: linkOf(make(WORLD)) }, async ({ text, table, texts }) => {
+check("the estimate that 2.3.0 opened with shows these numbers", { hash: linkOf(make(FIRST)) }, async ({ text, table, texts }) => {
   assert.deepEqual((await table("#estimate-result .figures")).slice(1), [["Energy", "0.126 Wh 0.042 to 0.38 Wh", "1.26 kWh 0.42 to 3.8 kWh"], ["Carbon location-based", "59.6 mg CO₂e 20 to 180 mg CO₂e", "0.596 kg CO₂e 0.2 to 1.8 kg CO₂e"], ["Water on and off site", "0.357 mL 0.12 to 1.1 mL", "3.57 L 1.2 to 11 L"]]);
-  says(await text("#estimate-result"), /^Grade A Energy grade A Standard class, between A and B within the bounds\. T4 Modelled, class placeholder /);
+  says(await text("#estimate-result"), /^Grade A Energy grade A Standard class, between A and B within the bounds\. T4 Modelled /);
   assert.deepEqual(await texts("#estimate-more .parts-head b"), ["1.26 kWh", "0.745 kg CO₂e", "3.57 L"]);
+  assert.deepEqual((await table("#estimate-more .scroll[aria-label='Results per functional unit']")).slice(1), [["1 request", "0.126 Wh", "59.6 mg CO₂e", "0.357 mL", "74.5 mg CO₂e"], ["1 million output tokens", "420 Wh", "199 g CO₂e", "1.19 L", "248 g CO₂e"],
+    ["1 month", "1.26 kWh", "0.596 kg CO₂e", "3.57 L", "0.745 kg CO₂e"], ["1 year", "15.1 kWh", "7.15 kg CO₂e", "42.8 L", "8.94 kg CO₂e"]], "a month has the units of the card above");
   assert.equal(await text("#estimate-more .odds + p"), "A 90%, B 10%.");
 });
 
@@ -128,7 +130,7 @@ check("an unknown region shows the same request on the cleanest and on the dirti
   [[1, Math.min(...ci)], [3, Math.max(...ci)]].forEach(([i, want]) => { assert.equal(logic.REGION_ROW[said[i + 1]].ci, want); sameAmount(said[i], wh * want / 1000, said[i + 1]); });
 });
 
-check("the grade does not depend on the number of requests", { hash: linkOf(make(Object.assign({}, WORLD, { requests: 0 }))) }, async ({ type, text, table, messages, go }) => {
+check("the grade does not depend on the number of requests", { hash: linkOf(make(Object.assign({}, FIRST, { requests: 0 }))) }, async ({ type, text, table, messages, go }) => {
   says(await text("#estimate-result"), /Energy grade A/);
   assert.deepEqual((await table("#estimate-result .figures")).slice(1).map(r => r[2]), ["0 kWh 0 to 0 kWh", "0 kg CO₂e 0 to 0 kg CO₂e", "0 L 0 to 0 L"]);
   for (const typed of ["-5", ""]) {

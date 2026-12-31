@@ -92,7 +92,7 @@ def _steps(page, r):
         page.put("A%d" % r, "%d. %s" % (i, title), "label_strong")
         page.link("B%d" % r, sheet, sheet, kind="label")
         page.merged("C%d" % r, "D%d" % r, words, "label")
-        page.fit(r, [(words, 84)], least=20)
+        page.height(r, 20)
     return r + 1
 
 
@@ -115,7 +115,7 @@ def _sheets(page, r):
             page.put("A%d" % r, group if i == 0 else None, "label_strong")
             page.link("B%d" % r, sheet, sheet, kind="label")
             page.merged("C%d" % r, "D%d" % r, words, "label")
-            page.fit(r, [(words, 84)], least=18)
+            page.height(r, 18)
     return r + 1
 
 
@@ -134,7 +134,7 @@ def _notes(page, r):
         r += 1
         page.put("A%d" % r, title, "label_strong")
         page.merged("B%d" % r, "D%d" % r, words, "label")
-        page.fit(r, [(words, 108)], least=20)
+        page.height(r, 20)
     return r + 1
 
 
@@ -145,7 +145,7 @@ def _terms(page, r):
         r += 1
         page.put("A%d" % r, terms[key]["term"], "label_strong")
         page.merged("B%d" % r, "D%d" % r, terms[key]["text"], "label")
-        page.fit(r, [(terms[key]["text"], 108)], least=20)
+        page.height(r, 20)
     r += 1
     page.link("A%d" % r, "All terms stand on the sheet Glossary", refs.GLOSSARY)
     return r + 1

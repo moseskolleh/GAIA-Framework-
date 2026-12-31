@@ -29,7 +29,7 @@ missing.
 | **Constants written as literals** | None in the calculations. The 15 constants stand in `data/constants.csv`. A test searches the code for typed copies of the four whose value cannot mean anything else. |
 | **What the tool sees** | Workloads the user types in, and usage exports loaded in the browser. The import has been tested with constructed files, not with a real export. |
 | **Engine agreement** | The Python reference, the JavaScript engine and the Excel formulas agree. Each run compares them on 230 published vectors and every row of the tables, and Python with JavaScript on 10,000 random use cases. |
-| **Web page** | About 340 KB, one file, no external requests |
+| **Web page** | About 349 KB, one file, no external requests |
 
 **How to read this.** The engineering is ahead of the evidence. The method
 enforces its own rules: the build refuses bad data and three engines
@@ -258,12 +258,12 @@ text, compare the dumps, and fail on any difference.
 - axe-core finds no serious accessibility violations. axe is a CI-only
   dependency and is not shipped in the page.
 - The page is under a weight budget of 350 KB (263 KB in 2.2.0, about
-  340 KB in 2.3.0).
+  349 KB in 2.3.0).
 
 **Done when.** Breaking any one of those fails the build.
 
 #### 0.8 Split `gaia.js` into modules · M
-**Status.** Shipped in 2.3.0: 24 files in `web/js`, and a test keeps every
+**Status.** Shipped in 2.3.0 as the modules in `web/js`, and a test keeps every
 source file below 600 lines. The page was redesigned in the same release, so it was not compared with
 the old page as this step foresaw. Links and portfolios of 2.2.0 still open.
 

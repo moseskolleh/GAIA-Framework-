@@ -4,7 +4,6 @@ One Page object per sheet. The sheet modules say what a cell holds and what kind
 of cell it is, and never touch a font, a border or a print setting themselves.
 """
 
-import math
 import re
 from copy import copy
 
@@ -12,7 +11,7 @@ from openpyxl.formatting.rule import Rule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Protection, Side
 from openpyxl.styles.differential import DifferentialStyle
 from openpyxl.styles.numbers import NumberFormat
-from openpyxl.utils import get_column_letter
+from openpyxl.utils import get_column_letter, range_boundaries
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.hyperlink import Hyperlink
 from openpyxl.worksheet.pagebreak import Break
@@ -20,7 +19,7 @@ from openpyxl.worksheet.pagebreak import Break
 from .. import tables
 
 INK, SOFT, GREEN, LINE, FIELD = "141B17", "48544D", "0E6B48", "D2D4CA", "858C83"
-INPUT, OPTIONAL, RESULT, NOTE, HEAD, PAPER = "FFF6D6", "FFFCF0", "E9F2EC", "F4F4EF", "D7E8DF", "FFFFFF"
+INPUT, OPTIONAL, RESULT, NOTE, HEAD = "FFF6D6", "FFFCF0", "E9F2EC", "F4F4EF", "D7E8DF"
 BAD, BAD_FILL, WARN, WARN_FILL = "A51F1A", "F9E8E6", "7D5F10", "F8F0D8"
 # White letters on these reach a contrast of 4.5:1 or more. Same as the web page.
 GRADE_FILL = {"A": "0D6B3E", "B": "437F20", "C": "8A6608", "D": "A84F0D", "E": "A51F1A"}
@@ -54,7 +53,7 @@ def _fill(color):
 
 # Three significant figures at any size, as in web/js/format.js: the format for
 # every size that NUMBER does not already show that way. Each needs its own id.
-SIZES = (("ABS({0})>=1000000000", "0.00E+00"), ("{0}=0", "0"), ("ABS({0})<0.0001", "0.00E+00"),
+SIZES = (("{0}=0", "0"), ("ABS({0})<0.0001", "0.00E+00"),
          ("ABS({0})<0.001", "0.000000"), ("ABS({0})<0.01", "0.00000"), ("ABS({0})<0.1", "0.0000"),
          ("ABS({0})<1", "0.000"), ("AND(ABS({0})>=10,ABS({0})<100)", "0.0"))
 CODES = {code: i for i, code in enumerate(sorted({c for _, c in SIZES}), 300)}
@@ -114,10 +113,31 @@ def quoted(sheet):
     return sheet if re.fullmatch(r"[A-Za-z_]+", sheet) else "'%s'" % sheet
 
 
-def lines_needed(text, width, size=11):
-    """How many lines a text takes in a column of `width` characters."""
-    per_line = max(4.0, (width - 1.5) * 1.08 * 11 / size - 1)
-    return sum(max(1, math.ceil(len(part) / per_line)) for part in str(text).split("\n"))
+# The widths of the letters of Calibri as a share of their size. Each group has the
+# width of its widest letter.
+LETTERS = {c: width for width, group in (
+    (0.24, "ijl' "), (0.27, "I,.:;’·"), (0.32, "Jf-()[]{}"), (0.35, "rt!`²³₂"), (0.4, 'sz"/\\'), (0.43, "cxL“”"),
+    (0.46, "kvyFS|?"), (0.48, "agZ"), (0.5, "eETY#*+<=>^_~–≥≤×§"), (0.51, "0123456789$€"), (0.53, "bdhnopquCKPX"),
+    (0.58, "ABRV"), (0.65, "DGHNU"), (0.69, "OQ&"), (0.73, "w%"), (0.8, "m"), (0.91, "MW@→")) for c in group}
+LINE_HEIGHT = {9: 12, 10: 12.75, 11: 15, 12: 15.75, 13: 17.25}     # in points, by the size of the letters
+
+
+def lines_needed(text, width, size=11, bold=False, indent=1):
+    """How many lines a text takes in a column of `width` digits. Words stay whole. A little of
+    the column stays free, because every program draws the letters a little differently."""
+    letter = size * 96 / 72 * (1.03 if bold else 1)
+    room = max(1.0, (width * 7 - 5 - 9 * indent) * 0.96 / letter)
+    lines = 0
+    for part in str(text).split("\n"):
+        lines, used = lines + 1, 0.0
+        for word in part.split(" "):
+            need = sum(LETTERS.get(c, 0.6) for c in word)
+            if used and used + LETTERS[" "] + need > room:
+                lines, used = lines + 1, 0.0
+            used += need + (LETTERS[" "] if used else 0)
+            while used > room:              # a word that is longer than a line
+                lines, used = lines + 1, used - room
+    return lines
 
 
 class Page:
@@ -188,12 +208,26 @@ class Page:
         return c
 
     def height(self, r, points):
+        """The least height of a row. `finish` raises it where a text needs more. What a formula
+        will say is not known there, so its row gets the height for the longest text here."""
         self.ws.row_dimensions[r].height = points
 
-    def fit(self, r, texts, least=15, most=409, size=11):
-        """The height a row needs for its texts: [(text, width of its cell)]."""
-        need = max([lines_needed(t, w, size) for t, w in texts if t] or [1])
-        self.height(r, min(most, max(least, need * (size * 1.36) + 3)))
+    def _make_room(self):
+        """No fixed text is cut: raises every row that is too low for one of its texts."""
+        joined = {(area.min_row, area.min_col): area for area in self.ws.merged_cells.ranges}
+        rows = self.ws.row_dimensions
+        for line in self.ws.iter_rows():
+            for cell in line:
+                words, look = cell.value, cell.alignment
+                if not isinstance(words, str) or words.startswith("=") or not look.wrap_text:
+                    continue
+                area = joined.get((cell.row, cell.column))
+                first, last, end = (area.min_col, area.max_col, area.max_row) if area else (cell.column, cell.column, cell.row)
+                need = LINE_HEIGHT[int(cell.font.size)] * lines_needed(
+                    words, sum(self.widths[first - 1:last]), cell.font.size, cell.font.bold, look.indent)
+                need -= sum(rows[r].height or 15 for r in range(cell.row, end))
+                if need > (rows[end].height or 15) + 0.5:
+                    self.height(end, min(409, need + 3))
 
     def heading(self, text, note="", last="F", back=True, height=30):
         """Title in row 1, version and links in row 2, one note in row 3."""
@@ -228,21 +262,32 @@ class Page:
             self.limits[key] = rule
         self.limits[key].add(ref)
 
+    def hint(self, ref, title, prompt):
+        """A message beside a cell that takes any text."""
+        rule = DataValidation(allow_blank=True)
+        self._rule(rule, None, title, prompt)
+        rule.add(ref)
+
     def _rule(self, rule, problem, title, prompt):
-        rule.showErrorMessage, rule.errorStyle = True, "stop"
-        rule.errorTitle, rule.error = title[:32], problem
+        if problem:
+            rule.showErrorMessage, rule.errorStyle = True, "stop"
+            rule.errorTitle, rule.error = title[:32], problem
         if prompt:
             rule.showInputMessage, rule.promptTitle, rule.prompt = True, title[:32], prompt
-        for text in (problem, prompt or ""):
+        for text in (problem or "", prompt or ""):
             if len(text) > 255:
                 raise ValueError("a validation message is longer than Excel allows: " + text)
         self.ws.add_data_validation(rule)
 
     # ------------------------------------------------- conditional looks
     def digits(self, area):
-        """Three significant figures at any size."""
+        """Three significant figures at any size. A number that is wider than its column would
+        show as ####, so from that size on, and from a billion, it stands as a power of ten."""
         first = area.split()[0].split(":")[0]
-        for test, code in SIZES:
+        columns = {c for part in area.split() for a, _, b, _ in [range_boundaries(part)] for c in range(a, b + 1)}
+        room = min(self.widths[c - 1] for c in columns) * 7 - 14
+        places = max(n for n in range(1, 10) if (0.507 * n + 0.25 * ((n - 1) // 3)) * 11 * 96 / 72 <= room)
+        for test, code in (("ABS({0})>=%d" % 10 ** places, "0.00E+00"),) + SIZES:
             self._when(area, "IF(ISNUMBER({0}),%s,FALSE)".format(first) % test.format(first),
                        DifferentialStyle(numFmt=NumberFormat(numFmtId=CODES[code], formatCode=code)), stop=True)
 
@@ -271,6 +316,7 @@ class Page:
                table=None, wide=1, tall=0, breaks=(), header=None):
         """`header` is the title at the top of every printed page. A sheet that is
         two pages wide needs it, because column A repeats and would cut the title."""
+        self._make_room()
         ws = self.ws
         ws.page_setup.paperSize = ws.PAPERSIZE_A4
         ws.page_setup.orientation = "landscape" if landscape else "portrait"

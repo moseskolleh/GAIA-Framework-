@@ -1,7 +1,7 @@
 /* What has to fit: windows of every size, wide and large fonts, wide text
    spacing and paper. */
 "use strict";
-const { ADDRESS, PHONE, VIEWS, assert, check, linkOf, logic, make, says, stored } = require("./lib.js");
+const { ADDRESS, PHONE, SMALLER, VIEWS, assert, check, linkOf, logic, make, says, stored } = require("./lib.js");
 
 const LIST = [
   make({ name: "Support bot", requests: 420000, market_ci: 412.5, plan: { clean_region: "Norway", cache: 0.6, meter: true }, owner: "Platform team", review: "2027-03-31" }),
@@ -10,17 +10,17 @@ const LIST = [
 ];
 const STORE = Object.assign(stored(LIST), { "gaia.compare.v1": LIST.map((use, i) => ({ id: "x" + i, use })), "gaia.report.v1": { title: "Support", organisation: "Acme", prepared_by: "Platform team" } });
 /* Numbers of every length: a small one, a very large one and one with a third row. */
-const ENTRIES = [make({ requests: 1, tokens_in: 0, tokens_out: 1 }), make({ requests: 1e12, tokens_in: 9e5, tokens_out: 9e5 }), make({ model: "GPT-6 Astra", task: "R", tokens_in: 2000, tokens_out: 4000, requests: 87654321, region: "India", market_ci: 412.5 })];
+const ENTRIES = [make({ requests: 1, tokens_in: 0, tokens_out: 1 }), make({ requests: 1e12, tokens_in: 9e5, tokens_out: 9e5 }), make({ model: "GPT-6 Astra", task: "R", tokens_in: 2000, tokens_out: 4000, requests: 87654321, region: "India", market_ci: 412.5, users: 1234, requests_per_outcome: 3, plan: { clean_region: "Norway", cache: 0.6 } })];
 
 /* What is wider than the window or than the box that holds it. A box that a
-   person can scroll may hold more than it shows, but not the one with the
-   result. */
+   person can scroll may hold more than it shows, but not one with a result:
+   no scroll bar of a tablet says that a column is missing. */
 const spill = () => {
   const room = document.documentElement.clientWidth, view = document.querySelector(".view:not([hidden])"), out = new Set(), say = (what, n, a, b) => out.add(what + " " + (n.innerText || "").slice(0, 40).replace(/\s+/g, " ") + ": " + Math.round(a) + " in " + Math.round(b));
   if (document.documentElement.scrollWidth > room) out.add("the page: " + document.documentElement.scrollWidth + " in " + room);
   view.querySelectorAll(".card, .group, .choice, .btn, .document, .callout, .field").forEach(n => { if (n.getClientRects().length && !n.closest(".scroll") && n.scrollWidth > n.clientWidth + 1) say("box", n, n.scrollWidth, n.clientWidth); });
   document.querySelectorAll("header.site a, header.site button").forEach(n => { const r = n.getBoundingClientRect(); if (r.right > room + 1) say("header", n, r.right, room); });
-  view.querySelectorAll(".figures .scroll").forEach(n => { if (n.scrollWidth > n.clientWidth + 1) say("table", n, n.scrollWidth, n.clientWidth); });
+  view.querySelectorAll(":is(.figures, .details, .planned) .scroll").forEach(n => { if (n.scrollWidth > n.clientWidth + 1) say("table", n, n.scrollWidth, n.clientWidth); });
   view.querySelectorAll(".figures td").forEach(n => { const text = document.createRange(), box = n.getBoundingClientRect(); text.selectNodeContents(n); const r = text.getBoundingClientRect(); if (r.width && (r.right > box.right + 1 || r.left < box.left - 1)) say("number", n, r.width, box.width); });
   return Array.from(out);
 };
@@ -92,6 +92,25 @@ check("no word and no number of the result is broken on a small phone", { size: 
   }
 });
 
+check("a date is never broken at its strokes", { size: [320, 700], store: STORE, touch: true }, async ({ page, visit, settled }) => {
+  const dates = () => {
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), out = [];
+    document.querySelectorAll(".view:not([hidden]) details").forEach(d => { d.open = true; });
+    for (let n; (n = walk.nextNode());) for (const m of n.parentNode.checkVisibility() ? n.data.matchAll(/\d{4}-\d\d-\d\d/g) : []) {
+      const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + 10);
+      out.push([new Set(Array.from(r.getClientRects(), q => Math.round(q.top))).size, n.parentNode.parentNode.innerText.slice(0, 60)]);
+    }
+    return out;
+  };
+  for (const width of [320, 336, 352, 368, 384, 400, 416]) {
+    await page.setViewportSize({ width, height: 700 });
+    for (const view of ["portfolio", "estimate", "report"]) {
+      await visit("#" + view); await settled(); const found = await page.evaluate(dates);
+      assert.ok(found.length > 1, view + ": dates in sight"); assert.deepEqual(found.filter(d => d[0] > 1), [], view + " at " + width + " px");
+    }
+  }
+});
+
 check("an example in an empty field can be read to its end on a small phone, also in a wide font", { size: [360, 780], touch: true }, async ({ page, go }) => {
   await page.addStyleTag({ content: WIDE });
   for (const view of ["estimate", "act", "report", "models"]) {
@@ -140,6 +159,17 @@ check("in a low window the way to an own figure stays in sight, and never covers
     for (let i = 0; i < 25; i++) { assert.deepEqual(await seen(), { foot: true, focus: true }, width + " x " + height + ", step " + i); await page.keyboard.press("ArrowDown"); }
     await page.keyboard.press("Escape");
   }
+});
+
+check("a button that opens the list of models looks like the lists beside it", { store: STORE }, async ({ page, go, press }) => {
+  const arrows = () => page.evaluate(() => Array.from(document.querySelectorAll(".cellbtn")).filter(n => n.checkVisibility()).map(n => {
+    const box = n.getBoundingClientRect(), arrow = n.querySelector(":scope > svg.icon"), a = arrow && arrow.getBoundingClientRect();
+    return a && a.width > 10 && box.right - a.right < 16 && a.top >= box.top && a.bottom <= box.bottom && n.firstChild.getBoundingClientRect().right <= a.left && box.height >= 40;
+  }));
+  await go("compare"); assert.deepEqual(await arrows(), LIST.map(() => true), "one in each option");
+  await go("act"); await page.locator("[data-key=take-right_size]").check(); assert.ok((await arrows()).length && (await arrows()).every(Boolean), "on Act");
+  await go("portfolio"); await press("Import"); await page.locator("#import-text").fill("model,requests,input_tokens,output_tokens\ngpt-5.6-terra,100,50000,30000\nmy-own-model,10,5000,3000\n");
+  await page.locator("dialog .cellbtn").nth(1).waitFor(); assert.deepEqual(await arrows(), [true, true], "in the import");
 });
 
 check("on a phone a model name in the list has the whole width", { size: [320, 640] }, async ({ page, press }) => {
@@ -196,13 +226,38 @@ check("the button with the chosen model shows every name whole", {}, async ({ pa
   }
 });
 
+const FEW = [make({ name: "Agent", model: "GPT-6 Astra", task: "R", tokens_in: 20000, tokens_out: 40000, requests: 9e8, region: "India" }), make({ name: "Support bot", requests: 420000 }), make({ name: "Meeting notes", requests: 9000 }), make({ name: "Translation", requests: 60000 })];
 for (const font of [16, 24, 28]) {
-  check("names and figures keep apart on a small phone with a text size of " + font + " px", { font, size: [320, 800], touch: true, store: stored([make({ name: "Agent", model: "GPT-6 Astra", task: "R", tokens_in: 20000, tokens_out: 40000, requests: 9e8, region: "India" }), make({ name: "Support bot", requests: 420000 }), make({ name: "Meeting notes", requests: 9000 }), make({ name: "Translation", requests: 60000 })]) }, async ({ page, go, settled }) => {
+  check("names and figures keep apart on a small phone with a text size of " + font + " px", { font, size: [320, 800], touch: true, store: Object.assign(stored(FEW), { "gaia.compare.v1": [{ id: "x1", use: make({ model: SMALLER }) }] }) }, async ({ page, go, settled }) => {
     for (const width of [320, 344, 360, 390, 430]) {
       const where = " at " + width + " px"; await page.setViewportSize({ width, height: 800 });
-      await go("portfolio"); await settled(); assert.deepEqual([await broken(page, ".shares .name"), await page.evaluate(clash, [".shares li", ".name", ".v"])], [[], []], "Where the carbon is" + where);
+      await go("portfolio"); await settled(); assert.deepEqual([await broken(page, ".shares .name, .todo li, .facts3"), await page.evaluate(clash, [".shares li", ".name", ".v"])], [[], []], "the lists of the portfolio" + where);
+      await go("estimate"); await settled(); assert.deepEqual(await broken(page, ".savings li"), [], "What would change the most" + where);
+      await go("compare"); await settled(); assert.deepEqual(await broken(page, "#compare-chart .irow"), [], "the chart of Compare" + where);
       await go("models"); await settled(); assert.equal(await page.locator("tr[data-model]").count(), 40);
       assert.deepEqual(await page.evaluate(clash, ["tr[data-model]", "th b, th small", "td.num b, td.num small"]), [], "the list of models" + where); assert.deepEqual(await broken(page, ".models thead"), [], "the head of the list" + where);
+      // Far down in the list the head with the buttons for sorting is still there.
+      await page.locator("tr[data-model]").nth(12).evaluate(n => { n.scrollIntoView({ block: "center" }); }); await settled();
+      assert.ok(Math.abs(await page.locator(".models thead .sort").first().evaluate(n => n.closest("th").getBoundingClientRect().top)) <= 1, "the head of the list stays in sight" + where);
+    }
+  });
+}
+
+/* What stands in one row of a box and lies on the next one. */
+const pile = selector => Array.from(document.querySelectorAll(selector)).flatMap(box => {
+  const text = n => { const r = document.createRange(); r.selectNodeContents(n); return Array.from(r.getClientRects()).filter(q => q.width && q.height); }, parts = Array.from(box.children).filter(n => n.checkVisibility());
+  return parts.slice(1).filter((n, i) => Math.max(...text(parts[i]).map(q => q.bottom), 0) > Math.min(...text(n).map(q => q.top), Infinity) + 2).map(n => n.innerText.slice(0, 30).replace(/\s+/g, " "));
+});
+for (const font of [16, 24, 28]) {
+  check("the list of models to choose from and their chart keep words and numbers whole with a text size of " + font + " px", { font, size: [320, 800] }, async ({ page, go, press, settled }) => {
+    for (const css of ["", WIDE]) {
+      if (css) await page.addStyleTag({ content: css });
+      for (const width of [320, 340, 360, 390, 480, 700, 1000, 1280]) {
+        const where = "at " + width + " px" + (css && " in a wide font"); await page.setViewportSize({ width, height: 800 });
+        await go("models"); await settled(); assert.deepEqual(await broken(page, ".strip .name, .mdot.shared"), [], "the chart " + where);
+        assert.ok(await page.locator(".strip .mdot.shared").count() > 0); if (width > 480) continue;
+        await go("estimate"); await press("model"); await settled(); assert.deepEqual(await page.evaluate(pile, "dialog .sheet-body"), [], "the dialog " + where); await page.keyboard.press("Escape");
+      }
     }
   });
 }
@@ -244,6 +299,8 @@ check("paper keeps the names, leaves out what can only be pressed, and says wher
     assert.deepEqual(await page.locator("main .btn:visible, main .x:visible, header.site:visible, #minibar:visible, .toasts:visible").allInnerTexts(), [], view + " prints no control");
     says(await text("#imprint"), new RegExp("^GAIA " + logic.D.version.replace(/\./g, "\\.") + " of " + logic.D.version_date + "\\. Printed on \\d{4}-\\d\\d-\\d\\d\\. " + ADDRESS + "#" + view + (view === "compare" ? "&s=.*&s=" : view === "estimate" ? "&m=" : "$")));
     assert.equal(await page.locator("main details:not(.menu):not([open]):visible").count(), 0, view + " prints what a detail holds");
+    // A browser prints no background unless the page asks for it. Bars, dots and the squares of a legend are backgrounds.
+    assert.deepEqual(await page.evaluate(() => Array.from(document.querySelectorAll("main *")).filter(n => { const c = getComputedStyle(n), r = n.getBoundingClientRect(); return r.width && r.height && n.checkVisibility() && !/, 0\)|\(255, 255, 255\)/.test(c.backgroundColor) && (!(n.innerText || "").trim() || n.matches(".changed")) && c.printColorAdjust !== "exact"; }).map(n => n.tagName + "." + n.className)), [], view + " prints every coloured mark");
     await page.evaluate(() => dispatchEvent(new Event("afterprint")));
   }
 });
@@ -281,6 +338,13 @@ check("row labels and section heads stay beside a wide comparison", { size: PHON
   await box.evaluate(n => { n.scrollLeft = 0; }); await settled(); const before = await left();
   await box.evaluate(n => { n.scrollLeft = 300; }); await settled(); assert.equal(await box.evaluate(n => n.scrollLeft), 300, "the table scrolls inside its box");
   (await left()).forEach((x, i) => assert.ok(Math.abs(x - before[i]) <= 1, "it stays at " + before[i] + ", not " + x));
+});
+
+check("the comparison stays at the options that were in sight when one of them goes or comes back", { size: PHONE, touch: true, store: STORE }, async ({ page, go, press, undo, settled }) => {
+  await go("compare"); const place = to => page.locator("#compare-body .scroll:has(.matrix)").evaluate((n, x) => { if (x !== null) n.scrollLeft = x; return [n.scrollLeft, n.scrollWidth - n.clientWidth]; }, to === undefined ? null : to);
+  await place(1e4); await settled(); const [end] = await place(); assert.ok(end > 200, "the last option is in sight: " + end);
+  await press("remove-x2"); await settled(); const [after, room] = await place(); assert.deepEqual([after, room < end], [room, true], "as far to the right as the table still goes");
+  await place(100); await undo(); await settled(); assert.equal((await place())[0], 100); await press("tip-copy"); await settled(); assert.equal((await place())[0], 100);
 });
 
 check("a menu at the foot of the result opens where there is room for it", { size: [1366, 620] }, async ({ page, settled }) => {

@@ -147,15 +147,23 @@ function check(name, o, body) {
 }
 
 /* ------------------------------------------------------- expected values */
-const make = patch => Object.assign(logic.blankUseCase(), patch);
+/* blank() is what the page opens with. make() has token counts of its own, so that
+   a test can spell them out, also when the examples of the classes change. */
+const blank = patch => Object.assign(logic.blankUseCase(), patch);
+const make = patch => blank(Object.assign({ tokens_in: 500, tokens_out: 300 }, patch));
 const linkOf = use => "#estimate&" + logic.encodeUseCase(use);
-/* The model that the page opens with, and the smaller one it suggests for it. A newer
-   model may replace any row that is current today, so a test takes the name from here. */
+/* The model that the page opens with. A newer model may replace any row that is
+   current today, and any row may get a figure of its own, so a test takes its
+   names from here. BIG is a model for which the page suggests a smaller one with
+   a percentage, which it names only where both figures are of one kind. */
 const START = logic.D.defaults.model;
-const SMALLER = logic.leversFor(logic.evaluate(make({}))).find(l => l.id === "right_size").value;
-/* The place that version 2.3.0 opens with, written out. A test that spells out a
-   result uses it, so that newer grid factors do not change what the test expects. */
-const WORLD = { region: logic.OWN, own_region: { label: "World 2024", ci: 473, ewif: 2 }, facility: logic.OWN, own_facility: { pue: 1.2, wue: 1 } };
+const smaller = model => logic.topLevers(logic.evaluate(make({ model })), 3).find(l => l.id === "right_size" && l.comparable);
+const BIG = [START].concat(logic.CURRENT.map(m => m.model)).find(smaller), SMALLER = smaller(BIG).value;
+/* The place that version 2.3.0 opens with, written out, and FIRST with its model
+   too. A test that spells out a result uses them, so that newer figures and grid
+   factors do not change what the test expects. */
+const WORLD = { region: logic.OWN, own_region: { label: "World 2024", ci: 473, ewif: 2 }, facility: logic.OWN, own_facility: { pue: 1.2, wue: 1 }, adder: 0.25 };
+const FIRST = Object.assign({ model: logic.OWN, own_model: { label: "Model of 2.3.0", e_out: 0.3, lo: 0.3 / 3, hi: 0.3 * 3, tier: "T4", source: "Class placeholder" } }, WORLD);
 const literally = words => words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const stored = uses => ({ [ROWS]: { version: 3, rows: uses.map((use, i) => ({ id: "row" + (i + 1), use })) } });
 
@@ -185,4 +193,4 @@ function assertValid(text) {
 }
 const fixture = name => path.join(__dirname, "..", "fixtures", name);
 
-module.exports = { ADDRESS, DESKTOP, PAGE, PHONE, ROOT, ROWS, SMALLER, START, VIEWS, WORLD, amounts, assert, assertValid, check, fixture, linkOf, literally, logic, make, sameAmount, says, stored };
+module.exports = { ADDRESS, BIG, DESKTOP, FIRST, PAGE, PHONE, ROOT, ROWS, SMALLER, START, VIEWS, WORLD, amounts, assert, assertValid, blank, check, fixture, linkOf, literally, logic, make, sameAmount, says, stored };

@@ -125,6 +125,7 @@ EQUIVALENT = Table(ENGINE, CONSTANT.last + 4, {
 NO_LIMIT = "no upper end"           # Reasoning has no longest typical output
 # The number format of a cell that keeps what is typed. Without it a program stores
 # -20% or 2027-01 as a number, and a formula that repeats the cell shows the number.
+# It also keeps a formula as text. So a name, which may be a formula, does not have it.
 AS_TYPED = "@"
 
 

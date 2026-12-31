@@ -165,7 +165,7 @@ def status(option):
     a, _, b = COLUMNS[option]
     # From the header to the locked row below, as inventory.col.
     area = lambda x, rows, y: "$%s$%d:$%s$%d" % (x, min(rows.values()) - 1, y, max(rows.values()) + 1)
-    tests = [("{a:ok}=0", '"Correct the Assessment first: "&{a:first_problem}'),
+    tests = [("{a:ok}=0", text("Correct the Assessment first. Its row 6 says what is wrong.")),
              ("NOT(%s)" % refs.in_place([("$B$%d" % r, "$A$%d" % r, "$B$%d" % (min(SHARED.values()) - 1)) for r in SHARED.values()]),
               text("Cells of the shared workload " + refs.CUT_HERE)),
              (refs.holds_error(area("B", SHARED, "D")), text("A cell of the shared workload " + refs.ERROR_HERE)),
@@ -288,7 +288,7 @@ def write(book):
     _changes(page)
     _notes(page)
     _working(page)
-    page.finish(area="A1:%s%d" % (NOTE, END), landscape=True, freeze="B5", breaks=(ROW["used"] - 1, ROW["results"] - 1))
+    page.finish(area="A1:%s%d" % (NOTE, END), landscape=True, freeze="B5", breaks=(ROW["used"] - 1, ROW["change"] - 1))
 
 
 def _section(page, r, title):
@@ -328,7 +328,7 @@ def _head(page, r, first, note):
         a, _, b = COLUMNS[o]
         page.merged("%s%d" % (a, r), "%s%d" % (b, r), _title(o), "head_mid")
     page.put("%s%d" % (NOTE, r), note, "head")
-    page.height(r, 30)
+    page.height(r, 47)
 
 
 def _options(page):
@@ -337,7 +337,7 @@ def _options(page):
     for o in OPTIONS:
         page.merged("%s13" % COLUMNS[o][0], "%s13" % COLUMNS[o][2], "Option %d" % o, "head_mid")
     page.put(NOTE + "13", "Blank means", "head")
-    rows = [("title", "Name of the option", refs.AS_TYPED, "Only a label."),
+    rows = [("title", "Name of the option", None, "Only a label."),
             ("model", "Model", None, "Option 1: the energy figure of the Assessment. Others: as option 1."),
             ("region", "Region", None, "Option 1: the grid values of the Assessment. Others: as option 1."),
             ("facility", "Data centre", None, "Option 1: PUE and WUE of the Assessment. Others: as option 1."),
@@ -353,10 +353,10 @@ def _options(page):
         r = OWN[key]
         page.put("A%d" % r, label, "label")
         page.put("%s%d" % (NOTE, r), note, "note")
-        page.fit(r, [(note, WIDTHS[-1])], least=18, size=10)
+        page.height(r, 32 if key == "title" else 18)
         for o in OPTIONS:
             a, _, b = COLUMNS[o]
-            kind = ("input" if key in ("model", "region", "facility") else "optional") + ("_num" if fmt and key != "title" else "")
+            kind = ("input" if key in ("model", "region", "facility") else "optional") + ("_num" if fmt else "")
             page.merged("%s%d" % (a, r), "%s%d" % (b, r), start[o].get(key), kind, fmt)
             ref = "%s%d" % (a, r)
             if key == "model":
@@ -414,7 +414,7 @@ def _results(page):
     for key, label, note, strong in RESULTS:
         page.put("A%d" % ROW[key], label, "label_strong" if strong else "label")
         page.put("%s%d" % (NOTE, ROW[key]), note, "note")
-        page.fit(ROW[key], [(note, WIDTHS[-1]), (label, WIDTHS[0])], least=17, size=11)
+        page.height(ROW[key], 17)
         for o in OPTIONS:
             _put(page, o, key, "result", NUMBER, made[o])
     page.digits("B%d:M%d" % (ROW["energy"], ROW["w_month"]))
@@ -433,11 +433,11 @@ def _changes(page):
     _head(page, r + 1, "Lower is better", "Note")
     made = {o: templates(o) for o in OPTIONS}
     words = {"d_energy": "“lower” or “higher” without a number: the size of the difference is not known. The notes below say why.",
-             "d_e_month": "The same as per request while all options have the same number of requests."}
+             "d_e_month": "The same as per request while all options have the same number of requests, and more than 0."}
     for key, label in CHANGES + [("overlap", "Do the ranges of energy per request overlap?")]:
         page.put("A%d" % ROW[key], label, "label")
         page.put("%s%d" % (NOTE, ROW[key]), words.get(key), "note")
-        page.fit(ROW[key], [(words.get(key, ""), WIDTHS[-1]), (label, WIDTHS[0])], least=17, size=10)
+        page.height(ROW[key], 17)
         for o in OPTIONS:
             if o == 1:
                 page.merged("B%d" % ROW[key], "D%d" % ROW[key], DASH, "result")
@@ -458,7 +458,7 @@ def _notes(page):
         page.put("A%d" % line, _title(o), "label")
         body = 'IF({status}="OK",IF(LEN(TRIM(%s))=0,"Nothing to note.",TRIM(%s)),IF({status}="Not used","",{status}))' % (notes(o), notes(o))
         page.merged("B%d" % line, "%s%d" % (NOTE, line), "=" + fill(body, o), "result_text")
-        page.height(line, 46)
+        page.height(line, 76)
 
 
 def _working(page):

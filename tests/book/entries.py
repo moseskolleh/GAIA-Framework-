@@ -5,7 +5,7 @@ import datetime
 from common import close, csv_rows
 
 from gaia import tables
-from gaia.workbook import assessment, chain, compare, inventory, mitigation, refs, report, usage
+from gaia.workbook import assessment, chain, compare, inventory, mitigation, reference, refs, report, usage
 from gaia.workbook.recalc import CellError
 import gaia.workbook                                # noqa: F401  sets up openpyxl
 from openpyxl.utils import get_column_letter
@@ -54,6 +54,7 @@ def references(checks):
             same(checks, "%s: header of %s" % (t.sheet, ours), words, label(t.sheet, "%s%d" % (t.letter(ours), t.head)))
         return at
 
+    same(checks, "a 0 in a table is a number, and only an empty cell becomes a dash", [0, 0.0, DASH, DASH], [reference.cell_of(x) for x in (0, 0.0, "", None)])
     at = table(refs.MODEL, "models", MODEL_COLUMNS, "model")
     order = sorted((r, x) for x, r in at.items() if x in MODELS)
     same(checks, "the class estimates come first", [m["model"] for m in tables.class_estimates()], [x for _, x in order[:4]])
@@ -170,7 +171,8 @@ def mistakes(checks):
         run = model.run({**on_assessment(unknown), **put(Z, Z.last, **home), **put(Z, Z.last - 1, **twin)})
         no_errors(checks, "own regions with %r g/kWh" % ci, run)
         ranks = [get(run, Z, "rank", r) for r in range(Z.first, Z.last + 1)]
-        same(checks, "own regions with %r g/kWh: their ranks" % ci, [1, 2], [ranks[-1], ranks[-2]])
+        cleaner = sum(r["ci"] < ci for r in REGIONS.values())
+        same(checks, "own regions with %r g/kWh: their ranks" % ci, [cleaner + 1, cleaner + 2], [ranks[-1], ranks[-2]])
         same(checks, "own regions with %r g/kWh: every rank once" % ci, list(range(1, len(REGIONS) + 3)), sorted(x for x in ranks if x != ""))
 
     # Row check OK means that the lookups find the name.

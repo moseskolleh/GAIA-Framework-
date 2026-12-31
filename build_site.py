@@ -49,10 +49,13 @@ def page_data(loaded=None):
     data.update(loaded or tables.everything())
     # When a notice applies is a rule in web/js/engine.js. The column is for people.
     data["notices"] = {key: {"text": row["text"]} for key, row in data["notices"].items()}
+    # Only the row that stands for an unknown region has a range over all of them.
+    data["regions"] = [dict(row, spread=row.get("spread")) for row in data["regions"]]
     return data
 
 
 PIECE = re.compile(r"(?<=[.:]) (?=\S)")
+SIGNS = "0123456789abcdefghijklmnopqrstuvwxyz"
 
 
 def compact(value):
@@ -60,31 +63,40 @@ def compact(value):
 
 
 def pack(data):
-    """The page data without its repetition: tables as { cols, texts, rows }.
+    """The page data without its repetition: tables as { cols, texts }, with their
+    "keys" where the rows are looked up by an id. "cols" holds the values of
+    each column.
 
-    A column whose values repeat becomes a list of its distinct values and a
-    position per row, where that is shorter. A text itself becomes a list where
-    some of its sentences stand in other texts too: a number is the place of
-    such a sentence in "pieces". unpack() in web/js/data.js reverses both.
+    A column whose values repeat becomes a list of its distinct values in
+    "texts" and a position per row, where that is shorter: one sign per row, 0
+    to 9 and then a to z, or a list of numbers when that is not enough. A text
+    itself becomes a list where some of its sentences stand in other texts too:
+    a number is the place of such a sentence in "pieces". unpack() in
+    web/js/data.js reverses both.
     """
     out = {"plain": {}, "tables": {}}
-    for name, rows in data.items():
-        if not (isinstance(rows, list) and rows and isinstance(rows[0], dict)
-                and all(r.keys() == rows[0].keys() for r in rows)):
-            out["plain"][name] = rows
+    for name, table in data.items():
+        keys = list(table) if isinstance(table, dict) else []
+        rows = [table[key] for key in keys] or table
+        if not (isinstance(rows, list) and rows and all(isinstance(r, dict) and r.keys() == rows[0].keys() for r in rows)):
+            out["plain"][name] = table
             continue
-        texts, columns = {}, []
+        texts, columns = {}, {}
         for c in rows[0]:
             values = [r[c] for r in rows]
             # By the written value: 1 and true are equal in Python, not here.
             distinct = {compact(v): v for v in values}
             at = {v: i for i, v in enumerate(distinct)}
             places, listed = [at[compact(v)] for v in values], list(distinct.values())
+            if len(listed) <= len(SIGNS):
+                places = "".join(SIGNS[p] for p in places)
             # A list in "texts" is a text in pieces, so a value that is a list stays in its row.
             if len(compact(places)) + len(compact({c: listed})) < len(compact(values)) and not any(isinstance(v, list) for v in listed):
                 texts[c], values = listed, places
-            columns.append(values)
-        out["tables"][name] = {"cols": list(rows[0]), "texts": texts, "rows": [list(cells) for cells in zip(*columns)]}
+            columns[c] = values
+        out["tables"][name] = {"cols": columns, "texts": texts}
+        if keys:
+            out["tables"][name]["keys"] = keys
     lists = [t for table in out["tables"].values() for t in table["texts"].values() if all(isinstance(v, str) for v in t)]
     often = Counter(p for texts in lists for text in texts for p in PIECE.split(text))
     pieces = out["pieces"] = [p for p, n in often.items() if n > 1 and len(p) > 12]
@@ -118,6 +130,7 @@ STYLE = re.compile(TEXT + r"|(?P<end>\s*;?\s*\}\s*)|(?P<sign>\s*[{;,]\s*)|(?P<co
 
 def squeeze_script(text):
     out, heads, head, before, last, gap, at = [], [], False, "", "", "", 0
+    const = [False]     # for each open bracket: does its statement begin with "const"?
     while at < len(text):
         match = TOKEN.match(text, at)
         kind, token = match.lastgroup, match.group(0)
@@ -130,13 +143,23 @@ def squeeze_script(text):
         if kind in ("blank", "comment"):
             gap = "\n" if "\n" in gap + token else " "
             continue
+        # "const a = 1; const b = 2;" is one statement: "const a = 1, b = 2;".
+        if token == "const" and last == ";" and const[-1]:
+            out[-1], last, gap = ",\n" if gap == "\n" else ",", ",", ""
+            continue
         # A line break can end a statement, so most of them stay. A blank stays
         # where two words, or two signs like "+ +", would grow together.
-        if gap == "\n" and last and last not in GOES_ON and token not in STILL_ON:
+        ends = gap == "\n" and last and last not in GOES_ON and token not in STILL_ON
+        const[-1] = last != "." if token == "const" else const[-1] and last != ";" and not ends
+        if ends:
             out.append("\n")
         elif gap and (re.match(r"\w\w|\+\+|--|//|\d\.", last[-1:] + token[0]) or "$" in (last[-1:], token[0])):
             out.append(" ")
         out.append(token)
+        if token in ("(", "[", "{"):
+            const.append(False)
+        elif token in (")", "]", "}") and len(const) > 1:
+            const.pop()
         # The brackets of "if (…)" are followed by a statement, not by a sign.
         if token == "(":
             heads.append(last in ("if", "while", "for"))

@@ -1,6 +1,6 @@
 /* The form of the Estimate view and the sheets that choose a model. */
 "use strict";
-const { ADDRESS, SMALLER, START, WORLD, assert, check, linkOf, literally, logic, make, sameAmount, says } = require("./lib.js");
+const { ADDRESS, BIG, FIRST, SMALLER, START, WORLD, assert, blank, check, linkOf, literally, logic, make, sameAmount, says } = require("./lib.js");
 
 const { D } = logic, ALWAYS = logic.CURRENT.filter(m => m.reasoning === "always").map(m => m.model);
 
@@ -13,18 +13,20 @@ async function choose(tab, name) {
   await sheet.waitFor({ state: "detached" });
 }
 const counts = async tab => [await tab.value("tokens_in"), await tab.value("tokens_out")];
+/* The example of a class, as the two fields and as a sentence show it. */
+const example = code => [logic.TASK_ROW[code].tin, logic.TASK_ROW[code].tout].map(logic.count), inWords = code => example(code)[0] + " in, " + example(code)[1] + " out";
 
 check("every model that always reasons brings its own class when the counts are untouched", {}, async tab => {
   assert.ok(ALWAYS.length > 0, "the table has such models");
   for (const name of ALWAYS) {
-    await tab.visit(linkOf(make({ requests: 10000 + ALWAYS.indexOf(name) })));
+    await tab.visit(linkOf(blank({ requests: 10000 + ALWAYS.indexOf(name) })));
     await tab.page.waitForFunction(q => document.querySelector('[data-key="requests"]').value === q, logic.count(10000 + ALWAYS.indexOf(name)));
     assert.ok(await tab.at("task-S").isChecked());
     await choose(tab, name);
     assert.ok(await tab.at("task-R").isChecked(), name + " opens on class R");
-    assert.deepEqual(await counts(tab), ["2,000", "4,000"], name);
-    assert.equal(await tab.toast(), name + " always reasons. The task class is now Reasoning/agentic, with 2,000 in, 4,000 out tokens.");
-    const e = logic.evaluate(make({ model: name, task: "R", tokens_in: 2000, tokens_out: 4000 }));
+    assert.deepEqual(await counts(tab), example("R"), name);
+    assert.equal(await tab.toast(), name + " always reasons. The task class is now Reasoning/agentic, with " + inWords("R") + " tokens.");
+    const e = logic.evaluate(make({ model: name, task: "R", tokens_in: logic.TASK_ROW.R.tin, tokens_out: logic.TASK_ROW.R.tout }));
     says(await tab.text("#estimate-result .verdict"), new RegExp("Energy grade " + e.result.grade + " Reasoning/agentic class"), name);
     sameAmount((await tab.table("#estimate-result .figures"))[1][1].replace(/ [\d.,]+ to .*$/, ""), e.result.energy_wh, name);
     assert.equal(await tab.page.locator("#estimate-result .callout.warn").count(), 0, name + " leaves no warning");
@@ -42,20 +44,20 @@ check("a text field that is full says so, in a place that was there before", {},
 
 check("Undo takes the model and the class back", {}, async tab => {
   await choose(tab, "GPT-6 Astra"); await tab.undo();
-  assert.deepEqual([await tab.at("task-S").isChecked(), await counts(tab)], [true, ["500", "300"]]);
+  assert.deepEqual([await tab.at("task-S").isChecked(), await counts(tab)], [true, example("S")]);
   says(await tab.text('[data-key="model"]'), new RegExp("^Model: " + literally(START) + " "));
 });
 
 check("token counts that a person typed are never replaced", {}, async tab => {
-  await tab.type("tokens_out", "350");
+  const typed = [example("S")[0], String(logic.TASK_ROW.S.tout + 50)]; await tab.type("tokens_out", typed[1]);
   await choose(tab, "GPT-6 Astra");
-  assert.deepEqual([await tab.at("task-S").isChecked(), await counts(tab)], [true, ["500", "350"]], "by a model that always reasons");
+  assert.deepEqual([await tab.at("task-S").isChecked(), await counts(tab)], [true, typed], "by a model that always reasons");
   says(await tab.text("#estimate-result .callout.warn"), /^This model always reasons, and hidden reasoning tokens use energy too\./);
-  for (const task of ["L", "H", "R", "S"]) { await tab.at("task-" + task).check(); assert.deepEqual(await counts(tab), ["500", "350"], "by the class " + task); }
-  says(await tab.text("#profile-hint"), /^Your own counts\. Use the Standard example \(500 in, 300 out\)$/);
-  await tab.press("profile"); assert.deepEqual(await counts(tab), ["500", "300"]);
-  for (const g of D.grading) { await tab.at("task-" + g.code).check(); assert.deepEqual(await counts(tab), [logic.count(g.tin), logic.count(g.tout)], "untouched counts follow the class"); }
-  await tab.at("task-S").check(); await tab.press("switch-class"); assert.deepEqual([await tab.at("task-R").isChecked(), await counts(tab)], [true, ["2,000", "4,000"]], "the offer in the warning");
+  for (const task of ["L", "H", "R", "S"]) { await tab.at("task-" + task).check(); assert.deepEqual(await counts(tab), typed, "by the class " + task); }
+  assert.equal(await tab.text("#profile-hint"), "Your own counts. Use the Standard example (" + inWords("S") + ")");
+  await tab.press("profile"); assert.deepEqual(await counts(tab), example("S"));
+  for (const g of D.grading) { await tab.at("task-" + g.code).check(); assert.deepEqual(await counts(tab), example(g.code), "untouched counts follow the class"); }
+  await tab.at("task-S").check(); await tab.press("switch-class"); assert.deepEqual([await tab.at("task-R").isChecked(), await counts(tab)], [true, example("R")], "the offer in the warning");
 });
 
 check("a request with an unusual length offers the class that fits", { hash: linkOf(make({ tokens_out: 3000 })) }, async tab => {
@@ -130,7 +132,7 @@ check("own values for the grid and the data centre start from the chosen row and
   const france = D.regions.find(r => r.region === "France"); assert.deepEqual([await value("own_region.ci"), await value("own_region.ewif")], [String(france.ci), String(france.ewif)]);
   await type("own_region.ci", "0"); await type("own_region.ewif", "0"); await at("facility").selectOption({ label: "Enter my own values" }); await type("own_facility.pue", "1"); await type("own_facility.wue", "0.5");
   const rows = await table("#estimate-result .figures");
-  says(rows[2][1], /^0 g CO₂e/); sameAmount(rows[3][1].replace(/ [\d.,]+ to .*$/, ""), 0.105 * 0.5, "water without power stations");
+  says(rows[2][1], /^0 g CO₂e/); sameAmount(rows[3][1].replace(/ [\d.,]+ to .*$/, ""), logic.evaluate(blank()).result.energy_it_wh * 0.5, "water without power stations");
   await type("own_facility.pue", "0.9"); assert.deepEqual(await messages(), ["A PUE lies between 1.0 and 10."]);
   await type("own_facility.pue", "1"); await type("own_region.ci", ""); assert.deepEqual(await messages(), ["Enter g CO₂e per kWh, from 0 to 5,000."]);
   await at("region").selectOption("Norway"); assert.deepEqual(await messages(), []);
@@ -253,10 +255,10 @@ check("the number of requests can come from the number of people", {}, async tab
   assert.equal(await tab.value("requests"), "16,000"); assert.deepEqual([(await tab.inputs()).requests, (await tab.inputs()).users], [16000, 200]);
 });
 
-check("a suggested saving can be applied and undone", { hash: linkOf(make({ region: "India", name: "Bot" })) }, async tab => {
+check("a suggested saving can be applied and undone", { hash: linkOf(make({ model: BIG, region: "India", name: "Bot" })) }, async tab => {
   const { page, press, value, text, texts, toast, undo } = tab, before = await tab.inputs(), { India, Norway } = logic.REGION_ROW;
-  const offers = await texts("#savings li"), less = ((1 - Norway.ci / India.ci) * 100).toFixed(1);
-  [new RegExp("^Cleaner grid region India .*→ Norway .*−" + literally(less) + "% carbon"), new RegExp("^Smaller model " + literally(START + " → " + SMALLER) + " −60% carbon"), /^Shorter output 300 → 150 output tokens per request −42\.9% carbon/].forEach((x, i) => says(offers[i], x));
+  const offers = await texts("#savings li"), less = (a, b) => literally(logic.pct(b / a - 1)) + " carbon", figure = name => logic.MODEL_ROW[name].e_out;
+  [new RegExp("^Cleaner grid region India .*→ Norway .*" + less(India.ci, Norway.ci)), new RegExp("^Smaller model " + literally(BIG + " → " + SMALLER + " ") + less(figure(BIG), figure(SMALLER))), /^Shorter output 300 → 150 output tokens per request −42\.9% carbon/].forEach((x, i) => says(offers[i], x));
   await press("apply-clean_region");
   assert.equal(await value("region"), "Norway"); says(await toast(), /^Cleaner grid region: India .*→ Norway.*\.$/); sameAmount((await tab.table("#estimate-result .figures"))[2][1].replace(/ [\d.,]+ to .*$/, ""), logic.evaluate(before).result.energy_wh * Norway.ci / 1000, "carbon in Norway");
   await undo(); assert.deepEqual(await tab.inputs(), before);
@@ -271,10 +273,10 @@ check("a double press on Apply does not apply two measures", { hash: linkOf(make
   assert.equal((await tab.inputs()).tokens_out, 75, "a later press is meant");
 });
 
-const HERE = make(Object.assign({ name: "FAQ bot" }, WORLD, { own_region: { label: "Our grid", ci: 30, ewif: 1.2 } }));
+const HERE = make(Object.assign({ name: "FAQ bot" }, FIRST, { own_region: { label: "Our grid", ci: 30, ewif: 1.2 } }));
 check("the summary for a mail says what the page shows", { hash: linkOf(HERE) }, async tab => {
   const text = await tab.copied(() => tab.menu("export", "Copy as text")), lines = text.split("\n");
-  assert.deepEqual(lines.slice(0, 3), ["FAQ bot: " + START + ", 10,000 requests per month, Our grid (30 g CO₂e/kWh)", "Energy 0.126 Wh (0.042 to 0.38 Wh) per request. Grade A (A to B within the bounds), fit for purpose: Not assessed.",
+  assert.deepEqual(lines.slice(0, 3), ["FAQ bot: Model of 2.3.0, 10,000 requests per month, Our grid (30 g CO₂e/kWh)", "Energy 0.126 Wh (0.042 to 0.38 Wh) per request. Grade A (A to B within the bounds), fit for purpose: Not assessed.",
     "Per month: 1.26 kWh, 37.8 g CO₂e (location-based), 2.56 L water."]);
   says(lines[3], new RegExp("^Evidence tier T4\\. GAIA " + D.version.replace(/\./g, "\\.") + ", " + ADDRESS + "#estimate&"));
   assert.deepEqual(logic.decodeUseCase(lines[3].split("#estimate&")[1]).use, HERE);

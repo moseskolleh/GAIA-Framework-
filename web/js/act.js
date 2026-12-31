@@ -26,8 +26,8 @@ function leverControl(id) {
   const kind = SETTING[id], key = "set-" + id, value = () => id in typed ? typed[id] : id in state.use.plan ? state.use.plan[id] : levers[id].value;
   const set = v => { const ok = cleanSetting(id, v); if (ok === null) { typed[id] = v; drawAct(); } else setPlan(id, ok); };
   if (kind === "model") {
-    const b = h("button.cellbtn", { type: "button", "data-key": key, onclick: () => pickModel({ title: "Which model instead?", current: value(), listed: true, onpick: p => set(p.model) }) });
-    return { node: h("div.field", null, h("div.label", null, h("b", null, "New model")), b), sync() { b.textContent = value() || "Choose"; b.setAttribute("aria-label", "New model: " + (value() || "none") + ". Change"); } };
+    const b = listButton({ "data-key": key, onclick: () => pickModel({ title: "Which model instead?", current: value(), listed: true, onpick: p => set(p.model) }) });
+    return { node: h("div.field", null, h("div.label", null, h("b", null, "New model")), b), sync() { b.firstChild.textContent = value() || "Choose"; b.setAttribute("aria-label", "New model: " + (value() || "none") + ". Change"); } };
   }
   if (kind === "region") return selectField({ key, label: "New region", get: value, set, options: REGION_CHOICES });
   if (kind === "tokens") return numberField({ key, label: "Output tokens per request", whole: true, get: value, set });

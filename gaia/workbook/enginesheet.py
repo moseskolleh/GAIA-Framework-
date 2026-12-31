@@ -21,7 +21,6 @@ CONSTANT_NAME = {
     "anchor_tiny": "Class placeholder, tiny",
 }
 WIDTHS = [42, 14, 14, 14, 21, 60, 12, 46]
-HOW = sum(WIDTHS[5:])               # the equations run over the last three columns
 
 
 ROW_KINDS = ["label", "result", "result", "result", "note"]
@@ -63,7 +62,7 @@ def write(book):
                     page.ws["%s%d" % (column, r)].alignment = page.ws["A%d" % r].alignment.copy(wrap_text=False)
             page.put("E%d" % r, unit, "note")
             _how(page, r, words)
-            page.fit(r, [(name, WIDTHS[0]), (words, HOW), (unit, WIDTHS[4])], least=16)
+            page.height(r, 16)
     _self_check(page)
     page.digits("B%d:D%d" % (first, CHAIN.self_check - 2))
     page.finish(area="A1:H%d" % (CHAIN.self_check + 8), landscape=True, freeze="B5",
@@ -94,7 +93,7 @@ def _constants(page):
         page.row(r, [name, k["low"], k["value"], k["high"], k["unit"], k["source"], k["vintage"], k["note"]],
                  ["label", "data_num", "data_num", "data_num", "data", "data", "data", "data"],
                  fmts=[None, "General", fmt, "General", None, None, None, None])
-        page.fit(r, [(name, WIDTHS[0]), (k["source"], WIDTHS[5]), (k["note"], WIDTHS[7]), (k["unit"], WIDTHS[4])], size=10)
+        page.height(r, 17)
 
 
 def _equivalents(page):
@@ -105,7 +104,7 @@ def _equivalents(page):
         page.row(r, [e["equivalent"], None, e["factor"], None, e["per_unit"]], ["label", "data_num", "data_num", "data_num", "data"],
                  fmts=[None, None, "General", None, None])
         _how(page, r, e["source"], "data")
-        page.fit(r, [(e["source"], HOW), (e["equivalent"], WIDTHS[0])], size=10)
+        page.height(r, 17)
 
 
 def _checks(page):

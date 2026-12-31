@@ -56,6 +56,7 @@
   .result .menu > div { top: auto; bottom: calc(100% + 6px); }
 }
 .details { margin-top: var(--s5); }
+@media (max-width: 64em) { .cols.details { grid-template-columns: minmax(0, 1fr); } }
 .everyday { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.75rem), 1fr)); gap: var(--s3) var(--s4); }
 .everyday li { font-size: .9rem; overflow-wrap: anywhere; }
 .everyday b { display: block; font: 600 1.35rem/1.2 var(--serif); }
@@ -116,9 +117,11 @@
 .matrix .field { gap: 2px; }
 .colactions { display: flex; gap: 4px; align-items: center; margin-top: 4px; }
 .colactions .btn { min-height: 32px; padding: 0 12px; }
-.cellbtn { display: block; width: 100%; min-height: 42px; padding: 8px 12px; border: 1px solid var(--field); border-radius: var(--r2); background: var(--surface); text-align: left; }
+.cellbtn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 42px; padding: 8px 9px 8px 12px; border: 1px solid var(--field); border-radius: var(--r2); background: var(--surface); text-align: left; }
 .cellbtn:hover { background: var(--surface-2); }
 .cellbtn small { display: block; }
+.cellbtn > span { flex: 1; min-width: 0; }
+.cellbtn .icon { color: var(--ink-3); }
 #compare-adder { margin-top: var(--s5); }
 .adder > * + * { margin-top: var(--s3); }
 .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.125rem), 1fr)); gap: var(--s2); }
@@ -211,7 +214,7 @@
 /* The area for a finger lies below all dots, so it never covers a neighbour. */
 .mdot::after { content: ""; position: absolute; z-index: -1; inset: -6px; }
 .mdot.closed { background: var(--surface); border: 2.5px solid var(--p-2); }
-.mdot.shared { width: 28px; height: 22px; margin-left: -14px; border: 2px dashed var(--ink-3); border-radius: 11px; background: var(--surface); font-size: .75rem; font-weight: 650; line-height: 1; color: var(--ink-2); }
+.mdot.shared { width: 28px; height: 22px; margin-left: -14px; border: 2px dashed var(--ink-3); border-radius: 11px; background: var(--surface); white-space: nowrap; font-size: min(.75rem, 14px); font-weight: 650; line-height: 1; color: var(--ink-2); }
 .mdot:hover, .mdot:focus-visible { box-shadow: 0 0 0 3px var(--ink); outline: 3px solid transparent; }
 .legend .mdot { position: static; margin: 0; display: inline-grid; place-items: center; flex: none; font-style: normal; }
 .legend .mdot::after { content: none; }
@@ -235,6 +238,7 @@
 @media (max-width: 22.4375em) { .models thead .num { width: 6rem; } .models td.num { white-space: normal; } }
 /* Very large text on a phone: the name has a line of its own. */
 @media (max-width: 19em) {
+  .models thead { position: sticky; top: var(--bar); z-index: 2; }
   .models, .models :is(thead, tbody), .models .detail:not([hidden]), .models .detail > td { display: block; }
   .models tr:not(.detail) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .models thead :is(.num, td) { width: auto; }
@@ -297,9 +301,15 @@
   .filters { grid-template-columns: minmax(0, 1fr); }
   .glossary { columns: 1; }
   .listhead { flex-direction: column; align-items: stretch; }
-  .srow { grid-template-columns: 3.875rem minmax(0, 1fr); gap: var(--s2); }
+  .srow { grid-template-columns: 4.5rem minmax(0, 1fr); gap: var(--s2); }
   .shares li { grid-template-columns: minmax(0, 1fr) auto; } .shares .rail { grid-column: 1 / -1; grid-row: 2; }
   .docfacts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+/* Cards beside each other: the tables in them use all the room there is. */
+@media (min-width: 43.8125em) {
+  :is(.details, .planned) table:not(.sources) :is(th, td) { padding-inline: 5px; }
+  :is(.details, .planned) table:not(.sources) tr > :first-child { padding-left: 0; }
+  :is(.details, .planned) td.num { white-space: normal; }
 }
 /* A narrow form: the name of the model has the whole width. */
 @media (max-width: 30em), (min-width: 56.3125em) and (max-width: 62em) {
@@ -311,6 +321,12 @@
 @media (max-width: 26em) {
   .figures :is(th, td):first-child { width: 4.5rem; }
   .shares li { grid-template-columns: minmax(0, 1fr); } .shares .v { text-align: left; }
+}
+/* The same for lists and charts: the figures stand below the name. */
+@media (max-width: 19em) {
+  .todo li, .savings li, .facts3, .irow { grid-template-columns: minmax(0, 1fr); }
+  .todo .v, .savings .v, .irow .v { text-align: left; } .savings .btn { justify-self: start; }
+  .irow .track, .irow .ticks { grid-row: 3; }
 }
 /* Very large text on a small screen: whole words before large numbers. */
 @media (max-width: 21.25em) {

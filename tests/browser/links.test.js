@@ -94,7 +94,7 @@ check("what was changed on another view is still there after Back", { hash: "#es
 const PLAIN = "&f=Unknown+%28API+default%29&r=Global+average&a=25&c=0&fr=---";
 check("links of 2.2 open with the same inputs", {}, async ({ page, visit, inputs, text, table, at, notice }) => {
   await visit("#m=GPT-5.6+Terra&t=S&ti=500&to=300&q=10000" + PLAIN);
-  assert.deepEqual(await inputs(), make({ model: "GPT-5.6 Terra" }));
+  assert.deepEqual(await inputs(), make({ model: "GPT-5.6 Terra", adder: 0.25 }));
   await visit("#m=Claude+Opus+5&t=H&ti=1500&to=800&q=25000&f=Hyperscale+cloud+%28typical%29&r=France&a=30&c=40&mci=41.5&fr=101");
   await page.waitForFunction(() => /Claude Opus 5/.test(document.querySelector('[data-key="model"]').innerText));
   assert.deepEqual(await inputs(), make({ model: "Claude Opus 5", task: "H", tokens_in: 1500, tokens_out: 800, requests: 25000, facility: "Hyperscale cloud (typical)", region: "France", adder: 0.3, cache: 0.4, market_ci: 41.5, frugality: [null, false, null] }));
@@ -109,7 +109,7 @@ check("links of 2.2 open with the same inputs", {}, async ({ page, visit, inputs
   says(await text("#estimate-result .callout.warn"), /^This model always reasons.* Use the Reasoning\/agentic example \(2,000 in, 4,000 out\)$/);
 });
 
-check("an old comparison link opens the comparison with its inputs", { hash: "#compare&m=Claude+Opus+5&t=H&ti=1500&to=800&q=25000&f=Hyperscale+cloud+%28typical%29&r=France&a=30&c=40" }, async ({ page, go, inputs, text }) => {
+check("an old comparison link opens the comparison with its inputs", { hash: "#compare&m=Claude+Opus+5&t=H&ti=1500&to=800&q=25000&f=Hyperscale+cloud+%28typical%29&r=France&a=30&c=40&fr=111" }, async ({ page, go, inputs, text }) => {
   await page.locator("#view-compare").waitFor();
   says(await text("#compare-body"), /Choose an alternative to begin/);
   await go("estimate");
@@ -162,7 +162,8 @@ check("a link that a mail program has changed still opens, and one that was cut 
   }
   await visit("#" + link.slice(0, link.indexOf("&q=") + 5)); await settled();
   await page.waitForFunction(() => /The end of this link is missing/.test(document.querySelector("#view-estimate .notices").innerText));
-  assert.equal((await inputs()).requests, 25);
+  // 25 is the start of 250000 and no number that anyone has typed.
+  assert.deepEqual(await inputs(), make({ name: "Search & find 5%", model: SMALLER }));
 });
 
 check("a comparison link with more alternatives than fit speaks only of those it shows", { hash: "#compare&" + Array.from({ length: 3000 }, (_, i) => "s=m%3DNobody" + i + "%26fr%3D---").join("&") }, async ({ page, notices }) => {

@@ -65,12 +65,12 @@ def methodology(book):
     def wide(r, label, words):
         page.put("A%d" % r, label, "label_strong")
         page.merged("B%d" % r, "E%d" % r, words, "label")
-        page.fit(r, [(words, sum(widths[1:])), (label, widths[0])], least=18)
+        page.height(r, 18)
         return r + 1
 
     def row(r, values, kinds, fmts=None):
         page.row(r, values, kinds, fmts=fmts)
-        page.fit(r, [(_readable(v), w) for v, w in zip(values, widths)], least=18)
+        page.height(r, 46 if values[-1].startswith("=") else 18)        # a text with numbers of the tables in it
         return r + 1
 
     r = section(5, "1. What is counted")
@@ -96,7 +96,7 @@ def methodology(book):
         r += 1
         page.row(r, [t, TIERS[t], "=" + refs.constant("band_" + t.lower()), known('%s,"%s"' % (tier, t)), None],
                  ["label_strong", "label", "result", "result", "note"], fmts=[None, None, "General", WHOLE, None])
-        page.fit(r, [(TIERS[t], widths[1])], least=32)
+        page.height(r, 32)
     page.merged("E%d" % first, "E%d" % r, (
         "The tier sets the smallest band around the central value. A row can have a wider band, never a narrower one. An open model can be metered by "
         "whoever runs it. A closed model reaches T3 through a public benchmark and T2 only through its provider."), "note")
@@ -152,7 +152,7 @@ def methodology(book):
     for i, words in enumerate(documents.limitations(), 1):
         page.put("A%d" % r, i, "label_strong")
         page.merged("B%d" % r, "E%d" % r, words, "label")
-        page.fit(r, [(words, sum(widths[1:]))], least=18)
+        page.height(r, 18)
         r += 1
 
     r = section(r + 1, "6. Sources (FRAMEWORK.md §11)")
@@ -161,17 +161,10 @@ def methodology(book):
     for group, words in documents.sources():
         page.put("A%d" % r, group if group != before else None, "label_strong")
         page.merged("B%d" % r, "E%d" % r, words, "label")
-        page.fit(r, [(words, sum(widths[1:])), (group if group != before else "", widths[0])], least=18)
+        page.height(r, 18)
         before = group
         r += 1
     page.finish(area="A1:E%d" % (r - 1), landscape=True, freeze="A5", breaks=[PLACES[n] - 1 for n in "356"])
-
-
-def _readable(value):
-    """What a formula that only joins texts will roughly look like, for the row height."""
-    if not isinstance(value, str) or not value.startswith("="):
-        return value if isinstance(value, str) else ""
-    return "".join(value.split('"')[1::2]) + " " * 24 if '"' in value else ""
 
 
 # -------------------------------------------------------- Framework Comparison
@@ -185,9 +178,8 @@ def frameworks(book):
     page.row(head, ["Framework", "Organisation", "Kind", "What it does", "Relation to GAIA"], "head")
     rows = tables.frameworks()
     for r, f in enumerate(rows, head + 1):
-        values = [f["framework"], f["org"], f["type"], f["what"], f["relation"]]
-        page.row(r, values, ["data_name"] + ["data"] * 4)
-        page.fit(r, list(zip(values, widths)), size=10)
+        page.row(r, [f["framework"], f["org"], f["type"], f["what"], f["relation"]], ["data_name"] + ["data"] * 4)
+        page.height(r, 17)
     r = head + len(rows) + 2
     page.merged("A%d" % r, "E%d" % r, "Standards GAIA builds on", "section")
     r += 1
@@ -197,7 +189,7 @@ def frameworks(book):
         r += 1
         page.put("A%d" % r, s["name"], "data_name")
         page.merged("B%d" % r, "E%d" % r, s["note"][:1].upper() + s["note"][1:], "data")
-        page.fit(r, [(s["name"], widths[0]), (s["note"], sum(widths[1:]))], size=10)
+        page.height(r, 17)
     page.finish(area="A1:E%d" % r, landscape=True, freeze="B%d" % (head + 1),
                 table="A%d:E%d" % (head, head + len(rows)))
 
@@ -253,8 +245,7 @@ def alignment(book):
     for r, a in enumerate(tables.alignment(), head + 1):
         if a["element"] not in places:
             raise SystemExit("build_workbook.py: data/alignment.csv has the element %r. Say in gaia/workbook/about.py, where(), which cell shows its output." % a["element"])
-        values = [a["framework"], a["element"], a["requirement"], a["gaia_output"]]
-        page.row(r, values, ["data_name", "data", "data", "data"])
+        page.row(r, [a["framework"], a["element"], a["requirement"], a["gaia_output"]], ["data_name", "data", "data", "data"])
         for column, target in zip("EF", places[a["element"]] + [None]):
             ref = "%s%d" % (column, r)
             if target is None:
@@ -265,7 +256,7 @@ def alignment(book):
                 sheet, cell = target.split("!")
                 cell = cell.replace("$", "")
                 page.link(ref, "%s, cell %s" % (sheet.strip("'"), cell), sheet.strip("'"), cell, kind="data")
-        page.fit(r, list(zip(values, widths)), size=10)
+        page.height(r, 17)
     end = head + len(places)
     page.finish(area="A1:F%d" % end, landscape=True, titles="%d:%d" % (head, head), freeze="B%d" % (head + 1), table="A%d:F%d" % (head, end))
 
@@ -280,7 +271,7 @@ def glossary(book):
     terms = sorted(tables.glossary().values(), key=lambda t: t["term"].lower())
     for r, t in enumerate(terms, head + 1):
         page.row(r, [t["term"], t["short"] or None, t["text"]], ["data_name", "data", "data"])
-        page.fit(r, [(t["term"], widths[0]), (t["text"], widths[2])], least=17, size=10)
+        page.height(r, 17)
     end = head + len(terms)
     page.finish(area="A1:C%d" % end, landscape=True, titles="%d:%d" % (head, head), freeze="B%d" % (head + 1), table="A%d:C%d" % (head, end))
 
@@ -296,6 +287,6 @@ def changelog(book):
     rows = documents.history()
     for r, (version, date, part, words) in enumerate(rows, head + 1):
         page.row(r, [version, date, part, words], ["data_name", "data", "data", "data"])
-        page.fit(r, [(part, widths[2]), (words, widths[3])], least=17, size=10)
+        page.height(r, 17)
     end = head + len(rows)
     page.finish(area="A1:D%d" % end, landscape=True, titles="%d:%d" % (head, head), freeze="A%d" % (head + 1), table="A%d:D%d" % (head, end))

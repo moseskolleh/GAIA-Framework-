@@ -1,6 +1,7 @@
 """Scenario Compare, the Usage Log and Mitigation."""
 
 import collections
+import csv
 import datetime
 import json
 import math
@@ -9,6 +10,8 @@ import random
 import subprocess
 
 from common import HERE
+
+from openpyxl.utils import get_column_letter
 
 from gaia import engine, tables
 from gaia.workbook import compare, mitigation, report, usage
@@ -141,6 +144,15 @@ def usages(checks, part):
         same(checks, "Usage Log: header of %s" % key, words, label("Usage Log", "%s%d" % (C[key], usage.HEAD)))
     for key, words in MONTH_HEADS.items():
         same(checks, "Usage Log: header of %s per month" % key, words, label("Usage Log", "%s%d" % (usage.MONTH_COLUMN[key], usage.MONTH_FIRST - 1)))
+    # tests/test_page_headings.js reads this sheet, saved as CSV, the way the web page does. So the example has to look like the sheet.
+    with open(os.path.join(HERE, "fixtures", "workbook-usage-log.csv"), encoding="utf-8", newline="") as f:
+        saved = list(csv.reader(f))
+    shown = lambda row: [label("Usage Log", "%s%d" % (get_column_letter(i), row)) or "" for i in range(1, len(saved[0]) + 1)]
+    same(checks, "the example of a saved Usage Log: its headings", shown(usage.HEAD), saved[usage.HEAD - 1])
+    same(checks, "the example of a saved Usage Log: its first row is the example of the sheet", [usage.EXAMPLE, usage.EXAMPLE_STATUS], [saved[usage.HEAD][1], saved[usage.HEAD][10]])
+    below = [row for row in saved if row[0] == "Month"][1]
+    same(checks, "the example of a saved Usage Log: the headings of the months", shown(usage.MONTH_FIRST - 1), below)
+    checks("the example of a saved Usage Log: the title of the months", [label("Usage Log", "A%d" % usage.SUMMARY)] in [[row[0]] for row in saved], str(saved[-6:]))
     names, pick = list(MODELS), r.choice
     logs = []
     for i in range(usage.ROWS - 1 - len(BAD_USAGE)):
@@ -228,6 +240,9 @@ PROOF = {"measured": "Measured effect", "modelled": "Modelled effect", "not quan
 SETS = {"right_size": "model", "reasoning_budget": "tokens", "clean_region": "region", "output_length": "tokens", "cache": "share", "sparse": "model"}
 
 
+KINDS = collections.Counter()       # the notes beside the plans, by their last sentence
+
+
 def levers(checks):
     """The rules of web/js/levers.js and the sheet Mitigation, for every model."""
     r = random.Random(500)
@@ -245,7 +260,7 @@ def levers(checks):
                     "output_length": pick((1, 333, 5000)), "reasoning_budget": pick((1, 1500))}
             # The page knows a class estimate only as an entry of the user, not as a target.
             typed = {k: v for k, v in some.items() if r.random() < 0.5 and v not in estimates}
-        chosen = [x for x in mitigation.ROW if r.random() < 0.5]
+        chosen = [x for x in mitigation.ROW if r.random() < (0.5 if i % 7 else 0.15)]
         if i % 6 and "right_size" in chosen and "sparse" in chosen:
             chosen.remove("sparse")
         uses.append((use, typed, chosen))
@@ -264,12 +279,14 @@ def levers(checks):
     for lever, row in mitigation.ROW.items():
         same(checks, "Mitigation: label of " + lever, next("%d. %s" % (x["rank"], x["short"]) for x in tables.mitigation() if x["id"] == lever), label("Mitigation", "A%d" % row))
     joint = 0
+    KINDS.clear()
     for i, ((use, typed, chosen), page) in enumerate(zip(uses, told["answers"])):
         changes = on_assessment(use)
         changes.update({("Mitigation", mitigation.cell(k, "mine").replace("$", "")): v for k, v in typed.items()})
         changes.update({("Mitigation", mitigation.cell(k, "chosen").replace("$", "")): "Yes" if k in chosen else None for k in mitigation.ROW})
         joint += check_levers(checks, "levers %d, %s" % (i, use["model"]), use, typed, page, FILE["model"].run(changes))
     checks("a use case without requests still shows what its measures do together", joint >= 10, str(joint))
+    checks("the plans show every note", len(KINDS) == 5, str(KINDS))
 
 
 def check_levers(checks, name, use, typed, page, run):
@@ -315,8 +332,23 @@ def check_levers(checks, name, use, typed, page, run):
     same(checks, name + ": plan, grades", [page["now"]["grade"], DASH if clash else page["after"]["grade"]], [run["Mitigation", "%s%d" % (c, rows["grade"])] for c in "BC"])
     W = report.ROW["levers"]
     counted = [x for x in mitigation.ROW if x in plan]
-    want = [label("Mitigation", "A%d" % mitigation.ROW[x]) for x in counted] or ["None yet. Choose measures on the sheet Mitigation."]
+    left = sum(get(x, "chosen") == "Yes" for x in mitigation.ROW) - len(counted)
+    want = [label("Mitigation", "A%d" % mitigation.ROW[x]) for x in counted] or [
+        "None yet. See the column Note on the sheet Mitigation." if left else "None yet. Choose measures on the sheet Mitigation."]
     same(checks, name + ": commitments in the Report", want + [""] * (10 - len(want)), [run["Report", "A%d" % (W + i)] for i in range(1, 11)])
+    steps = [words for x, words in (("meter", "meter the deployment"), ("disclosure", "ask the provider for a measured figure")) if x in plan]
+    same(checks, name + ": the steps to better evidence", "Steps to better evidence: %s." % " and ".join(steps) if steps else "No step to better evidence is part of the plan." if left
+         else "No step to better evidence has been chosen yet.", run["Report", "A%d" % report.ROW["steps"]])
+    # The note beside the plan: what is left out, and what the two columns are.
+    known = all(moves[x] or shown[x, "carbon"] == "no change" for x in plan if SETS.get(x) in ("model", "region"))
+    note = ("Two chosen measures change the model. Only one new model fits into a plan: keep one of the two." if clash
+            else "No measure is part of the plan yet, so both columns are the same." if not counted
+            else "The effect of the chosen measures is not calculated, so both columns are the same." if not set(plan) & set(SETS)
+            else "The measures with a calculated effect are taken together, so this can be less than the sum of the single effects." + (
+                "" if known else " The size of one of them is not known, so only the direction is shown."))
+    note = ("" if not left else "1 chosen measure is left out. The column Note says why. " if left == 1 else "%d chosen measures are left out. The column Note says why. " % left) + note
+    same(checks, name + ": the note beside the plan", note, run["Mitigation", "E%d" % rows["energy_month"]])
+    KINDS[note.split(". ")[-1][:40]] += 1
     # Two figures of the same kind can still both be placeholders. Then nothing was measured.
     kind, proof = basis(MODELS[use["model"]]), {x["id"]: PROOF[x["evidence_type"]] for x in tables.mitigation()}
     for l in page["levers"]:

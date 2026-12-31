@@ -129,6 +129,8 @@ def formulas_and_values(checks):
             most = max(most, depth)
         checks(where + ": within the limits of Excel", len(formula) <= 8192 and most <= 64 and all(len(t) <= 255 for t in TEXT.findall(formula)))
         checks(where + ": the formula is locked", book[s][cell].protection.locked)
+        # In a copy of a sheet, a formula that names the sheet would read the original. The Assessment does so on purpose: that is how a copy of it knows what it is.
+        checks(where + ": the formula does not name its own sheet", s == "Assessment" or not {s + "!", "'%s'!" % s} & set(re.findall(r"(?:'[^']*'|\w+)!", plain)), formula[:80])
     # A reference to the next row can give the right answer for years. So every
     # row of a table must hold the formulas of the row above it, moved by one.
     # Only the rows that a user can fill in ask whether their cells were cut.
@@ -205,6 +207,9 @@ def limits_of_cells(checks):
     for ws in book:
         for d in ws.data_validations.dataValidation:
             where = "%s: rule for %s" % (ws.title, str(d.sqref)[:30])
+            if d.type is None:              # only a message beside a cell that takes any text
+                checks(where + " has something to say", bool(d.showInputMessage) and bool(d.prompt) and bool(d.promptTitle), str(d.prompt))
+                continue
             checks(where + " stops a wrong entry", bool(d.showErrorMessage) and d.errorStyle in (None, "stop"), str(d.errorStyle))
             checks(where + " says what to do", bool(d.error) and 10 <= len(d.error) <= 255 and bool(d.errorTitle), str(d.error))
             checks(where + ": the texts are within the limits of Excel", max(len(x or "") for x in (d.errorTitle, d.promptTitle)) <= 32
@@ -229,12 +234,18 @@ def limits_of_cells(checks):
         else:
             same(checks, "%s %s: its list" % (s, cell), ("list", '"%s"' % ",".join(want)), (d.type, d.formula1))
     # These cells are repeated by a formula elsewhere. In the text format -20% and 2027-01 stay what was typed.
-    typed = [("Assessment", "B%d" % chain.INPUT_ROWS["name"])] + [("Scenario Compare", "%s%d" % (compare.COLUMNS[o][0], compare.OWN["title"])) for o in compare.OPTIONS]
-    typed += [("Mitigation", "%s%d" % (c, r)) for c in "HI" for r in mitigation.ROW.values()]
-    typed += [(s, "%s%d" % (x.COLUMN["name"], r)) for s, x in (("Inventory", inventory), ("Usage Log", usage)) for r in range(x.FIRST, x.LAST + 1)]
+    typed = [("Mitigation", "I%d" % r) for r in mitigation.ROW.values()]
     typed += [(t.sheet, "%s%d" % (t.letter("vintage"), r)) for t in (refs.MODEL, refs.REGION) for r in range(t.own, t.last + 1)]
     for s, cell in typed:
         same(checks, "%s %s keeps what is typed" % (s, cell), "@", book[s][cell].number_format)
+    same(checks, "Mitigation: the target says so", {"calculates no formula" in str(d.prompt) for d in book["Mitigation"].data_validations.dataValidation
+                                                  for a in d.sqref.ranges if a.min_col <= 9 <= a.max_col}, {True})
+    # A name can be a formula, such as =Assessment!B9. The text format would show the formula itself.
+    names = [("Assessment", "B%d" % chain.INPUT_ROWS["name"])] + [("Scenario Compare", "%s%d" % (compare.COLUMNS[o][0], compare.OWN["title"])) for o in compare.OPTIONS]
+    names += [("Mitigation", "H%d" % r) for r in mitigation.ROW.values()]
+    names += [(s, "%s%d" % (x.COLUMN["name"], r)) for s, x in (("Inventory", inventory), ("Usage Log", usage)) for r in range(x.FIRST, x.LAST + 1)]
+    for s, cell in names:
+        same(checks, "%s %s calculates a formula" % (s, cell), "General", book[s][cell].number_format)
     for ws in book:
         for row in ws.iter_rows():
             for c in row:

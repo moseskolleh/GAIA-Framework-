@@ -155,6 +155,8 @@ const regionWords = u => u.region === DEFAULTS.region ? "region not known"
 const volumeWords = u => isNum(u.requests) ? plural(u.requests, "request") + " per month" : "requests per month not entered";
 const facilityWords = u => u.facility === DEFAULTS.facility ? "data centre not known"
   : facilityName(u) + (u.facility === OWN && u.own_facility ? " (PUE " + sig(u.own_facility.pue) + ")" : "");
+/* The same for a table, where the heading says what it is. */
+const placeCells = u => [u.region === DEFAULTS.region ? "Not known" : regionWords(u), u.facility === DEFAULTS.facility ? facilityName(u) : facilityWords(u)];
 
 /* The rows a use case names, or the default row where the table has no such name. */
 const facilityOf = u => u.facility === OWN ? ownFacilityRow(u.own_facility || {}) : FACILITY_ROW[u.facility] || FACILITY_ROW[DEFAULTS.facility];
@@ -298,10 +300,11 @@ function repairLink(text) {
   return all || new URLSearchParams(inner).toString() === (inner.indexOf("+") < 0 ? inner.replace(/%20/g, "+") : inner) ? once : t;
 }
 
+const NUMBER_KEYS = ["ti", "to", "q", "a", "c", "mci", "u", "po", "oe", "ol", "oh", "pue", "wue", "ci", "ew"];
 /* Returns { use, notices }. A value that no longer exists is replaced by the
    default and named in a notice. It is never swapped silently. */
 function decodeUseCase(text) {
-  const p = new URLSearchParams(repairLink(text)), notices = [];
+  const link = repairLink(text), p = new URLSearchParams(link), notices = [];
   const raw = {}, short = v => v.slice(0, 80), made = p.get("v"), fr = /^[01-]{3}$/.test(p.get("fr") || "") ? p.get("fr") : "";
   if (made && made !== D.version && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(made)) {
     notices.push("This link was made with GAIA " + made + ". The result can differ, because this is version " + D.version + ".");
@@ -309,13 +312,18 @@ function decodeUseCase(text) {
   // Every link of GAIA names a model and ends in the version, or in 2.2 in the
   // answers. What only newer links hold tells the two apart when the end is cut off.
   const newer = made || Array.from(p.keys()).some(k => /^(n|d|u|po|o[elhtnsc]|pue|wue|ci|ew|rn|e[123]|x\w+|rv|ow)$/.test(k));
-  if ((p.has("m") || p.has("n")) && !made && (newer || !fr)) notices.push("The end of this link is missing. A message may have cut it off. What is missing has its usual starting value.");
+  if ((p.has("m") || p.has("n")) && !made && (newer || !fr)) {
+    notices.push("The end of this link is missing. A message may have cut it off. What is missing has its usual starting value.");
+    // The start of a number is another number: 25 of 250000.
+    const last = link.split("&").pop().split("=")[0];
+    if (NUMBER_KEYS.indexOf(last) >= 0 || (last[0] === "x" && isFinite(p.get(last)))) p.delete(last);
+  }
   const take = (k, field) => { if (p.get(k) || p.has(k) && field in EMPTY_MEANS_EMPTY) raw[field] = p.get(k); };
   take("n", "name"); take("t", "task"); take("m", "model"); take("f", "facility"); take("r", "region");
   take("ti", "tokens_in"); take("to", "tokens_out"); take("q", "requests"); take("d", "deployment");
   take("a", "adder"); take("c", "cache"); take("mci", "market_ci");
   take("u", "users"); take("po", "requests_per_outcome"); take("rv", "review"); take("ow", "owner");
-  ["ti", "to", "q", "a", "c", "mci", "u", "po", "oe", "ol", "oh", "pue", "wue", "ci", "ew"].forEach(k => {
+  NUMBER_KEYS.forEach(k => {
     if (p.get(k) && !isFinite(Number(p.get(k)))) {
       notices.push("The link carries “" + short(p.get(k)) + "” where a number belongs.");
     }

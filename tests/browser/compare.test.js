@@ -1,8 +1,8 @@
 /* Compare: the estimate against up to four alternatives. */
 "use strict";
-const { SMALLER, START, assert, check, linkOf, literally, logic, make, sameAmount, says } = require("./lib.js");
+const { BIG, SMALLER, assert, blank, check, linkOf, literally, logic, make, sameAmount, says } = require("./lib.js");
 
-const BASE = make({ name: "FAQ bot", region: "India", frugality: [true, true, null], evidence: ["Usage log", "", ""], owner: "Support", review: "2027-02-01", plan: { cache: 0.5 } });
+const BASE = make({ name: "FAQ bot", model: BIG, region: "India", frugality: [true, true, null], evidence: ["Usage log", "", ""], owner: "Support", review: "2027-02-01", plan: { cache: 0.5 } });
 const optionIds = tab => tab.page.locator('.matrix [data-key^="model-"]').evaluateAll(list => list.map(n => n.dataset.key.slice(6)));
 /* The table as { row label: [cells] }, one object per band. */
 async function matrix(tab) {
@@ -15,7 +15,7 @@ check("four alternatives stand side by side, each with its own numbers", { hash:
   const { go, press, at, page, text } = tab;
   await go("compare");
   const chips = await tab.texts("#compare-body .chip");
-  says(chips[0], /^Cleaner grid region India .*→ Norway/); assert.equal(chips[1], "Smaller model " + START + " → " + SMALLER); assert.deepEqual(chips.slice(-2), ["Another model Choose from the list", "A copy Change it yourself"]);
+  says(chips[0], /^Cleaner grid region India .*→ Norway/); assert.equal(chips[1], "Smaller model " + BIG + " → " + SMALLER); assert.deepEqual(chips.slice(-2), ["Another model Choose from the list", "A copy Change it yourself"]);
   await press("tip-clean_region"); await press("tip-right_size");
   await press("tip-model"); await page.keyboard.type("Gemma 4 E2B"); await page.keyboard.press("Enter");
   await press("tip-copy");
@@ -29,8 +29,9 @@ check("four alternatives stand side by side, each with its own numbers", { hash:
   [["Energy", "energy_wh", 1], ["Carbon location-based", "carbon_g_per_request", 1], ["Water", "water_ml_per_request", 1]].forEach(([label, key]) => m["Result per request"][label].forEach((cell, i) => sameAmount(value(cell), all[i].result[key], label + ", column " + i)));
   [["Energy", "energy_month_kwh"], ["Carbon location-based", "carbon_kg"], ["Water", "water_l"]].forEach(([label, key]) => m["Total per month"][label].forEach((cell, i) => sameAmount(value(cell), 1000 * all[i].result[key], label + " per month, column " + i)));
   const change = m["Against your estimate, per request"];
-  // Norway against India: 30 / 708 of the carbon. Luna against Terra: 0.12 / 0.3.
-  assert.deepEqual([change.Energy[1], change.Carbon[1], change.Energy[2], change.Carbon[2]].map(x => x.trim()), ["no change", "−95.8%", "−60%", "−60%"]);
+  // Norway against India: only the grid counts. The smaller model against the larger one: only their figures do.
+  const { India, Norway } = logic.REGION_ROW, less = logic.pct(logic.MODEL_ROW[SMALLER].e_out / logic.MODEL_ROW[BIG].e_out - 1);
+  assert.deepEqual([change.Energy[1], change.Carbon[1], change.Energy[2], change.Carbon[2]].map(x => x.trim()), ["no change", logic.pct(Norway.ci / India.ci - 1), less, less]);
   assert.deepEqual([change.Energy[3], change.Carbon[3], change["Chance of lower carbon preview of version 3.0"][3]], ["lower", "lower", "not comparable"], "figures of a different kind give a direction only");
   assert.equal(change.Energy[4].trim(), logic.pct(all[4].result.energy_wh / all[0].result.energy_wh - 1), "0.4 cached, 600 tokens out");
   const notes = await tab.texts("#compare-notes .callout");
@@ -126,12 +127,12 @@ check("the comparison can be copied as a table", { hash: linkOf(BASE) }, async t
   await go("compare"); await press("tip-right_size");
   const lines = (await copied(() => press("Copy as table"))).trim().split("\n"), rows = lines.filter(l => l[0] === "|").map(l => l.split("|").slice(1, -1).map(c => c.trim())), row = name => rows.find(r => r[0] === name);
   assert.deepEqual(rows[0], ["GAIA " + logic.D.version, "Your estimate", "Option 1"]); assert.ok(rows.every(r => r.length === 3));
-  assert.deepEqual(row("Model"), ["Model", START, SMALLER]);
+  assert.deepEqual(row("Model"), ["Model", BIG, SMALLER]);
   const cell = row("Energy per request")[2], less = logic.evaluate(Object.assign({}, BASE, { model: SMALLER })).result.energy_wh;
   says(cell, /^\S+ Wh \([\d.]+ to [\d.]+ Wh\)$/); sameAmount(cell.replace(/ \(.*$/, ""), less, "energy of option 1");
   // What the page shows below the table belongs to the numbers in it.
   says(row("Evidence")[1], /^T4 Modelled, placeholder$/);
-  assert.deepEqual(row("Energy against your estimate"), ["Energy against your estimate", "–", "−60%"]);
+  assert.deepEqual(row("Energy against your estimate"), ["Energy against your estimate", "–", logic.pct(less / logic.evaluate(BASE).result.energy_wh - 1)]);
   const seen = await tab.table(".matrix"), shown = seen.find(r => /^Chance of lower carbon/.test(r[0])); assert.equal(row("Chance of lower carbon (preview of version 3.0)")[2], shown[2]);
   says(row("Carbon per month, location-based")[2], /^\S+ k?g CO₂e \(.* to .*\)$/); assert.equal(rows.filter(r => /^Carbon /.test(r[0]) && /, location-based$/.test(r[0])).length, 3, "every carbon figure names its method");
   const notes = lines.filter(l => l[0] === "-"); assert.deepEqual(notes.map(l => l.slice(2)), await tab.texts("#compare-notes .callout"));
@@ -149,5 +150,5 @@ check("the chart gives all options in one unit", {}, async tab => {
   const { go, press, at, texts } = tab;
   await go("compare"); await press("tip-copy"); const [id] = await optionIds(tab); await at("tokens_out-" + id).fill("200000"); await at("tokens_in-" + id).fill("0");
   const unit = /^Energy per request, (\S+), logarithmic axis\./.exec((await texts("#compare-chart figcaption"))[0])[1], rows = (await texts("#compare-chart .irow:not(.foot) .v")).map(t => /^([\d.,]+) ([\d.,]+) to ([\d.,]+)$/.exec(t).slice(1).map(x => Number(x.replace(/,/g, "")) * { mWh: 1e-3, Wh: 1 }[unit]));
-  [make({}), make({ tokens_out: 200000, tokens_in: 0 })].map(logic.evaluate).forEach((e, i) => assert.ok(Math.abs(rows[i][0] / e.result.energy_wh - 1) < 0.006, "row " + i + ": " + rows[i] + " " + unit));
+  [blank(), blank({ tokens_out: 200000, tokens_in: 0 })].map(logic.evaluate).forEach((e, i) => assert.ok(Math.abs(rows[i][0] / e.result.energy_wh - 1) < 0.006, "row " + i + ": " + rows[i] + " " + unit));
 });

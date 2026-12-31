@@ -2,7 +2,7 @@
    and full storage. */
 "use strict";
 const fs = require("node:fs");
-const { ROWS, START, WORLD, assert, check, fixture, linkOf, logic, make, says, stored } = require("./lib.js");
+const { FIRST, ROWS, START, assert, check, fixture, linkOf, logic, make, says, stored } = require("./lib.js");
 
 const names = async tab => (await tab.rows()).map(u => u.name);
 const seen = tab => tab.cards();
@@ -115,7 +115,7 @@ check("rows with foreign or missing fields are cleaned, not thrown away", { stor
 const BLOCKED = () => { for (const name of ["localStorage", "sessionStorage"]) Object.defineProperty(window, name, { get() { throw new DOMException("denied", "SecurityError"); }, configurable: true }); };
 const FULL = () => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.full !== false) throw new DOMException("full", "QuotaExceededError"); set.call(this, k, v); }; };
 for (const [name, script] of [["blocked", BLOCKED], ["full", FULL]]) {
-  check("a " + name + " storage does not stop the page, and the page says that nothing is kept", { script, hash: linkOf(make(WORLD)) }, async tab => {
+  check("a " + name + " storage does not stop the page, and the page says that nothing is kept", { script, hash: linkOf(make(FIRST)) }, async tab => {
     const { go, type, press, text, page, menu, download } = tab;
     await type("requests", "20000"); says(await text("#estimate-result"), /2\.52 kWh/);
     const warning = "This browser could not store the portfolio, so export it before you close the tab.";

@@ -1,7 +1,7 @@
 /* Import: GAIA files of this version and of 2.2, provider usage, any table. */
 "use strict";
 const fs = require("node:fs");
-const { assert, check, fixture, logic, make, says, stored } = require("./lib.js");
+const { ROWS, assert, check, fixture, logic, make, says, stored } = require("./lib.js");
 
 /* The line that is read out. The preview below it is not. */
 const STATUS = "dialog [role=status]:not(.toasts)", said = tab => tab.text(STATUS);
@@ -54,7 +54,7 @@ check("OpenAI usage becomes one use case per model", {}, async tab => {
 
 check("Anthropic usage without a request count asks for the output per request", {}, async tab => {
   await load(tab, "anthropic-usage-report.json");
-  assert.equal(await said(tab), "Usage data from Anthropic. 2 lines found. 2 can be added."); assert.equal(await tab.value("per"), "300");
+  assert.equal(await said(tab), "Usage data from Anthropic. 2 lines found. 2 can be added."); assert.equal(await tab.value("per"), String(logic.TASK_ROW.S.tout)); await tab.type("per", "300");
   assert.deepEqual(await preview(tab), [["claude-opus-5", "Claude Opus 5", "20,292", "1,500 / 300", "Standard"], ["claude-haiku-4-5-20251001", "Claude Haiku 4.5", "4,566", "4,000 / 300", "Standard"]]);
   await tab.type("per", "3000");
   assert.deepEqual((await preview(tab)).map(r => r.slice(2)), [["2,029", "15,000 / 3,000", "Reasoning/agentic"], ["457", "40,000 / 3,000", "Reasoning/agentic"]]);
@@ -117,9 +117,45 @@ check("the preview of a usage table says what is left out and what is not certai
   await load(tab, null, "Date,Model,Requests,Input tokens,Output tokens (k)\n2026-11-01,gpt-5.6-terra,100,500,1.250\n2026-11-02,gpt-5.6-terra,100,500,2.500\n3 Nov,gpt-5.6-terra,100,500,1.500\nTotal,,300,1500,5.250\n");
   assert.equal((await preview(tab)).length, 1, "the row of totals is no line"); assert.equal(await tab.value("days"), "2");
   const hints = async () => (await tab.texts("dialog .preview .hint")).filter(x => /\w/.test(x)), all = (await hints()).join("\n");
-  for (const hint of ["1 row has a date that cannot be read, so check the number of days.", "“1.250” is read as 1,250. Check that it is not 1.25.", "1 row of totals left out.", "“Output tokens (k)” is read in thousands."]) assert.ok(all.includes(hint), hint + " is missing in:\n" + all);
+  for (const hint of ["1 row has a date that cannot be read, so check the number of days.", "“1.250” is read as 1,250. Check that it is not 1.25.", "1 row left out: “Total”.", "“Output tokens (k)” is read in thousands."]) assert.ok(all.includes(hint), hint + " is missing in:\n" + all);
   await tab.page.locator("#import-text").fill("Date,Model,Requests,Input tokens,Output tokens (k)\n2026-11-01,gpt-5.6-terra,100,500,1.250\n2026-11-02,gpt-5.6-terra,100,500,0.500\n");
-  await tab.soon(async () => assert.ok(!/Check that it is not|totals left out|cannot be read/.test((await hints()).join("\n")), "nothing is uncertain in this table"));
+  await tab.soon(async () => assert.ok(!/Check that it is not|left out|cannot be read/.test((await hints()).join("\n")), "nothing is uncertain in this table"));
+});
+
+check("the preview names what it adds up, what it does not use or know, and what it cannot read", {}, async tab => {
+  const name = logic.CURRENT[0].model, hears = (yes, no) => tab.soon(async () => {
+    const all = (await tab.page.locator("dialog .preview .hint:visible").allInnerTexts()).join("\n");
+    yes.forEach(x => assert.ok(all.includes(x), x + " is missing in:\n" + all)); (no || []).forEach(x => assert.ok(!all.includes(x), x + " is in:\n" + all));
+  });
+  await load(tab, null, "day,model,promptTokenCount,candidatesTokenCount,thoughtsTokenCount,embeddingTokens,requests\n2026-11-01," + name + ",1000,200,50,7,10\n2026-11-02," + name + ",n.v.,200,50,8,10\nSum of November,,1000,400,100,15,20\n");
+  assert.equal((await preview(tab))[0][3], "50 / 25", "the thoughts are output, and the row with the sum is no request");
+  await hears(["The output is the sum of “candidatesTokenCount” and “thoughtsTokenCount”.", "Not used: embeddingTokens.", "1 cell cannot be read as a number and counts as 0: “n.v.”.", "1 row left out: “Sum of November”."], ["does not know"]);
+  await tab.page.locator("#import-text").fill("day,model,zorb input tokens,output tokens,image input tokens,requests\n2026-11-01," + name + ",1000,200,7,10\n2026-11-02," + name + ",2000,200,8,10\n");
+  const doubt = "GAIA does not know every word in “zorb input tokens”. Check that this column holds the right numbers.";
+  await hears([doubt, "Not used: image input tokens."], ["cannot be read", "left out"]);
+  // Whoever chooses a column has checked it.
+  await tab.at("map-input").selectOption("image input tokens"); await hears(["Not used: zorb input tokens."], [doubt]); await tab.at("map-input").selectOption("zorb input tokens"); await hears(["Not used: image input tokens."], [doubt]);
+  // A table without a column for the input is read, and the page says what that means.
+  const none = "The file has no column for input tokens, so they count as 0.", rows = (head, cells) => tab.page.locator("#import-text").fill("day,model," + head + "\n" + ["01", "02"].map(d => "2026-11-" + d + "," + name + "," + cells + "\n").join(""));
+  await rows("output tokens,requests", "200,10"); await hears([none]); assert.equal((await preview(tab))[0][3], "0 / 20"); await rows("input tokens,output tokens,requests", "0,200,10"); await hears([], [none]);
+});
+
+check("the import knows how many use cases another tab has added or deleted in the meantime", {}, async tab => {
+  const { page, at } = tab, two = await tab.another({ hash: "#data" }), box = page.locator("#import-text"), why = () => tab.texts("dialog .sheet-foot .bad"), offers = (on, words) => tab.soon(async () => assert.deepEqual([await at("add").isEnabled(), await why()], [on, words]));
+  const list = n => "name,model,task_class,tokens_in,tokens_out,requests_per_month\n" + ("Bot," + logic.CURRENT[0].model + ",S,500,300,10\n").repeat(n), full = n => ["A portfolio holds up to 2,000 use cases, and yours has " + n + "."];
+  const write = (from, n) => from.page.evaluate(([key, value]) => localStorage.setItem(key, value), [ROWS, JSON.stringify({ version: 3, rows: Array.from({ length: n }, (_, i) => ({ id: "r" + i, use: make({ name: "Row " + i }) })) })]);
+  await write(two, 1); await load(tab, ["list.csv", list(1998)]); await offers(true, []);
+  await write(two, 3); await offers(false, full(3));
+  // The reason for the grey button stands beside it in a low window too.
+  for (const [width, height] of [[1280, 460], [844, 390], [390, 844], [1280, 900]]) {
+    await page.setViewportSize({ width, height }); assert.deepEqual([await page.locator("dialog .sheet-foot .bad").isVisible(), await at("replace").isEnabled()], [true, true], width + " x " + height);
+  }
+  await write(two, 2); await offers(true, []);
+  // The news may also come too late for the button. Nothing is lost then either.
+  await write(tab, 5); await tab.press("add"); await offers(false, full(5)); assert.deepEqual([await said(tab), (await tab.rows()).length], ["1,998 use cases found.", 5]);
+  // An emptied dialog has no such button, whatever the other tab does.
+  await box.fill(list(1)); await offers(true, []); await box.fill(""); await tab.soon(async () => assert.equal(await at("add").count(), 0)); await write(two, 2); await tab.settled(); assert.equal(await at("add").count(), 0);
+  await box.fill(list(2)); await offers(true, []); await tab.press("add"); assert.deepEqual((await tab.rows()).map(u => u.name), ["Row 0", "Row 1", "Bot", "Bot (2)"]);
 });
 
 check("tokens written to the cache count as input, and the person can correct it", {}, async tab => {
@@ -156,6 +192,10 @@ check("a file with a broken row says which one, and names never collide", { stor
   assert.deepEqual((await preview(tab)).map(r => r[r.length - 1]), ["Ready", "“GPT-9” is not in the model database. Choose another model."]);
   assert.equal(await said(tab), "2 use cases found. 1 row needs a correction."); says(await tab.text("dialog"), /Rows with a problem are added too\. You can correct them in the portfolio\./);
   await tab.press("add"); assert.deepEqual((await tab.rows()).map(u => u.name), ["Bot", "Bot (2)", "Bot (3)"]);
+  // The number of a copy goes up. A year is a part of the name.
+  const line = name => name + "," + logic.CURRENT[0].model + ",Standard,500,300,1000\n";
+  await load(tab, null, "name,model,task_class,tokens_in,tokens_out,requests_per_month\n" + ["Bot (3)", "Budget (2026)", "Budget (2026)", "Budget (2027)"].map(line).join("")); await preview(tab);
+  await tab.press("add"); assert.deepEqual((await tab.rows()).map(u => u.name).slice(3), ["Bot (4)", "Budget (2026)", "Budget (2026) (2)", "Budget (2027)"]);
 });
 
 check("a large usage file is read without freezing the page", {}, async tab => {
@@ -182,7 +222,7 @@ for (const [name, how] of [["workbook-inventory-points.csv", "points"], ["workbo
   check("the Inventory sheet of the workbook can be loaded, saved with decimal " + how, {}, async tab => {
     await load(tab, name); assert.equal(await said(tab), "3 use cases found. 1 row needs a correction."); await tab.press("add");
     const rows = await tab.rows(); assert.deepEqual(rows, logic.readUsage(fs.readFileSync(fixture(name), "utf-8")).uses);
-    assert.deepEqual(rows.map(u => [u.name, u.model, u.tokens_out, u.requests, u.region]), [["Support bot", "GPT-5.6 Terra", 300, 24000, "Germany"], ["Drafting", "Gemma 4 31B", 812.5, 1200, "France"], ["No requests yet", "Claude Opus 5", 80, null, "Global average"]]);
+    assert.deepEqual(rows.map(u => [u.name, u.model, u.tokens_out, u.requests, u.region]), [["Support bot", "GPT-5.6 Terra", logic.TASK_ROW.S.tout, 24000, "Germany"], ["Drafting", "Gemma 4 31B", 812.5, 1200, "France"], ["No requests yet", "Claude Opus 5", logic.TASK_ROW.L.tout, null, "Global average"]]);
   });
 }
 
@@ -219,17 +259,17 @@ check("files of spreadsheet programs are read in every encoding, and a workbook 
 });
 
 check("a portfolio takes 2,000 use cases, and a longer table is no list of them", {}, async tab => {
-  const { page, at, press } = tab, line = "Bot," + logic.CURRENT[0].model + ",S,500,300,10\n";
+  const { page, at } = tab, line = "Bot," + logic.CURRENT[0].model + ",S,500,300,10\n";
   const list = n => ["list.csv", "name,model,task_class,tokens_in,tokens_out,requests_per_month\n" + line.repeat(n)];
   await load(tab, list(2001));
   assert.equal(await said(tab), "These are 2,001 rows. A portfolio holds up to 2,000 use cases. If one row is a request or a day, choose “The use of a model in a period”."); assert.ok(await at("add").isDisabled());
   await at("kind-usage").check(); await tab.soon(async () => says(await said(tab), /^1 line found\./));
   await tab.pick(...list(2000)); await tab.soon(async () => assert.equal(await said(tab), "2,000 use cases found."));
-  await press("add"); const names = (await tab.rows()).map(u => u.name); assert.deepEqual([names.length, new Set(names).size, names[0], names[1999]], [2000, 2000, "Bot", "Bot (2000)"]);
-  await load(tab, list(1));
-  // The reason for the grey button stands beside it in a low window too.
-  for (const [width, height] of [[1280, 900], [1280, 460], [844, 390], [390, 844]]) {
-    await page.setViewportSize({ width, height }); const why = page.locator("dialog .sheet-foot .bad");
-    assert.deepEqual([await at("add").isDisabled(), await at("replace").isEnabled(), await why.innerText(), await why.isVisible()], [true, true, "A portfolio holds up to 2,000 use cases, and yours has 2,000.", true], width + " x " + height);
-  }
+  // A busy machine takes some seconds to draw that many cards.
+  await at("add").click({ timeout: 60000 }); const names = (await tab.rows()).map(u => u.name); assert.deepEqual([names.length, new Set(names).size, names[0], names[1999]], [2000, 2000, "Bot", "Bot (2000)"]);
+  // Undo brings a row back also where another tab has filled its place, and says what that means.
+  await page.locator('[data-key^="del-"]').last().click({ timeout: 60000 }); await tab.go("data");
+  const two = await tab.another({ hash: "#data" }); await two.page.evaluate(key => { const all = JSON.parse(localStorage.getItem(key)); all.rows.push(Object.assign({}, all.rows[0], { id: "new" })); localStorage.setItem(key, JSON.stringify(all)); }, ROWS);
+  assert.equal((await tab.rows()).length, 2000); await tab.undo(); assert.equal((await tab.rows()).length, 2001);
+  assert.equal(await tab.toast(), "A portfolio holds up to 2,000 use cases, and yours has 2,001. Delete some, so that an export of them can be imported again.");
 });

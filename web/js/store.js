@@ -190,15 +190,20 @@ function changeRows(fn, say, undone) {
   if (row && (!was || !sameUse(was.use, row.use) || sameUse(row.use, state.use))) state.base = encodeUseCase(row.use);
   else if (!row && state.editing) closeRow();
   changed("rows");
-  if (say) toast(say + (state.memoryOnly && after.length ? " This browser could not store the portfolio, so export it before you close the tab." : ""), () => { if (undone) undone(); changeRows(rows => withoutStep(rows, before, after)); }, from);
+  if (say) toast(say + (state.memoryOnly && after.length ? " This browser could not store the portfolio, so export it before you close the tab." : ""), () => {
+    if (undone) undone();
+    changeRows(rows => withoutStep(rows, before, after));
+    if (state.rows.length > MOST_USES) return tooMany() + " Delete some, so that an export of them can be imported again.";
+  }, from);
 }
 function uniqueName(name, taken) {
-  const base = name.replace(/(.) \(\d+\)$/, "$1");   // a copy of "Bot (2)" is "Bot (3)"
+  const base = name.replace(/(.) \(\d{1,3}\)$/, "$1");   // a copy of "Bot (2)" is "Bot (3)", and a year stays
   // The number has to fit into the 120 characters of a name.
   for (let n = 2; taken.has(name); n++) name = startOf(base, 117 - String(n).length) + " (" + n + ")";
   return name;
 }
 const MOST_USES = 2000, MOST_WORDS = "A portfolio holds up to " + count(MOST_USES) + " use cases";
+const tooMany = () => MOST_WORDS + ", and yours has " + count(state.rows.length) + ".";
 /* The rows with these use cases after them. Each gets a name of its own. More
    than an export can bring back are not added. */
 function withUses(rows, uses) {

@@ -19,7 +19,7 @@ function importSheet() {
   const paste = h("textarea", { id: "import-text", rows: 4, spellcheck: "false" });
   // Only this line is read out. The preview below it can be long.
   const say = node => { const text = typeof node === "string" ? node : node.textContent; if (status.textContent !== text) { status.textContent = ""; add(status, node); } };
-  const empty = () => { out.textContent = status.textContent = ""; redraw(s.foot, button("Cancel", s.close, { key: "cancel" }), button("Download the CSV template", saveTemplate, { icon: "down" })); };
+  const empty = () => { refoot = () => {}; out.textContent = status.textContent = ""; redraw(s.foot, button("Cancel", s.close, { key: "cancel" }), button("Download the CSV template", saveTemplate, { icon: "down" })); };
   const fail = text => { empty(); say(callout("warn", text)); };
   const view = { say, foot: s.foot, close: s.close };
   const read = text => { try { preview(readUsage(text), out, view); } catch (err) {
@@ -51,11 +51,16 @@ function preview(job, out, view) {
     finish(view, []);
   } else previewList(job.uses, job.notes || [], box, view);
 }
+/* What can be done with them, in the foot of the dialog. Another tab may fill
+   the portfolio, or make room in it, while the dialog is open. */
+let refoot = () => {};
+onChange(what => { if (what === "rows") refoot(); });
 function finish(view, uses) {
+  refoot = () => { if (view.foot.isConnected) finish(view, uses); };
   const done = () => { view.close(); location.hash = "#portfolio"; }, full = state.rows.length + uses.length > MOST_USES;
-  redraw(view.foot, button("Add " + plural(uses.length, "use case"), () => { done(); addUses(uses, plural(uses.length, "use case") + " added."); }, { key: "add", kind: "primary", icon: "plus", disabled: !uses.length || full }),
+  redraw(view.foot, button("Add " + plural(uses.length, "use case"), () => { if (readRows().length + uses.length > MOST_USES) { rowsElsewhere(); return; } done(); addUses(uses, plural(uses.length, "use case") + " added."); }, { key: "add", kind: "primary", icon: "plus", disabled: !uses.length || full }),
     state.rows.length > 0 && uses.length > 0 && button("Replace the portfolio", () => { if (!mayLeave()) return; done(); changeRows(() => withUses([], uses), "Portfolio replaced by " + plural(uses.length, "use case") + "."); }, { key: "replace" }),
-    button("Cancel", view.close, { key: "cancel" }), full && h("p.bad", null, MOST_WORDS + ", and yours has " + count(state.rows.length) + "."));
+    button("Cancel", view.close, { key: "cancel" }), full && h("p.bad", null, tooMany()));
 }
 function previewList(uses, notes, box, view) {
   const checked = uses.map(u => ({ u, bad: problemsOf(u) })), wrong = checked.filter(x => x.bad.length).length;
@@ -72,10 +77,10 @@ function previewUsage(job, box, view) {
   // Choices are kept by the name in the file, and ticks by model and group, so
   // both stay with their line when the lines change places. Split by a column,
   // the parts of a line start with its tick.
-  const v = { map: job.mapping, days: null, own: false, perRequest: DEFAULT_OUTPUT, choice: Object.create(null), skip: {} };
+  const v = { map: job.mapping, days: null, own: false, perRequest: DEFAULT_OUTPUT, choice: Object.create(null), skip: {}, byHand: {} };
   const columns = [["", "Not in this file"]].concat(job.columns.map(c => [c, c]));
   const col = (key, label, hint) => selectField({ key: "map-" + key, label, hint, options: columns, get: () => key === "input" ? v.map.input[0] || "" : v.map[key] || "",
-    set: x => { v.map[key] = key === "input" ? (x ? [x] : []) : x; if (key === "start" || key === "end") v.own = false; draw(); } });
+    set: x => { v.map[key] = key === "input" ? (x ? [x] : []) : x; v.byHand[x] = true; if (key === "start" || key === "end") v.own = false; draw(); } });
   const cols = [col("model", "Model"), col("output", "Output tokens"), col("input", "Input tokens"), col("cached", "Cached input tokens"), col("requests", "Number of requests"), col("start", "Date or start time"), col("end", "End time"), col("group", "Split by", "For example a project, a key or an agent.")];
   const inside = selectField({ key: "map-inside", label: "The cached tokens are", options: [["yes", "a part of the input tokens"], ["no", "listed beside the input tokens"]], get: () => v.map.cached_inside ? "yes" : "no", set: x => { v.map.cached_inside = x === "yes"; draw(); } });
   const days = numberField({ key: "days", label: "Days covered by the file", max: 5000, hint: "The totals are scaled to an average month of 30.4 days.", get: () => v.days, set: x => { v.days = x; v.own = true; draw(); } });
@@ -99,22 +104,25 @@ function previewUsage(job, box, view) {
       const guess = matchModel(l.model), picked = v.choice[l.model], model = picked || (guess.model ? { model: guess.model, own_model: null } : null);
       return { l, on: !(v.skip[l.key] === undefined ? v.skip[l.model + "\u0000"] : v.skip[l.key]), sure: guess.sure || !!picked, model, use: model && ready ? Object.assign(useFromLine(l, model.model, v.days, v.perRequest), model) : null };
     });
-    const parts = inputParts(v.map), unread = sum.period ? sum.period.unread : 0;
+    const parts = inputParts(v.map), outs = outputParts(v.map), unread = sum.period ? sum.period.unread : 0, inUse = Array.from(new Set(parts.concat(outs, v.map.cached, v.map.requests))).filter(Boolean), strange = named ? [] : inUse.filter(c => !v.byHand[c] && !headingOf(c).sure), left = notUsed(named ? job.columns.filter(c => /audio/.test(c)) : job.columns, v.map, job.rows);
     const uses = lines.filter(x => x.use && x.on).map(x => x.use), open = lines.filter(x => !x.model && x.on).length, what = x => (x.l.model || "the line without a name") + (x.l.group ? ", " + x.l.group : "");
     redraw(body, any ? table("What will be added", ["Add", "In the file", "Model in GAIA", { label: "Requests per month", num: 1 }, { label: "Tokens in / out", num: 1 }, "Task class"], lines.map(x => [
       h("input", { type: "checkbox", checked: x.on, "data-key": "skip-" + x.l.key, "aria-label": "Add " + what(x), onchange: ev => { v.skip[x.l.key] = !ev.target.checked; draw(); } }),
       [x.l.model || "(no name)", x.l.group && h("small", null, x.l.group)],
-      h("button.cellbtn", { type: "button", "data-key": "model-" + x.l.key, "aria-label": x.model ? "Model in GAIA for " + what(x) + ": " + modelName(x.model) + (x.sure ? "" : ", please check") + ". Change" : "Choose a model for " + what(x) + ", not recognised",
+      listButton({ "data-key": "model-" + x.l.key, "aria-label": x.model ? "Model in GAIA for " + what(x) + ": " + modelName(x.model) + (x.sure ? "" : ", please check") + ". Change" : "Choose a model for " + what(x) + ", not recognised",
         onclick: () => pickModel({ title: "Which model is “" + x.l.model + "”?", current: x.model && x.model.model, own: x.model && x.model.own_model, use: x.use || blankUseCase(), onpick: p => { v.choice[x.l.model] = p; draw(); } }) }, x.model ? modelName(x.model) : "Choose a model", !x.sure && h("small", null, x.model ? "Please check" : "Not recognised")),
       x.use ? count(x.use.requests) : "–", x.use ? count(x.use.tokens_in) + " / " + count(x.use.tokens_out) : "–", x.use ? TASK_ROW[x.use.task].name : "–"]), { plain: true })
       : callout("warn", "No row has output tokens. Check which column holds them."),
     all.length > lines.length && h("p.hint", null, "Only the " + MOST_LINES + " lines with the most output tokens are shown and added."),
     open > 0 && h("p.hint", null, plural(open, "line") + " will not be added. Choose a model for " + (open === 1 ? "it" : "them") + ", or clear the tick."),
-    parts.length > 1 && h("p.hint", null, "The input is the sum of " + parts.map(c => "“" + c + "”").join(" and ") + "."),
-    parts.concat(v.map.output, v.map.cached_inside ? v.map.cached : [], v.map.requests).filter(c => c && unitOf(c) > 1).map(c => h("p.hint", null, unitNote(c))),
+    [["input", parts], ["output", outs]].map(([what, list]) => list.length > 1 && h("p.hint", null, "The " + what + " is the sum of " + list.map(c => "“" + c + "”").join(" and ") + ".")),
+    any && !parts.length && h("p.hint", null, "The file has no column for input tokens, so they count as 0."),
+    inUse.filter(c => unitOf(c) > 1).map(c => h("p.hint", null, unitNote(c))),
+    strange.length > 0 && h("p.hint", null, wordsNote(strange)),
+    left.length > 0 && h("p.hint", null, leftNote(left)),
     unread > 0 && h("p.hint", null, plural(unread, "row") + (unread === 1 ? " has a date" : " have dates") + " that cannot be read, so check the number of days."),
-    sum.doubt && h("p.hint", null, doubtNote(sum.doubt)),
-    sum.skipped.totals > 0 && h("p.hint", null, plural(sum.skipped.totals, "row") + " of totals left out."),
+    [sum.doubt, lostNote(sum.lost)].map(x => x && h("p.hint", null, x)),
+    sum.skipped.rows.length > 0 && h("p.hint", null, rowsNote(sum.skipped.rows)),
     sum.skipped.other_operations > 0 && h("p.hint", null, plural(sum.skipped.other_operations, "row") + " left out: not a model call, or a repetition of the tokens of the calls below it."),
     sum.skipped.no_output > 0 && h("p.hint", null, plural(sum.skipped.no_output, "row") + " without output tokens left out."));
     view.say((named ? "Usage data from " + job.source + ". " : "") + (!any ? "No row has output tokens." : plural(all.length, "line") + " found. " + (v.days > 0 ? count(uses.length) + " can be added." : "Enter the days covered.")));
