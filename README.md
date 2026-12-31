@@ -161,7 +161,7 @@ Both builders stop when the data breaks a rule in `gaia/validate.py`: bounds tha
 bracket a central value, a band narrower than its tier permits, a PUE below 1.0, an empty
 source, a grid factor older than 36 months, or grade bands that do not increase.
 
-**Test vectors:** `tests/vectors/engine-v2.json` holds 228 cases with plain inputs, expected
+**Test vectors:** `tests/vectors/engine-v2.json` holds 230 cases with plain inputs, expected
 results and a tolerance, so that another tool can check itself against GAIA's equations.
 
 ---

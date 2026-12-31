@@ -347,7 +347,7 @@ const evidenceWords = m => TIER_NAME[m.tier] + (m.anchored ? ", placeholder" : "
    in it. An address stays an address. */
 function toMarkdown(blocks) {
   const plain = t => t.replace(/[\\[|*_~$\x60]/g, "\\$&").replace(/&(?=#?\w+;)/g, "&amp;").replace(/</g, "&lt;");
-  const text = v => String(v).replace(/\s*[\r\n]\s*/g, " ").split(/(https?:\/\/[^\s|<>[\\\x60]+)/).map((t, i) => i % 2 ? t : plain(t)).join("");
+  const text = v => String(v).split(/[\r\n]/).map(t => t.trim()).filter(Boolean).join(" ").split(/(https?:\/\/[^\s|<>[\\\x60]+)/).map((t, i) => i % 2 ? t : plain(t)).join("");
   const line = cells => "| " + cells.join(" | ") + " |";
   return blocks.map(b => {
     if (b.type === "title") return "# " + text(b.text);

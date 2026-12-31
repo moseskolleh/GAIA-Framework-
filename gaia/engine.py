@@ -128,7 +128,11 @@ def units_per(unit, tokens_out=None, requests=None, users=None, requests_per_out
 
 # ----------------------------------------------------------- §5 interpretation
 def grade(energy_wh, bands):
-    """§5.2 The letter for a central energy per request within its task class."""
+    """§5.2 The letter for a central energy per request within its task class.
+
+    0.2 Wh times 1.5 is 0.30000000000000004 for a computer. Twelve digits decide,
+    so that it is on the limit of 0.3 as it is on paper."""
+    energy_wh = float("%.12g" % energy_wh)
     if energy_wh <= bands["a"]:
         return "A"
     if energy_wh <= bands["b"]:

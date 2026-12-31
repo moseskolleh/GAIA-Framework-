@@ -57,6 +57,9 @@ result easier to use and to check.
   joint plan, because effects do not add up. The tools call a lever of FRAMEWORK.md §6 a
   measure. When two figures rest on different kinds of
   evidence, or the region is not known, the tools give the direction and no percentage.
+- **A request exactly on a grade limit gets the better grade**, as FRAMEWORK.md §5.2 says.
+  A rounding error of the computer could push it over: 2.2.0 graded 0.2 Wh × 1.5 as more
+  than 0.3 Wh.
 - **Four notices** can stand beside a result and never change it: a model that always
   reasons in another class, an output length that is not typical of the class, a request
   larger than the context window, and a class placeholder.
@@ -199,8 +202,10 @@ table does not hold every grid.
 - Eight views: Estimate, Compare, Portfolio, Act, Report, Models, Method and Data.
 - **Import of usage data**: the usage exports of the OpenAI and Anthropic APIs,
   OpenTelemetry GenAI traces, and any table once its columns are named. A heading such as
-  "Requests (thousands)" is read in its unit, and the page says so. The file is read in the
-  browser and is not sent anywhere.
+  "Requests (thousands)" is read in its unit, and the page says so. Tokens written to a
+  prompt cache count as input. Rows with totals are left out. When the file does not settle
+  whether 1.250 means 1,250 or 1.25, the page names the cell. The file is read in the browser
+  and is not sent anywhere.
 - **Compare**: the current estimate against up to four alternatives.
 - **Portfolio**: totals with bounds, a list of what to do first, import and export as CSV
   and JSON, and undo. A list of use cases from a spreadsheet can be loaded too. The page
@@ -231,11 +236,14 @@ table does not hold every grid.
   `web/js/` and `web/css/` in the order of `web/modules.json`. They replace one script of
   1,753 lines and one stylesheet of 706. The page stores a sentence that stands in several
   rows of a table only once.
-- **Published test vectors.** `tests/vectors/engine-v2.json` holds 228 cases with plain
+- **Published test vectors.** `tests/vectors/engine-v2.json` holds 230 cases with plain
   inputs, results and a tolerance. A tool that reproduces them implements the method.
 - The three engines are compared on these cases and on every row of the tables, Python and
   JavaScript also on 10,000 random use cases. Principles P2, P3, P4 and P6 are tested as
   properties of these use cases.
+- 1,500 random usage tables and 1,500 random lists of use cases go through the import, with
+  headings, dates, units and number formats of different programs and languages. What went in
+  has to come out.
 - The closed form of the preview is compared with 100,000 random draws per case. The
   allowed difference for a bound is 10%, 20% when the region is not known, and 25% when an
   entered embodied share lies far above its usual range.

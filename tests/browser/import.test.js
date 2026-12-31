@@ -111,6 +111,23 @@ check("plain tables of a gateway are read, also with decimal commas", {}, async 
   await tab.type("days", "30"); assert.deepEqual((await preview(tab))[0].slice(2, 4), ["304", "800 / 400"], "the person knows the period better than the file");
 });
 
+check("the preview of a usage table says what is left out and what is not certain", {}, async tab => {
+  await load(tab, null, "Date,Model,Requests,Input tokens,Output tokens (k)\n2026-11-01,gpt-5.6-terra,100,500,1.250\n2026-11-02,gpt-5.6-terra,100,500,2.500\n3 Nov,gpt-5.6-terra,100,500,1.500\nTotal,,300,1500,5.250\n");
+  assert.equal((await preview(tab)).length, 1, "the row of totals is no line"); assert.equal(await tab.value("days"), "2");
+  const hints = async () => (await tab.texts("dialog .preview .hint")).filter(x => /\w/.test(x)), all = (await hints()).join("\n");
+  for (const hint of ["1 row has a date that cannot be read, so check the number of days.", "“1.250” is read as 1,250. Check that it is not 1.25.", "1 row of totals left out.", "“Output tokens (k)” is read in thousands."]) assert.ok(all.includes(hint), hint + " is missing in:\n" + all);
+  await tab.page.locator("#import-text").fill("Date,Model,Requests,Input tokens,Output tokens (k)\n2026-11-01,gpt-5.6-terra,100,500,1.250\n2026-11-02,gpt-5.6-terra,100,500,0.500\n");
+  await tab.soon(async () => assert.ok(!/Check that it is not|totals left out|cannot be read/.test((await hints()).join("\n")), "nothing is uncertain in this table"));
+});
+
+check("tokens written to the cache count as input, and the person can correct it", {}, async tab => {
+  await load(tab, null, "Date,Model,Requests,inputTokens,outputTokens,cacheCreationTokens\n2026-11-01,claude-opus-5,10,1000,500,3000\n2026-11-02,claude-opus-5,10,1000,500,3000\n");
+  assert.equal((await preview(tab))[0][3], "400 / 50"); says(await tab.text("dialog"), /The input is the sum of “inputTokens” and “cacheCreationTokens”\./);
+  if (await tab.page.locator("dialog details:not([open]) > summary").count()) await tab.page.locator("dialog details > summary").click();
+  assert.equal(await tab.value("map-inside"), "no"); await tab.at("map-inside").selectOption("yes");
+  assert.equal((await preview(tab))[0][3], "100 / 50");
+});
+
 check("files that cannot be read say so and change nothing", { store: stored([make({ name: "Kept" })]) }, async tab => {
   const { page, press, go, text } = tab, read = async (body, want) => { await page.locator("#import-text").fill(body); await page.locator("dialog .callout").filter({ hasText: want }).waitFor(); };
   await go("portfolio"); await press("Import");

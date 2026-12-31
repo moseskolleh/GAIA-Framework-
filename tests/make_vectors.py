@@ -75,6 +75,11 @@ def cases():
             yield case("band/%s %s" % (name, letter),
                        model={"e_out": e, "lo": e / 3, "hi": e * 3},
                        facility=dict(unk, pue=1.0), tokens_in=0, tokens_out=1000)
+    # On paper 0.2 times 1.5 is the limit of 0.3. In binary numbers it is a hair above.
+    for g in grades[:2]:
+        yield case("band/at 0.3 on paper, " + g["name"], grading=g,
+                   model={"e_out": 0.2, "lo": 0.2 / 3, "hi": 0.6},
+                   facility=dict(unk, pue=1.5), tokens_in=0, tokens_out=1000)
     rng = random.Random(20261225)
     every = list(m.values())
     for i in range(120):
@@ -95,8 +100,10 @@ def build():
         "note": "Each case gives plain inputs and the results of the FRAMEWORK.md §4 and "
                 "§5.2 equations. The units are in the key names. The energy of a model is "
                 "in Wh per 1,000 output tokens at the IT boundary. factor_low and "
-                "factor_high scale every result to its low and high bound. A tool that "
-                "reproduces every number within the tolerance implements the GAIA method.",
+                "factor_high scale every result to its low and high bound. A limit of a grade "
+                "belongs to the better grade, and the energy is rounded to 12 significant "
+                "digits before it is compared with the limits. A tool that reproduces every "
+                "number within the tolerance and every grade implements the GAIA method.",
         "tolerance_relative": 1e-9,
         "constants": {"k_in": k["k_in"]["value"]},
         "cases": [{"id": name, "in": given, "out": engine.assess(**given)}

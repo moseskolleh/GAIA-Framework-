@@ -285,10 +285,16 @@ function encodeUseCase(u) {
 const sameUse = (a, b) => encodeUseCase(a) === encodeUseCase(b);
 
 /* Some programs write &amp; for & or encode a link once more. A whole link has
-   neither: every & in a text of it is %26, and its = stand as they are. */
+   neither: every & in a text of it is %26, and its = stand as they are. What was
+   encoded twice is a proper link after one step back. A link with the name
+   "90%faster" is not. The end does not count, because it may be cut off. */
 function repairLink(text) {
-  const t = text.replace(/&amp;/g, "&"), again = t.indexOf("=") < 0 ? /%3D/i.test(t) : /%25[0-9a-f]{2}/i.test(t) && !/%(?!25)[0-9a-f]{2}/i.test(t);
-  try { return again ? decodeURIComponent(t) : t; } catch (e) { return t; }
+  const t = text.replace(/&amp;/g, "&"), all = t.indexOf("=") < 0;
+  if (all ? !/%3D/i.test(t) : !/%25[0-9a-f]{2}/i.test(t) || /%(?!25)[0-9a-f]{2}/i.test(t)) return t;
+  let once = t;
+  try { once = decodeURIComponent(t.replace(/%(2(5[0-9a-f]?)?|[0-9a-f])?$/i, "")); } catch (e) { return t; }
+  const inner = once.replace(/^[^=&]*&/, "").replace(/&[^&]*$/, "");
+  return all || new URLSearchParams(inner).toString() === inner.replace(/%20/g, "+") ? once : t;
 }
 
 /* Returns { use, notices }. A value that no longer exists is replaced by the
@@ -299,8 +305,10 @@ function decodeUseCase(text) {
   if (made && made !== D.version && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(made)) {
     notices.push("This link was made with GAIA " + made + ". The result can differ, because this is version " + D.version + ".");
   }
-  // Every link of GAIA names a model and ends in the version, or in 2.2 in the answers.
-  if (p.has("m") && !made && !fr) notices.push("The end of this link is missing. A message may have cut it off. What is missing has its usual starting value.");
+  // Every link of GAIA names a model and ends in the version, or in 2.2 in the
+  // answers. What only newer links hold tells the two apart when the end is cut off.
+  const newer = made || Array.from(p.keys()).some(k => /^(n|d|u|po|o[elhtnsc]|pue|wue|ci|ew|rn|e[123]|x\w+|rv|ow)$/.test(k));
+  if (p.has("m") && !made && (newer || !fr)) notices.push("The end of this link is missing. A message may have cut it off. What is missing has its usual starting value.");
   const take = (k, field) => { if (p.get(k) || p.has(k) && field in EMPTY_MEANS_EMPTY) raw[field] = p.get(k); };
   take("n", "name"); take("t", "task"); take("m", "model"); take("f", "facility"); take("r", "region");
   take("ti", "tokens_in"); take("to", "tokens_out"); take("q", "requests"); take("d", "deployment");
@@ -331,8 +339,8 @@ function decodeUseCase(text) {
   // Before 2.3 the three questions were ticked from the start, so a tick in an
   // older link does not say that anybody answered.
   if (fr) {
-    raw.frugality = fr.split("").map(c => c === "1" && made ? true : c === "0" ? false : null);
-    if (!made && fr.indexOf("1") >= 0) notices.push("This link comes from an older version, where the three fit-for-purpose questions were ticked from the start. A tick in it is not taken as an answer.");
+    raw.frugality = fr.split("").map(c => c === "1" && newer ? true : c === "0" ? false : null);
+    if (!newer && fr.indexOf("1") >= 0) notices.push("This link comes from an older version, where the three fit-for-purpose questions were ticked from the start. A tick in it is not taken as an answer.");
   }
   raw.evidence = ["e1", "e2", "e3"].map(k => p.get(k));
   raw.plan = {};

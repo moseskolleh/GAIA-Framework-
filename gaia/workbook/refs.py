@@ -206,10 +206,13 @@ WATER_L = [(10000, 1000, "m³"), (0.1, 1, "L"), (0, 0.001, "mL")]
 
 
 def grade_of(energy, bands):
-    """§5.2. `bands` are the four upper edges as cells or lookups."""
+    """§5.2. `bands` are the four upper edges as cells or lookups.
+
+    Rounded, because 0.2 times 1.5 is 0.30000000000000004 for a computer and has
+    to be on the limit of 0.3 in every program, as it is in gaia.engine.grade."""
     a, b, c, d = bands
     return 'IF({e}<={a},"A",IF({e}<={b},"B",IF({e}<={c},"C",IF({e}<={d},"D","E"))))'.format(
-        e=energy, a=a, b=b, c=c, d=d)
+        e="ROUND(%s,12)" % energy, a=a, b=b, c=c, d=d)
 
 
 def flag_of(necessity, right_sizing, discipline):

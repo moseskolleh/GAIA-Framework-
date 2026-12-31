@@ -58,6 +58,13 @@ test("A figure in Wh never stands on another side of a grade limit than its grad
     t.same([page.show("wh", x).split(" ")[0], low, high, page.inOneUnit("wh", [x])(x, x, x).split(" ")[0]].map(s => page.engine.grade(number(s), g)), [want, want, want, want], x + " Wh in the class " + g.name);
   })));
   t.same([page.show("wh", 0.3), page.show("wh", 0.30024), page.show("wh", 0.29988), page.range("wh", 0.11, 0.33, 1.008), page.show("kg", 0.30024)], ["0.3 Wh", "0.3002 Wh", "0.3 Wh", "0.11 to 1.01 Wh", "0.3 kg CO₂e"], "one more digit only where it is needed");
+  // Beside a very small value the same energy stands in mWh, and beside a large one in kWh.
+  const limits = D.grading.flatMap(g => [g.a, g.b, g.c, g.d]);
+  limits.forEach(limit => [1.0003, 1, 0.9997].forEach(by => [["mWh", 1e-3, [limit * by, limit / 5000]], ["kWh", 1e3, [limit * by, 5000]]].forEach(([unit, size, all]) => {
+    const [n, u] = page.inOneUnit("wh", all)(limit * by).split(" "); if (u !== unit) return;
+    t.same([number(n) * size > limit * (1 + 1e-9), number(n) * size < limit * 0.9999], [by > 1, false], limit * by + " Wh in " + unit);
+  })));
+  t.same([page.inOneUnit("wh", [0.30024, 1e-5])(0.30024), page.inOneUnit("wh", [0.2 * 1.5, 1e-5])(0.2 * 1.5), page.show("wh", 0.2 * 1.5), page.show("kwh", 300.24)], ["300.2 mWh", "300 mWh", "0.3 Wh", "300 kWh"], "the last digits of a computer are no reason, and neither is a month");
 });
 test("A typed number is read the way people write it", t => {
   const read = [
@@ -212,16 +219,24 @@ const LATE = "The end of this link is missing. A message may have cut it off. Wh
 test("A link that another program has changed", t => {
   const next = generator(page, 3);
   const twice = { "with &amp; for &": s => s.replace(/&/g, "&amp;"), "encoded once more": encodeURIComponent, "with its percent signs encoded once more": s => s.replace(/%/g, "%25") };
-  NASTY.concat(NUMBER_LIKE, "100%", "5%25 off", "a=b&c=d", "&amp;", "%3D").map(name => make({ name, owner: name })).concat(Array.from({ length: 300 }, () => next.use())).forEach(u => {
+  // With an own data centre nothing but the name may need a code in a link, so "90%faster" looks like one that was encoded twice.
+  const site = { facility: page.OWN, own_facility: { pue: 1.3, wue: 1 } }, faster = NASTY.concat(NUMBER_LIKE, "100%", "90%faster answers", "100%accurate check", "5% off", "10%, 20% or 30%", "50%+", "Büro (Köln)").map(name => make(Object.assign({ name, owner: name }, site)));
+  NASTY.concat(NUMBER_LIKE, "100%", "5%25 off", "a=b&c=d", "&amp;", "%3D").map(name => make({ name, owner: name })).concat(faster, Array.from({ length: 300 }, () => next.use())).forEach(u => {
     const link = page.encodeUseCase(u);
     t.same(page.repairLink(link), link, "a whole link stays as it is");
     Object.keys(twice).forEach(how => t.same(page.decodeUseCase(twice[how](link)), page.decodeUseCase(link), how));
   });
-  t.same(["100%", "%3D%", "a=%25%", "", "a=1&b"].map(page.repairLink), ["100%", "%3D%", "a=%25%", "", "a=1&b"], "what cannot be repaired stays as it is");
-  // Wherever a message cuts a link off, the page says so, as long as a number can be lost with it.
-  const link = page.encodeUseCase(make({ name: "Support", requests: 250000, region: "France", frugality: [true, false, null] })), whole = link.indexOf("&fr=") + 7, wrong = [];
-  for (let n = link.indexOf("&m=") + 4; n <= link.length; n++) if ((page.decodeUseCase(link.slice(0, n)).notices.indexOf(LATE) >= 0) !== (n < whole)) wrong.push(link.slice(0, n));
-  t.same(wrong, [], "cut links");
+  t.same(["100%", "%3D%", "a=%25%", "", "a=1&b"].map(page.repairLink), ["100%", "=", "a=%25%", "", "a=1&b"], "what cannot be repaired stays as it is, and half a code at the end goes");
+  // Wherever a message cuts a link off, the page says so. Without its last word, the version, a link that holds
+  // nothing but what 2.2 knew looks like one of 2.2. Any other field tells the two apart.
+  const cut = (u, end) => { const link = page.encodeUseCase(u), whole = link.indexOf(end) + end.length, wrong = []; for (let n = link.indexOf("m=") + 3; n <= link.length; n++) if ((page.decodeUseCase(link.slice(0, n)).notices.indexOf(LATE) >= 0) !== (n < whole)) wrong.push(link.slice(0, n)); return wrong; };
+  const support = { requests: 250000, region: "France", frugality: [true, false, null] }, full = make(Object.assign({ name: "Support", users: 40, evidence: ["Seen by Ada", "", "Tested in May"], plan: { cache: 0.6, meter: true }, review: "2027-05-01", owner: "Ada" }, support));
+  t.same([cut(make(support), "&fr=10-"), cut(make(Object.assign({ name: "Support" }, support)), "&v=2"), cut(full, "&v=2")], [[], [], []], "cut links");
+  // The answers stay answers, wherever the end is lost behind them.
+  const link = page.encodeUseCase(full), answered = link.indexOf("&fr=10-") + 7;
+  for (let n = answered; n <= link.length; n++) { const got = page.decodeUseCase(link.slice(0, n)); t.same([got.use.frugality, got.use.requests, got.notices.filter(x => x !== LATE && !/^The plan in|review date belongs|version/.test(x))], [[true, false, null], 250000, []], "the answers in a link that is cut off behind them"); }
+  // Encoded once more and cut off, also in the middle of a code: what can be read is read, and nothing opens as the default without a word.
+  [encodeURIComponent, twice["with its percent signs encoded once more"]].forEach((again, i) => { const long = again(link), from = again(link.slice(0, link.indexOf("&t="))).length; for (let n = from; n < long.length; n++) { const got = page.decodeUseCase(long.slice(0, n)); if (n > again(link.slice(0, link.indexOf("&ti="))).length) t.same([got.use.name, got.use.model], ["Support", full.model], "a link encoded once more and cut off, way " + i); t.ok(got.notices.length > 0 || n >= again(link.slice(0, link.indexOf("&v=") + 4)).length, "a link encoded once more and cut off without a word, way " + i, long.slice(0, n)); } });
   ["q=5", "a=25&c=0", ""].forEach(s => t.same(page.decodeUseCase(s).notices, [], "a few inputs written by hand: " + s));
 });
 
@@ -273,6 +288,9 @@ test("An exported portfolio comes back without loss", t => {
   compareAll(t, page.readUsage("\uFEFF" + page.recordsCSV(all, true)).uses, uses, "CSV with decimal commas");
   const json = uses.map(page.copyUseCase).map(applied);
   compareAll(t, reload(json), json, "JSON");
+  // Three digits after the only decimal sign in the file are no thousand, because the page writes no sign between thousands.
+  const exact = make({ name: "x", tokens_in: 1.125, tokens_out: 1, adder: 0, cache: 0, model: page.OWN, own_model: { label: "m", e_out: 1, lo: 1, hi: 1, tier: "T1", source: "s" }, facility: page.OWN, own_facility: { pue: 1, wue: 0 }, region: page.OWN, own_region: { label: "g", ci: 1, ewif: 0 } });
+  t.same([false, true].map(commas => page.readUsage(page.recordsCSV([page.evaluate(exact)], commas)).uses[0].tokens_in), [1.125, 1.125], "a single number with three decimals");
   const nameless = [make({ name: "" })]; t.same([page.readUsage(page.recordsCSV(nameless.map(page.evaluate), false)).uses[0].name, reload(nameless)[0].name], ["", ""], "a use case without a name gets none on the way");
 });
 test("Texts that look like numbers come back unchanged", t => {

@@ -81,7 +81,10 @@ function createEngine(K) {
   }
 
   /* ------------------------------------------------- §5 interpretation */
-  function grade(energyWh, bands) {
+  /* 0.2 Wh times 1.5 is 0.30000000000000004 for a computer. Twelve digits decide,
+     so that it is on the limit of 0.3 as it is on paper. */
+  function grade(energy, bands) {
+    const energyWh = Number(energy.toPrecision(12));
     return energyWh <= bands.a ? "A" : energyWh <= bands.b ? "B"
       : energyWh <= bands.c ? "C" : energyWh <= bands.d ? "D" : "E";
   }

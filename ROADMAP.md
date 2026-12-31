@@ -28,7 +28,7 @@ missing.
 | **Grid-factor vintage** | 2024 data for all 20 regions. There are **no African regions** and one Latin American one. The source of the off-site water factor is recorded for 2 of the 20. |
 | **Constants written as literals** | None in the calculations. The 15 constants stand in `data/constants.csv`. A test searches the code for typed copies of the four whose value cannot mean anything else. |
 | **What the tool sees** | Workloads the user types in, and usage exports loaded in the browser. The import has been tested with constructed files, not with a real export. |
-| **Engine agreement** | The Python reference, the JavaScript engine and the Excel formulas agree. Each run compares them on 228 published vectors and every row of the tables, and Python with JavaScript on 10,000 random use cases. |
+| **Engine agreement** | The Python reference, the JavaScript engine and the Excel formulas agree. Each run compares them on 230 published vectors and every row of the tables, and Python with JavaScript on 10,000 random use cases. |
 | **Web page** | About 340 KB, one file, no external requests |
 
 **How to read this.** The engineering is ahead of the evidence. The method
@@ -205,7 +205,7 @@ directly. Promote the Python reference to `gaia/engine.py`. The tests, the CLI
 one importable Python module.
 
 #### 0.4 Golden test vectors · S
-**Status.** Shipped in 2.3.0 with 228 cases.
+**Status.** Shipped in 2.3.0 with 230 cases.
 
 **Build.** Generate `tests/vectors/engine-v2.json` from the reference: a few
 hundred input cases with expected outputs, covering edge cases (zero tokens,

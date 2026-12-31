@@ -396,10 +396,12 @@ def rules(checks):
         checks("guidance for %s and %s, Python" % (letter, flag), [engine.guidance(letter, flag, rows)] == want)
         checks("guidance for %s and %s, JavaScript" % (letter, flag), [js] == want, str(js))
 
-    # A band edge belongs to the better letter, and a hair above it does not.
+    # A band edge belongs to the better letter, and a hair above it does not. The last
+    # digits of a computer are no hair: 0.2 times 1.5 is 0.30000000000000004 and still 0.3.
     for g in tables.grading():
         steps = [(g[k] * f, letter) for k, better, worse in zip("abcd", "ABCD", "BCDE")
-                 for f, letter in ((1, better), (1 + 1e-9, worse), (1 - 1e-9, better))] + [(0, "A")]
+                 for f, letter in ((1, better), (1 + 1e-9, worse), (1 - 1e-9, better), (1 + 1e-15, better), (1 + 4e-15, better))] + [(0, "A")]
+        steps += [(g[k] / pue * pue, letter) for k, letter in zip("abcd", "ABCD") for pue in (1.1, 1.2, 1.3, 1.5, 1.7)]
         for (x, want), js in zip(steps, node(engine.CONSTANTS, [["grade", x, g] for x, _ in steps])):
             checks("%s: %r Wh is %s, Python" % (g["name"], x, want), engine.grade(x, g) == want)
             checks("%s: %r Wh is %s, JavaScript" % (g["name"], x, want), js == want, str(js))

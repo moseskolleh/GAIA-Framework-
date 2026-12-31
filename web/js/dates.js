@@ -37,7 +37,7 @@ function readDate(cell, dayFirst) {
 }
 function calendarDay(s, dayFirst) {
   const year = y => +y < 100 ? 2000 + +y : +y;
-  const named = x => MONTH_NAMES.reduce((k, all) => { const at = all.indexOf(x.replace(/^(mrz|mae)/, "mar").slice(0, 3)); return k || (at % 3 === 0 ? at / 3 + 1 : 0); }, 0);
+  const named = x => MONTH_NAMES.reduce((k, all) => { const at = all.indexOf(x.replace(/^(mrz|mae)/, "mar").replace(/^jä/, "ja").slice(0, 3)); return k || (at % 3 === 0 ? at / 3 + 1 : 0); }, 0);
   const day = (y, mo, d) => {
     const at = Date.UTC(year(y), mo - 1, +d), real = new Date(at);
     return mo >= 1 && real.getUTCMonth() === mo - 1 && real.getUTCDate() === +d ? { at, to: at + DAY } : null;
@@ -69,16 +69,18 @@ function dayComesFirst(cells) {
   return here.indexOf("day") < here.indexOf("month");
 }
 
-/* { from, to } of all rows together, or null without a date. Every row counts,
-   also one without output: a day on which nobody used the model is still a day
-   of the period. The last row covers as much as the rows before it: a month, a
-   week, a day or an hour. */
+/* { from, to, unread } of all rows together, or null without a date. Every row
+   counts, also one without output: a day on which nobody used the model is still
+   a day of the period. The last row covers as much as the rows before it: a
+   month, a week, a day or an hour. unread is the number of rows whose date says
+   nothing to us, so that the period may be longer than it looks. */
 function periodOf(rows, startColumn, endColumn) {
   const known = new Map(), cells = column => column ? rows.map(r => r[column]) : [];
   const dayFirst = dayComesFirst(Array.from(new Set(cells(startColumn).concat(cells(endColumn)))));
   const read = c => { if (!known.has(c)) known.set(c, readDate(c, dayFirst)); return known.get(c); };
   const spans = rows.map(r => [read(r[startColumn]), read(r[endColumn])]).filter(p => p[0]);
   if (!spans.length) return null;
+  const unread = rows.filter(r => isGiven(r[startColumn]) && !read(r[startColumn])).length;
   const starts = Array.from(new Set(spans.map(p => p[0].at))).sort((a, b) => a - b), first = starts[0], last = starts[starts.length - 1];
   const all = f => starts.every(f), many = starts.length > 1, monthly = many || /month/i.test(startColumn);
   const reach = f => spans.reduce((t, p) => Math.max(t, f(p)), last);
@@ -88,14 +90,14 @@ function periodOf(rows, startColumn, endColumn) {
     // before it, and so does a row whose end is the start of the next one.
     const begins = new Set(starts), ends = spans.filter(p => p[1] && p[1].at > p[0].at).map(p => p[1].at);
     const before = ends.some(t => begins.has(t)) || (ends.length > 0 && all(t => t === monthStart(t)) && ends.every(t => t === monthStart(t)));
-    return { from, to: reach(p => !p[1] ? p[0].to : before ? p[1].at : p[1].to) };
+    return { from, to: reach(p => !p[1] ? p[0].to : before ? p[1].at : p[1].to), unread };
   }
   if (monthly && all(t => t === monthStart(t))) to = Math.max(to, monthStart(last, 1));
   else if (monthly && all(t => t % DAY === 0 && t + DAY === monthStart(t, 1))) from = monthStart(from);
   else if (starts.length > 2 && all(t => (t - first) % (7 * DAY) === 0)) to = Math.max(to, last + 7 * DAY);
   else if (all(t => (t - (many ? first : 0)) % DAY === 0)) to = Math.max(to, last + DAY);
   else if (many && all(t => t % HOUR === 0)) to = Math.max(to, last + HOUR);
-  return { from, to };
+  return { from, to, unread };
 }
 
 /* "1 to 30 November 2026", and for less than a day "12 minutes on ...". */

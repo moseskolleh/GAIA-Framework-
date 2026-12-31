@@ -9,8 +9,9 @@
 /* A heading without what stands in brackets. Past 200 characters nobody reads
    it, and thousands of open brackets would take seconds. */
 const outsideBrackets = h => h.slice(0, 200).replace(/\(.*?\)|\[.*?\]/g, " ");
-/* A heading in plain words: "Input tokens (per request)" is "input tokens". */
-const plainHeading = h => outsideBrackets(withoutUnit(h.slice(0, 200))).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+/* A heading in plain words: "Input tokens (per request)" is "input tokens", and
+   so is "Tokens (input)". */
+const plainHeading = h => outsideBrackets(withoutUnit(h.slice(0, 200)).replace(/[(\[](in|out|input|output|prompt|completion)[)\]]/i, "$1")).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
   .replace(/^(average|avg|mean|typical|number of|no of|expected|estimated) /, "").replace(/( per| a| each) (request|call|query)$/, "");
 
 /* The period of "Weekly requests", "Requests (per day)" or "Requests (last 30
@@ -18,7 +19,7 @@ const plainHeading = h => outsideBrackets(withoutUnit(h.slice(0, 200))).toLowerC
    counts only when the words outside name none: "Requests per month (30 days)". */
 const PERIOD_DAYS = { d: 1, w: 7, m: MONTH_DAYS, q: 3 * MONTH_DAYS, y: 12 * MONTH_DAYS, a: 12 * MONTH_DAYS };
 function perMonth(heading) {
-  const find = text => text.match(/(?:\b(\d{1,3}))?[ -]*(da(?:y|ily)|week|month|quarter|year|annual)/i), m = find(outsideBrackets(heading)) || find(heading.slice(0, 200));
+  const find = text => text.match(/(?:(?:^|\D)(\d{1,3}))?[\s_-]*(da(?:y|ily)|week|month|quarter|year|annual)/i), m = find(outsideBrackets(heading)) || find(heading.slice(0, 200));
   return m && MONTH_DAYS / ((Number(m[1]) || 1) * PERIOD_DAYS[m[2][0].toLowerCase()]);
 }
 /* The field that a heading stands for. The names are those of our own CSV. */
@@ -32,7 +33,7 @@ const HEADINGS = {
   deployment: /^(deployment( path| type)?|hosting|hosted)$/,
   region: /^((grid|hosting|server|serving) )?(region|country|location)$/,
   facility: /^(facility( profile)?|data ?cent(re|er))$/,
-  cached_input_share: /^((prompt )?cach(e|ed|ing)( (input )?share| share of input| hit rate)?|share cached)$/,
+  cached_input_share: /^((prompt )?cach(e|ed|ing)( input| (input )?share| share of input| hit rate)?|share cached)$/,
   embodied_share: /^(embodied|hardware) (share|adder)$/,
   market_ci_g_per_kwh: /^market( based)? (factor|ci( g per kwh)?|emission factor)$/,
   users: /^(((monthly )?active|monthly) )?users( per month)?$/,
@@ -40,6 +41,8 @@ const HEADINGS = {
   evidence: /^evidence for the three answers$/, owner: /^(owner|responsible)$/, review_date: /^(next )?review( date)?$/, measures: /^(measures|reduction plan|plan)$/,
 };
 D.frugality.forEach(q => ["", "_evidence"].forEach(end => { HEADINGS[q.id + end] = new RegExp("^" + (q.id + end).replace(/_/g, " ") + "$"); }));
+/* What follows a comma explains: "Requests per month, average of 2026". */
+const fieldOf = heading => [heading, heading.split(/[,;:] /)[0]].map(plainHeading).map(h => Object.keys(HEADINGS).find(k => HEADINGS[k].test(h))).find(Boolean);
 /* Values of the user's own, which count where a name is in none of our tables. */
 const FACTORS = { model: /^(wh_per_1k_|tier$|energy_source$)/, facility: /^(pue$|wue_)/, region: /^(ci_g|ewif_)/ };
 /* Headings that only a list of use cases has. */
@@ -47,10 +50,9 @@ const LIST_ONLY = ["task_class", "deployment", "facility", "embodied_share", "ma
 const LIST_HINTS = ["name", "region", "owner", "review_date", "users"];
 
 const A_NUMBER = /^(tokens_|requests_|cached_|embodied_|market_ci|users$|wh_per_1k|pue$|wue_|ci_g|ewif_)/, A_WHOLE = /^(tokens_|requests_per_month|users$)/, A_SHARE = /^(cached_|embodied_)/;
-/* One cell such as 0,25 or 412,5 settles that the numbers of a table have
-   decimal commas, so "1,125" in it is a little over one and not a thousand.
-   With 0.25 or 412.5 the same is true of "1.125". */
-const COMMA = /^-?(0,\d+|\d+,(\d{1,2}|\d{4,}))\s*%?$/, POINT = /^-?(0\.\d+|\d+\.(\d{1,2}|\d{4,}))\s*%?$/, WITH_COMMA = /^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/;
+/* Suppliers also state their factor in kg/kWh, t/MWh or lb/MWh. */
+const GRID_UNITS = [[/(^|[^a-z])(kg.*kwh|t(co|onn?e?s?|[ /]).*mwh)/i, 1000], [/(^|[^a-z])(lbs?|pounds?)[^a-z].*mwh/i, 0.45359237]];
+const gridUnit = heading => (GRID_UNITS.find(u => u[0].test(heading.slice(0, 200))) || [0, 1])[1];
 
 const REGION_ALIAS = { __proto__: null, us: "United States", usa: "United States", unitedstatesofamerica: "United States", uk: "United Kingdom", gb: "United Kingdom", greatbritain: "United Kingdom",
   eu: "EU average", europe: "EU average", uae: "United Arab Emirates", korea: "South Korea", world: DEFAULTS.region, unknown: DEFAULTS.region, notknown: DEFAULTS.region };
@@ -66,12 +68,16 @@ function rowNamed(text, names) {
 /* "Tokens in / out" holds both counts in one cell, such as "500 / 300". A cell
    with one count only leaves the other one to be filled in. */
 const BOTH_TOKENS = /^(tokens (in|input) (out|output)|(in|input) (out|output) tokens)$/;
-/* Is this row the headings of such a list? */
-const isListHead = cells => { const has = re => cells.some(c => re.test(plainHeading(c))); return has(HEADINGS.model) && [HEADINGS.tokens_out, HEADINGS.requests_per_month, BOTH_TOKENS].some(has); };
+/* Is this row the headings of such a list, or of a usage table? */
+function isHead(cells) {
+  const f = cells.map(fieldOf), m = mappingFor(cells, "Table");
+  if (f.indexOf("model") >= 0 && (f.indexOf("tokens_out") >= 0 || f.indexOf("requests_per_month") >= 0 || cells.some(c => BOTH_TOKENS.test(plainHeading(c))))) return true;
+  return !!m.model && !!m.output && m.model !== m.output;
+}
 /* The sheet "Inventory" of the workbook, saved as CSV, has a column that only its table fills. */
 const COUNTED = "Counted (1 = yes)";
 function splitTokens(rows) {
-  const both = columnsOf(rows).find(c => BOTH_TOKENS.test(plainHeading(c))), unit = both && { 1000: " (thousands)", 1000000: " (millions)" }[unitOf(both)] || "";
+  const both = columnsOf(rows).find(c => BOTH_TOKENS.test(plainHeading(c))), unit = both && UNIT_NAMES[unitOf(both)] ? " (" + UNIT_NAMES[unitOf(both)] + ")" : "";
   return !both ? rows : rows.map(r => {
     const two = String(r[both] === undefined ? "" : r[both]).split(/[/|;]/);
     return Object.assign({ ["Tokens in" + unit]: two[0].trim(), ["Tokens out" + unit]: two.length === 2 ? two[1].trim() : "" }, r);
@@ -84,29 +90,33 @@ function listOf(table) {
   const all = splitTokens(table), columns = columnsOf(all).filter(c => all === table || !BOTH_TOKENS.test(plainHeading(c))), at = {}, own = c => columns.indexOf(c) >= 0;
   // A file that the page wrote is taken literally. A person's table is not.
   const written = own("own_values") || own("wh_per_request"), notes = [];
-  columns.forEach(c => { const f = Object.keys(HEADINGS).find(k => HEADINGS[k].test(plainHeading(c))); if (f && !(f in at)) at[f] = c; });
+  columns.forEach(c => { const f = fieldOf(c); if (f && !(f in at)) at[f] = c; });
   if (!at.model || !(at.tokens_out || at.requests_per_month)) return null;
   // People leave the heading above the names of the rows empty.
   if (!at.name && all.some(r => isNaN(r["Column 1"] || 0))) at.name = "Column 1";
   const period = at.requests_per_month ? perMonth(at.requests_per_month) : null, per = period || 1, sheet = !!at.evidence;
-  const field = Object.keys(at).reduce((o, f) => { o[at[f]] = f; return o; }, Object.create(null)), nameOfColumn = c => field[c] || c, cell = (r, f) => String(isGiven(r[at[f]]) ? r[at[f]] : "");
+  // Any other column of a person's table says nothing to us, even under a name of our own files.
+  const field = Object.keys(at).reduce((o, f) => { o[at[f]] = f; return o; }, Object.create(null)), nameOfColumn = c => field[c] || (written || Object.keys(FACTORS).some(k => FACTORS[k].test(c)) ? c : ""), cell = (r, f) => String(isGiven(r[at[f]]) ? r[at[f]] : "");
   // Rows without a use case: an example, a sum, and lines below the table.
-  const isTotal = r => /^(grand )?totals?\b/i.test(cell(r, "name")) && !cell(r, "model"), isExample = r => /^example:/i.test(cell(r, "name"));
+  const isTotal = r => ONLY_TOTAL.test(cell(r, "name")) && !cell(r, "model"), isExample = r => /^example:/i.test(cell(r, "name"));
   const rows = written ? all : all.filter(r => r[COUNTED] !== "" && (cell(r, "name") || cell(r, "model")) && !isTotal(r) && !isExample(r));
-  const some = re => rows.some(r => columns.some(c => A_NUMBER.test(nameOfColumn(c)) && re.test(r[c]))), commas = some(COMMA), points = !commas && some(POINT);
+  const numbers = columns.filter(c => A_NUMBER.test(nameOfColumn(c))), read = numberReader(rows, numbers, numbers.filter(c => A_WHOLE.test(field[c]) && unitOf(c) === 1), written);
+  // Where one cell of a column says 40, the 0.5 in another is half a percent. Where all are fractions it is one half.
+  const some = (c, is) => rows.some(r => is(read(String(r[c]).slice(0, 200)))), fraction = n => n > 0 && n < 1;
+  const percent = written ? [] : columns.filter(c => A_SHARE.test(field[c]) && (some(c, n => n > 1) || (/%|percent/i.test(c) && !some(c, fraction))));
   const number = (f, v, c) => {
     if (typeof v !== "string") return v;
-    const whole = v.slice(0, 200), text = whole.replace(/\s*%$/, ""), percent = text !== whole;
-    let n = commas && WITH_COMMA.test(text) ? Number(text.replace(/\./g, "").replace(",", ".")) : (written || points) && isFinite(Number(text)) ? Number(text) : parseNumber(text, A_WHOLE.test(f));
-    if (n !== null && A_WHOLE.test(f)) n *= unitOf(c);
-    if (n !== null && A_SHARE.test(f) && (percent || (!written && n > 1 && n <= 100))) n /= 100;
-    return n;
+    const whole = v.slice(0, 200), text = whole.replace(/\s*%$/, ""), n = read(text, A_WHOLE.test(f));
+    if (A_WHOLE.test(f)) return inUnit(n, text, unitOf(c));
+    if (f === "market_ci_g_per_kwh" && n !== null) return tidy(n * gridUnit(c));
+    return n !== null && A_SHARE.test(f) && (text !== whole || (n <= 100 && percent.indexOf(c) >= 0)) ? n / 100 : n;
   };
   const dayFirst = dayComesFirst(rows.map(r => cell(r, "review_date"))), lost = { dates: 0, measures: 0, classes: 0, answers: 0, paths: 0, names: 0 };
   const uses = rows.map(r => {
     const rec = {};
     columns.forEach(c => {
       const f = nameOfColumn(c), v = r[c];
+      if (!f) return;
       if (A_NUMBER.test(f) && isGiven(v)) rec[f] = number(f, v, c);
       // An empty cell for a count has to be filled in. Any other one is left
       // out. In the workbook, blank tokens mean the default of the class.
@@ -142,6 +152,9 @@ function listOf(table) {
     else if (per !== 1) notes.push("“" + at.requests_per_month + "” is converted to an average month of 30.4 days.");
     else if (!period) notes.push("“" + at.requests_per_month + "” is read as requests per month.");
     Object.keys(at).filter(f => A_WHOLE.test(f) && unitOf(at[f]) > 1).forEach(f => notes.push(unitNote(at[f])));
+    if (read.doubt) notes.push(doubtNote(read.doubt));
+    percent.filter(c => some(c, fraction)).forEach(c => notes.push("“" + c + "” is read in percent."));
+    if (at.market_ci_g_per_kwh && gridUnit(at.market_ci_g_per_kwh) !== 1) notes.push("“" + at.market_ci_g_per_kwh + "” is converted to g/kWh.");
     if (all.some(isTotal)) notes.push("The row of totals is left out.");
     if (!sheet && all.some(isExample)) notes.push("The example row is left out.");
     if (lost.names) notes.push(plural(lost.names, "name") + " shortened to 120 characters.");
@@ -188,7 +201,7 @@ function readUsage(text) {
     rows = rowsFromJSON(json);
     more = ([].concat(json).pop() || {}).has_more === true;
   } else {
-    rows = parseCSV(text.replace(/^\s*\n/, ""), isListHead);
+    rows = parseCSV(text.replace(/^\s*\n/, ""), isHead);
     // The assessment file of 2.2 has one input per row.
     if (rows.length && columnsOf(rows).join() === "section,field,value,unit") {
       const rec = rows.filter(r => r.section === "input").reduce((o, r) => { o[r.field] = r.value; return o; }, {});

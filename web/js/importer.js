@@ -89,7 +89,7 @@ function previewUsage(job, box, view) {
     if (!v.own) v.days = sum.days ? Number(sum.days.toPrecision(sum.days < 10 ? 2 : 4)) : null;
     const ready = v.days > 0 && v.perRequest > 0;
     cols.forEach(c => c.sync([]));
-    inside.node.hidden = !v.map.cached; inside.sync([]);
+    inside.node.hidden = !v.map.cached && !v.map.written.length; inside.sync([]);
     days.sync(v.days > 0 ? [] : [{ field: "days", message: sum.period ? "Enter the number of days." : "No dates found. Enter the number of days the file covers." }]);
     month.hidden = !!sum.period || v.days > 0;
     period.textContent = !sum.period ? "" : "In the file: " + periodWords(sum.period) + "." + (sum.days < 1 ? " That is less than a day, so a month worked out from it is rough." : "");
@@ -99,7 +99,7 @@ function previewUsage(job, box, view) {
       const guess = matchModel(l.model), picked = v.choice[l.model], model = picked || (guess.model ? { model: guess.model, own_model: null } : null);
       return { l, on: !(v.skip[l.key] === undefined ? v.skip[l.model + "\u0000"] : v.skip[l.key]), sure: guess.sure || !!picked, model, use: model && ready ? Object.assign(useFromLine(l, model.model, v.days, v.perRequest), model) : null };
     });
-    const parts = v.map.input.concat(v.map.cached && !v.map.cached_inside ? v.map.cached : []);
+    const parts = inputParts(v.map), unread = sum.period ? sum.period.unread : 0;
     const uses = lines.filter(x => x.use && x.on).map(x => x.use), open = lines.filter(x => !x.model && x.on).length, what = x => (x.l.model || "the line without a name") + (x.l.group ? ", " + x.l.group : "");
     redraw(body, any ? table("What will be added", ["Add", "In the file", "Model in GAIA", { label: "Requests per month", num: 1 }, { label: "Tokens in / out", num: 1 }, "Task class"], lines.map(x => [
       h("input", { type: "checkbox", checked: x.on, "data-key": "skip-" + x.l.key, "aria-label": "Add " + what(x), onchange: ev => { v.skip[x.l.key] = !ev.target.checked; draw(); } }),
@@ -112,6 +112,9 @@ function previewUsage(job, box, view) {
     open > 0 && h("p.hint", null, plural(open, "line") + " will not be added. Choose a model for " + (open === 1 ? "it" : "them") + ", or clear the tick."),
     parts.length > 1 && h("p.hint", null, "The input is the sum of " + parts.map(c => "“" + c + "”").join(" and ") + "."),
     parts.concat(v.map.output, v.map.cached_inside ? v.map.cached : [], v.map.requests).filter(c => c && unitOf(c) > 1).map(c => h("p.hint", null, unitNote(c))),
+    unread > 0 && h("p.hint", null, plural(unread, "row") + (unread === 1 ? " has a date" : " have dates") + " that cannot be read, so check the number of days."),
+    sum.doubt && h("p.hint", null, doubtNote(sum.doubt)),
+    sum.skipped.totals > 0 && h("p.hint", null, plural(sum.skipped.totals, "row") + " of totals left out."),
     sum.skipped.other_operations > 0 && h("p.hint", null, plural(sum.skipped.other_operations, "row") + " left out: not a model call, or a repetition of the tokens of the calls below it."),
     sum.skipped.no_output > 0 && h("p.hint", null, plural(sum.skipped.no_output, "row") + " without output tokens left out."));
     view.say((named ? "Usage data from " + job.source + ". " : "") + (!any ? "No row has output tokens." : plural(all.length, "line") + " found. " + (v.days > 0 ? count(uses.length) + " can be added." : "Enter the days covered.")));

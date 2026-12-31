@@ -1,6 +1,7 @@
 """The Assessment and the Inventory sheet with several hundred sets of inputs."""
 
 import collections
+import itertools
 import math
 import random
 
@@ -144,6 +145,13 @@ def assessments(checks, part, parts):
     for i, model in enumerate((names + names)[part::parts]):
         use = draw(r, model, more=("own",) if i % 3 else ())
         check_assessment(checks, "use case %d of part %d, %s" % (i, part, model), use, FILE["model"].run(on_assessment(use)))
+    # An energy that is on the limit of a grade on paper, and a hair above it for a computer.
+    for i, (g, k, pue) in enumerate(itertools.product(tables.grading(), "abcd", (1.1, 1.5))):
+        if i % parts == part:
+            use = dict(GOOD, task=g["name"], own_e=g[k] / pue, own_tier="T1", own_pue=pue, own_wue=1, tokens_in=0, tokens_out=1000)
+            r = FILE["model"].run(on_assessment(use))
+            check_assessment(checks, "on the limit of grade %s in %s, PUE %s" % (k.upper(), g["name"], pue), use, r)
+            same(checks, "the limit of grade %s in %s belongs to it, PUE %s" % (k.upper(), g["name"], pue), k.upper(), r["Assessment", "B%d" % assessment.RESULT_ROWS["grade"]])
 
 
 # (inputs that differ from a good use case, words of the status line)

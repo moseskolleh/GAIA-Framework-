@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+/G8iGGV3uZ5txLGV6KigCkax4VH++0eMCa72OQZkY8=' 'sha256-xXnBhzEiYIkTodntVgygSZ3KV9lVexGjU5KZ7lv5QEY=' 'sha256-rvAH/6INkAPd6CWNtw8a6+xvkZJNfb0shwRGMPPaeAU='; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+/G8iGGV3uZ5txLGV6KigCkax4VH++0eMCa72OQZkY8=' 'sha256-xXnBhzEiYIkTodntVgygSZ3KV9lVexGjU5KZ7lv5QEY=' 'sha256-UUtopR9pn74U53PWm1aRUMurHFlQFw7yQLVItmJncE0='; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GAIA: Green AI Assessment</title>
 <meta name="description" content="Estimate the energy, carbon and water of AI use. GAIA covers 118 models with low and high bounds, a source for every factor and a plan to reduce the footprint. Free, open and private: nothing leaves your browser.">
@@ -98,7 +98,7 @@ header.site{position:sticky;top:0;z-index:30;border-bottom:1px solid var(--line)
 .view{padding-block:var(--s6) var(--s8)}
 .view > h2{margin:var(--s7) 0 var(--s3);font-size:1.5rem}
 .view > .prose{margin-bottom:var(--s4)}
-.view > .note{margin-top:var(--s3);max-width:76ch}
+.view > .note,.scroll + .note{margin-top:var(--s3);max-width:76ch}
 .notices > .callout,#act-body > div > .callout{margin:0 0 var(--s4)}
 .links{display:flex;flex-wrap:wrap;gap:4px var(--s5)}
 .intro,.viewhead{display:flex;justify-content:space-between;align-items:end;gap:var(--s5) var(--s7);margin-bottom:var(--s5)}
@@ -942,7 +942,8 @@ if(unit==="million_output_tokens"){refuse("tokens_out",c.tokens_out,undefined,tr
 if(unit==="user_month"){refuse("requests",c.requests);refuse("users",c.users,undefined,true);return c.requests/c.users;}
 if(unit==="outcome"){refuse("requests_per_outcome",c.requests_per_outcome,undefined,true);return c.requests_per_outcome;}
 throw new RangeError("unknown functional unit "+unit);}
-function grade(energyWh,bands){return energyWh<=bands.a?"A":energyWh<=bands.b?"B":energyWh<=bands.c?"C":energyWh<=bands.d?"D":"E";}
+function grade(energy,bands){const energyWh=Number(energy.toPrecision(12));
+return energyWh<=bands.a?"A":energyWh<=bands.b?"B":energyWh<=bands.c?"C":energyWh<=bands.d?"D":"E";}
 function frugality(answers){const fails=answers.filter(a=>a===false).length;
 if(fails>=2)return"F2+";
 if(answers.some(a=>a===null||a===undefined))return NOT_ASSESSED;
@@ -1029,17 +1030,19 @@ const mag=Math.floor(Math.log10(Math.abs(x)));
 if(mag>=d)return Number(x.toPrecision(d)).toLocaleString("en-US");
 return x.toLocaleString("en-US",{maximumFractionDigits:Math.min(Math.max(0,d-1-mag),9)});}
 function count(x){return x===null||x===undefined||!isFinite(x)?"–":x.toLocaleString("en-US",{maximumFractionDigits:2});}
-const SUFFIX={"":1,k:1e3,tsd:1e3,thousand:1e3,m:1e6,mn:1e6,mio:1e6,million:1e6,b:1e9,bn:1e9,mrd:1e9,billion:1e9,tn:1e12,trillion:1e12};
+const UNIT_NAMES={1000:"thousands",1000000:"millions",1000000000:"billions",1000000000000:"trillions"};
+const SCALE_WORDS=[[1e3,"k|ktok|tsd|tausend|thousands?"],[1e6,"m|mm|mn|mio|mln|mtok|millions?|millionen"],[1e9,"b|bn|mrd|billions?|milliarden?"],[1e12,"tn|trillions?"]].map(w=>[w[0],w[1],new RegExp("^("+w[1]+")$","i")]);
+const scaleOf=word=>(SCALE_WORDS.find(w=>w[2].test(word))||[])[0];
 const UNIT_WORDS=/(tokens?|requests?|calls?|users?|people|days?)?((per|a|\/)(request|month))?$/i;
-function parseNumber(text,whole,most){const m=/^([+-]?)([\d.,]+)(e[+-]?\d+)?(k|tsd|thousand|million|mio|mn|m|billion|mrd|bn|b|trillion|tn)?\.?$/i.exec(String(text).slice(0,200).trim().replace(/[\s\u00a0\u202f'’_]/g,"").replace(/%$/,"").replace(UNIT_WORDS,""));
+function parseNumber(text,whole,most){const m=/^([+-]?)([\d.,]+)(e[+-]?\d+)?([a-z]*)\.?$/i.exec(String(text).slice(0,200).trim().replace(/[\s\u00a0\u202f'’_]/g,"").replace(/%$/,"").replace(UNIT_WORDS,""));
 if(!m||!/\d/.test(m[2]))return null;
 let d=m[2];
-const suffix=(m[4]||"").toLowerCase(),dots=d.split(".").length-1,commas=d.split(",").length-1;
+const suffix=m[4],dots=d.split(".").length-1,commas=d.split(",").length-1;
 if(dots&&commas){const decimal=d.lastIndexOf(".")>d.lastIndexOf(",")?".":",";
 d=d.split(decimal==="."?",":".").join("").replace(",",".");}else if(dots+commas>1){if(!/^\d{1,3}([.,]\d{3})+$/.test(d))return null;
 d=d.replace(/[.,]/g,"");}else if(dots+commas===1){const grouped=/^[1-9]\d{0,2}[.,]\d{3}$/.test(d)&&!suffix&&!m[3],all=d.replace(/[.,]/,"");
 d=grouped&&(commas||whole)&&!(Number(all)>most)?all:d.replace(",",".");}
-const n=Number(m[1]+d+(m[3]||""))*SUFFIX[suffix];
+const n=Number(m[1]+d+(m[3]||""))*(suffix?scaleOf(suffix):1);
 return isFinite(n)?n:null;}
 const SCALES={wh:[[1e3,"kWh",1e3],[0.01,"Wh",1],[1e-5,"mWh",1e-3],[0,"µWh",1e-6]],kwh:[[1e9,"TWh",1e9],[1e6,"GWh",1e6],[1e3,"MWh",1e3],[0.1,"kWh",1],[1e-5,"Wh",1e-3],[1e-8,"mWh",1e-6],[0,"µWh",1e-9]],kg:[[1e9,"Mt CO₂e",1e9],[1e3,"t CO₂e",1e3],[0.1,"kg CO₂e",1],[1e-5,"g CO₂e",1e-3],[1e-8,"mg CO₂e",1e-6],[0,"µg CO₂e",1e-9]],g:[[1e6,"t CO₂e",1e6],[1e3,"kg CO₂e",1e3],[0.1,"g CO₂e",1],[1e-5,"mg CO₂e",1e-3],[0,"µg CO₂e",1e-6]],l:[[1e4,"m³",1e3],[0.1,"L",1],[1e-6,"mL",1e-3],[0,"µL",1e-6]],ml:[[1e7,"m³",1e6],[1e3,"L",1e3],[1e-3,"mL",1],[0,"µL",1e-3]],};
 const PLAIN_UNIT={wh:"Wh",kwh:"kWh",kg:"kg CO₂e",g:"g CO₂e",l:"L",ml:"mL"};
@@ -1047,9 +1050,9 @@ function scaleFor(kind,value){if(!value)return[0,PLAIN_UNIT[kind],1];
 return SCALES[kind].find(s=>Math.abs(value)>=s[0]*0.9995);}
 const GRADE_LIMITS=D.grading.flatMap(g=>[g.a,g.b,g.c,g.d]);
 function inScale(scale,value,digits){if(value===null||value===undefined)return"–";
-const x=value/scale[2];
+const x=tidy(value/scale[2]),limits=SCALES.wh.indexOf(scale)<0?[]:GRADE_LIMITS.map(limit=>tidy(limit/scale[2]));
 let d=digits||3;
-while(scale[1]==="Wh"&&d<7&&GRADE_LIMITS.some(limit=>x>limit&&Number(x.toPrecision(d))<=limit))d++;
+while(d<7&&limits.some(limit=>x>limit&&Number(x.toPrecision(d))<=limit))d++;
 return sig(x,d);}
 function measure(kind,value){if(value===null||value===undefined||!isFinite(value))return{n:"–",u:""};
 const s=scaleFor(kind,value);
@@ -1104,7 +1107,7 @@ if(hour>24||+m[3]>59)return null;
 const at=day.at+hour*HOUR+(+m[3]-zone)*6e4+(+m[4]||0)*1e3;
 return{at,to:at};}
 function calendarDay(s,dayFirst){const year=y=>+y<100?2000+ +y:+y;
-const named=x=>MONTH_NAMES.reduce((k,all)=>{const at=all.indexOf(x.replace(/^(mrz|mae)/,"mar").slice(0,3));return k||(at%3===0?at/3+1:0);},0);
+const named=x=>MONTH_NAMES.reduce((k,all)=>{const at=all.indexOf(x.replace(/^(mrz|mae)/,"mar").replace(/^jä/,"ja").slice(0,3));return k||(at%3===0?at/3+1:0);},0);
 const day=(y,mo,d)=>{const at=Date.UTC(year(y),mo-1,+d),real=new Date(at);
 return mo>=1&&real.getUTCMonth()===mo-1&&real.getUTCDate()===+d?{at,to:at+DAY}:null;};
 const month=(y,mo)=>{const at=Date.UTC(year(y),mo-1,1);return mo>=1&&mo<=12?{at,to:monthStart(at,1)}:null;};
@@ -1131,19 +1134,20 @@ const dayFirst=dayComesFirst(Array.from(new Set(cells(startColumn).concat(cells(
 const read=c=>{if(!known.has(c))known.set(c,readDate(c,dayFirst));return known.get(c);};
 const spans=rows.map(r=>[read(r[startColumn]),read(r[endColumn])]).filter(p=>p[0]);
 if(!spans.length)return null;
+const unread=rows.filter(r=>isGiven(r[startColumn])&&!read(r[startColumn])).length;
 const starts=Array.from(new Set(spans.map(p=>p[0].at))).sort((a,b)=>a-b),first=starts[0],last=starts[starts.length-1];
 const all=f=>starts.every(f),many=starts.length>1,monthly=many||/month/i.test(startColumn);
 const reach=f=>spans.reduce((t,p)=>Math.max(t,f(p)),last);
 let from=first,to=reach(p=>p[0].to);
 if(spans.some(p=>p[1])){const begins=new Set(starts),ends=spans.filter(p=>p[1]&&p[1].at>p[0].at).map(p=>p[1].at);
 const before=ends.some(t=>begins.has(t))||(ends.length>0&&all(t=>t===monthStart(t))&&ends.every(t=>t===monthStart(t)));
-return{from,to:reach(p=>!p[1]?p[0].to:before?p[1].at:p[1].to)};}
+return{from,to:reach(p=>!p[1]?p[0].to:before?p[1].at:p[1].to),unread};}
 if(monthly&&all(t=>t===monthStart(t)))to=Math.max(to,monthStart(last,1));
 else if(monthly&&all(t=>t%DAY===0&&t+DAY===monthStart(t,1)))from=monthStart(from);
 else if(starts.length>2&&all(t=>(t-first)%(7*DAY)===0))to=Math.max(to,last+7*DAY);
 else if(all(t=>(t-(many?first:0))%DAY===0))to=Math.max(to,last+DAY);
 else if(many&&all(t=>t%HOUR===0))to=Math.max(to,last+HOUR);
-return{from,to};}
+return{from,to,unread};}
 function periodWords(p){const day=(t,o)=>new Date(t).toLocaleDateString("en-GB",Object.assign({day:"numeric",month:"long",year:"numeric",timeZone:"UTC"},o));
 const minutes=(p.to-p.from)/6e4,same=(a,b)=>a.slice(a.indexOf(" "))===b.slice(b.indexOf(" "));
 const shift=minutes%1440===0?Math.round(p.from/DAY)*DAY-p.from:0;
@@ -1263,12 +1267,17 @@ put("rv",u.review);put("ow",u.owner);
 put("v",D.version);
 return p.toString();}
 const sameUse=(a,b)=>encodeUseCase(a)===encodeUseCase(b);
-function repairLink(text){const t=text.replace(/&amp;/g,"&"),again=t.indexOf("=")<0?/%3D/i.test(t):/%25[0-9a-f]{2}/i.test(t)&&!/%(?!25)[0-9a-f]{2}/i.test(t);
-try{return again?decodeURIComponent(t):t;}catch(e){return t;}}
+function repairLink(text){const t=text.replace(/&amp;/g,"&"),all=t.indexOf("=")<0;
+if(all?!/%3D/i.test(t):!/%25[0-9a-f]{2}/i.test(t)||/%(?!25)[0-9a-f]{2}/i.test(t))return t;
+let once=t;
+try{once=decodeURIComponent(t.replace(/%(2(5[0-9a-f]?)?|[0-9a-f])?$/i,""));}catch(e){return t;}
+const inner=once.replace(/^[^=&]*&/,"").replace(/&[^&]*$/,"");
+return all||new URLSearchParams(inner).toString()===inner.replace(/%20/g,"+")?once:t;}
 function decodeUseCase(text){const p=new URLSearchParams(repairLink(text)),notices=[];
 const raw={},short=v=>v.slice(0,80),made=p.get("v"),fr=/^[01-]{3}$/.test(p.get("fr")||"")?p.get("fr"):"";
 if(made&&made!==D.version&&/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(made)){notices.push("This link was made with GAIA "+made+". The result can differ, because this is version "+D.version+".");}
-if(p.has("m")&&!made&&!fr)notices.push("The end of this link is missing. A message may have cut it off. What is missing has its usual starting value.");
+const newer=made||Array.from(p.keys()).some(k=>/^(n|d|u|po|o[elhtnsc]|pue|wue|ci|ew|rn|e[123]|x\w+|rv|ow)$/.test(k));
+if(p.has("m")&&!made&&(newer||!fr))notices.push("The end of this link is missing. A message may have cut it off. What is missing has its usual starting value.");
 const take=(k,field)=>{if(p.get(k)||p.has(k)&&field in EMPTY_MEANS_EMPTY)raw[field]=p.get(k);};
 take("n","name");take("t","task");take("m","model");take("f","facility");take("r","region");
 take("ti","tokens_in");take("to","tokens_out");take("q","requests");take("d","deployment");
@@ -1288,8 +1297,8 @@ if(raw.deployment&&!DEPLOYMENT_ROW[raw.deployment])notices.push("The link names 
 raw.own_model={cls:p.get("oc"),e_out:p.get("oe"),lo:p.get("ol"),hi:p.get("oh"),tier:p.get("ot"),label:p.get("on"),source:p.get("os")};
 raw.own_facility={pue:p.get("pue"),wue:p.get("wue")};
 raw.own_region={label:p.get("rn"),ci:p.get("ci"),ewif:p.get("ew")};
-if(fr){raw.frugality=fr.split("").map(c=>c==="1"&&made?true:c==="0"?false:null);
-if(!made&&fr.indexOf("1")>=0)notices.push("This link comes from an older version, where the three fit-for-purpose questions were ticked from the start. A tick in it is not taken as an answer.");}
+if(fr){raw.frugality=fr.split("").map(c=>c==="1"&&newer?true:c==="0"?false:null);
+if(!newer&&fr.indexOf("1")>=0)notices.push("This link comes from an older version, where the three fit-for-purpose questions were ticked from the start. A tick in it is not taken as an answer.");}
 raw.evidence=["e1","e2","e3"].map(k=>p.get(k));
 raw.plan={};
 D.mitigation.forEach(l=>{if(p.has("x"+l.id))raw.plan[l.id]=p.get("x"+l.id);});
@@ -1590,7 +1599,7 @@ return out;}
 const TIER_NAME={T1:"Measured",T2:"Disclosed",T3:"Benchmarked",T4:"Modelled"};
 const evidenceWords=m=>TIER_NAME[m.tier]+(m.anchored?", placeholder":"");
 function toMarkdown(blocks){const plain=t=>t.replace(/[\\[|*_~$\x60]/g,"\\$&").replace(/&(?=#?\w+;)/g,"&amp;").replace(/</g,"&lt;");
-const text=v=>String(v).replace(/\s*[\r\n]\s*/g," ").split(/(https?:\/\/[^\s|<>[\\\x60]+)/).map((t,i)=>i%2?t:plain(t)).join("");
+const text=v=>String(v).split(/[\r\n]/).map(t=>t.trim()).filter(Boolean).join(" ").split(/(https?:\/\/[^\s|<>[\\\x60]+)/).map((t,i)=>i%2?t:plain(t)).join("");
 const line=cells=>"| "+cells.join(" | ")+" |";
 return blocks.map(b=>{if(b.type==="title")return"# "+text(b.text);
 if(b.type==="h2")return"## "+b.text;
@@ -1611,8 +1620,8 @@ row.push(cell);rows.push(row);row=[];cell="";}else cell+=ch;}
 if(cell!==""||row.length){row.push(cell);rows.push(row);}
 return rows;}
 function parseCSV(text,isHead){const src=text.replace(/^\uFEFF/,""),first=src.split(/\r?\n/,1)[0],top=src.slice(0,2e4);
-const seps=[",",";","\t","|"].map(s=>[s,first.split(s).length]).sort((a,b)=>b[1]-a[1]).map(x=>[x[0],isHead?cellsOf(top,x[0]).slice(0,8).findIndex(isHead):-1]);
-const found=seps.find(x=>x[1]>=0)||[seps[0][0],0],rows=cellsOf(src,found[0]).slice(found[1]);
+const[sep,at]=[",",";","\t","|"].map(s=>{const rows=cellsOf(top,s).slice(0,8),i=isHead?rows.findIndex(isHead):-1,wide=i<0?0:rows[i].length;
+return[s,Math.max(i,0),wide&&rows.slice(i+1).filter(r=>r.length===wide).length,wide,first.split(s).length];}).sort((a,b)=>b[2]-a[2]||b[3]-a[3]||b[4]-a[4])[0],rows=cellsOf(src,sep).slice(at);
 const names=(rows.shift()||[]).map(h=>h.trim().slice(0,200));
 return rows.filter(r=>r.some(c=>c.trim()!=="")).map(r=>{const o={};
 names.forEach((n,i)=>{const v=(r[i]||"").trim().replace(/^'(?=[=+\-@])/,"");if(n||v)o[n||"Column "+(i+1)]=v;});
@@ -1646,29 +1655,57 @@ if(columns.some(c=>c.indexOf("gen_ai.")===0))return"OpenTelemetry";
 if(has("usage.uncached_input_tokens")||(has("uncached_input_tokens")&&has("starting_at")))return"Anthropic";
 if(has("num_model_requests")||has("input_cached_tokens"))return"OpenAI";
 return"Table";}
-const UNIT=/(?:^|[\s_,;:/([-]+)(per[\s_]+|in[\s_]+|x ?)?(?:(1?k|tsd|thousands?|(?:1[,. ]?|')?000s?)|1?m|mio|mn|millions?)(?=$|[\s_,;:/.)\]-])(?:\.?[)\]]| of )?/i;
-function unitIn(heading){const m=heading.slice(0,200).match(UNIT);
-return m&&!/^per/i.test(m[1])?m:null;}
-const unitOf=heading=>{const m=unitIn(heading);return!m?1:m[2]?1e3:1e6;};
-const withoutUnit=heading=>{const m=unitIn(heading);
-return!m?heading:(heading.slice(0,m.index+(/tokens?_in$/i.test(heading.slice(0,m.index+3))?3:0))+" "+heading.slice(m.index+m[0].length)).trim();};
-const unitNote=heading=>"“"+heading+"” is read in "+(unitOf(heading)===1e3?"thousands.":"millions.");
-const FRESH=/un[ _-]?cached|non?[ _-]?cache|(without|excl\w*)[ _-]cache|fresh/i;
+const WORDS=SCALE_WORDS.map(w=>w[1]).join("|").replace("|b|","|"),ZEROS="1?[,.'’ ]?000(?:[,.'’ ]?000)*(?:['’]?s)?|1e[369]|10\\^[369]";
+const A_UNIT="(?:in[\\s_]+|[x×*] ?)?(1?(?:"+WORDS+")|"+ZEROS+")\\.?",A_PERIOD="\\s*(?:\\/|per\\b)\\s*(?:day|week|month|quarter|year)";
+const UNIT_IN_BRACKETS=new RegExp("(?:[(\\[]|([,;]\\s))\\s*(?:"+A_UNIT+"\\s*[)\\]]|("+WORDS+")\\.?(?="+A_PERIOD+"|[,;]\\s|\\s+(?:of\\s+)?(?:token|request|call)))","i");
+const UNIT_AT_END=new RegExp("(?:[\\s_:/-]|[,;]\\s)+"+A_UNIT+"(?=$|\\s*[(\\[]|[\\s_]+per[\\s_]|"+A_PERIOD+"|[,;:]\\s)","i"),UNIT_AT_START=new RegExp("^(1?(?:"+WORDS+"))\\.?(?:\\s+of)?[\\s_]+","i");
+function unitIn(heading){const h=heading.slice(0,200).replace(/([(\[])B([)\]])/,"$1bn$2"),outside=h.replace(/\(.*?\)|\[.*?\]/g,x=>"("+"#".repeat(x.length-2)+")");
+let m=UNIT_IN_BRACKETS.exec(h),word=m&&(m[2]||m[3]),before=m&&h.slice(0,m.index),left=m&&!m[2]?"(":m&&m[1]?")":" ";
+if(!m){m=UNIT_AT_END.exec(outside)||UNIT_AT_START.exec(outside);
+if(!m)return null;
+word=m[1];before=h.slice(0,m.index);left=" ";
+if(/(^|[\s_])per$/i.test(before)||(!/^[^a-z\d×*]*(in[\s_]|[x×*])/i.test(m[0])&&(/(^|[^a-z\d])(?!20[23]\d$)[\d.,]+$/i.test(before)||/^[^a-z\d]*1/i.test(m[0]))))return null;
+if(/^_in_/i.test(m[0])&&/^((avg|average|mean|num|n)_)?tokens?$/i.test(before))before+="_in";}
+const zeros=(word.match(/000/g)||[]).length,power=/[369]$/.exec(word);
+return{times:zeros?Math.pow(1000,zeros):power?Math.pow(10,power[0]):scaleOf(word.replace(/^1/,"")),rest:(before+left+h.slice(m.index+m[0].length)).replace(/[\s_]{2,}/g," ").trim()};}
+const unitOf=heading=>(unitIn(heading)||{times:1}).times;
+const withoutUnit=heading=>(unitIn(heading)||{rest:heading}).rest;
+const unitNote=heading=>"“"+heading+"” is read in "+UNIT_NAMES[unitOf(heading)]+".";
+const FRESH=/un[ _-]?cached|no[nt]?[ _-]?cache|(without|excl\w*)[. _-]+cache|cache[ _-]?miss|fresh/i;
+const PRICE=/cost|price|spend|[$€£]|(^|[^a-z])((usd|eur|gbp|chf|rates?|fees?)(?![a-z])|per[ _]?(1|[km](?![a-z])|thousand|million))/i;
+const NO_TOTAL=/(^|[^a-z])(avg|average|mean|median|max(imum)?|min(imum)?|limit|share|ratio|percent(age)?)(?![a-z])|%|per[ _](request|call|query|second|minute)/i;
+function writtenTo(columns){const all=columns.filter(c=>/cach.*(creat|writ)/i.test(c)&&!FRESH.test(c)&&!PRICE.test(c)&&!NO_TOTAL.test(c)),sum=all.filter(c=>!/(^|[^a-z0-9])(5 ?m|1 ?h)/i.test(c));
+return sum.length?sum.slice(0,1):all;}
 function mappingFor(columns,source){const first=names=>names.find(n=>columns.indexOf(n)>=0)||"";
-if(source==="OpenTelemetry")return{model:first(["gen_ai.response.model","gen_ai.request.model"]),model_else:"gen_ai.request.model",input:[first(["gen_ai.usage.input_tokens","gen_ai.usage.prompt_tokens"])].filter(Boolean),cached:first(["gen_ai.usage.cache_read.input_tokens"]),cached_inside:true,output:first(["gen_ai.usage.output_tokens","gen_ai.usage.completion_tokens"]),requests:"",each_row:true,start:"start",end:"",group:first(["gen_ai.agent.name","service.name"]),};
+if(source==="OpenTelemetry")return{model:first(["gen_ai.response.model","gen_ai.request.model"]),model_else:"gen_ai.request.model",input:[first(["gen_ai.usage.input_tokens","gen_ai.usage.prompt_tokens"])].filter(Boolean),written:writtenTo(columns),cached:first(["gen_ai.usage.cache_read.input_tokens"]),cached_inside:true,output:first(["gen_ai.usage.output_tokens","gen_ai.usage.completion_tokens"]),requests:"",each_row:true,start:"start",end:"",group:first(["gen_ai.agent.name","service.name"]),};
 if(source==="Anthropic"){const p=columns.indexOf("usage.uncached_input_tokens")>=0?"usage.":"";
-return{model:first(["group.model","model"]),input:["uncached_input_tokens","cache_creation.ephemeral_1h_input_tokens","cache_creation.ephemeral_5m_input_tokens"].map(n=>p+n).filter(n=>columns.indexOf(n)>=0),cached:first([p+"cache_read_input_tokens"]),cached_inside:false,output:p+"output_tokens",requests:first(["usage.requests"]),each_row:false,start:"starting_at",end:"ending_at",group:"",};}
-if(source==="OpenAI")return{model:first(["model"]),input:["input_tokens"],cached:first(["input_cached_tokens"]),cached_inside:true,output:"output_tokens",requests:"num_model_requests",each_row:false,start:first(["start_time"]),end:first(["end_time"]),group:"",};
+return{model:first(["group.model","model"]),input:[p+"uncached_input_tokens"],written:writtenTo(columns),cached:first([p+"cache_read_input_tokens"]),cached_inside:false,output:p+"output_tokens",requests:first(["usage.requests"]),each_row:false,start:"starting_at",end:"ending_at",group:"",};}
+if(source==="OpenAI")return{model:first(["model"]),input:["input_tokens"],written:[],cached:first(["input_cached_tokens"]),cached_inside:true,output:"output_tokens",requests:"num_model_requests",each_row:false,start:first(["start_time"]),end:first(["end_time"]),group:"",};
 const counts=columns.map(c=>[c,withoutUnit(c.slice(0,200))]),like=(re,not)=>(counts.find(c=>re.test(c[1])&&!(not&&not.test(c[0])))||[""])[0];
-const isInput=/(input|prompt|context).*token|tokens?.*(in|input|prompt)\)?$/i,price=/cost|price|[$€£]|\b(usd|eur|rates?)\b|\bper[ _]?(1|k\b|m\b|thousand|million)/i;
-const input=(counts.find(c=>isInput.test(c[1])&&!price.test(c[0])&&(!/cach/i.test(c[0])||FRESH.test(c[0])))||[""])[0];
-const sum=columns.filter(c=>/^(usage\.)?cache_creation_input_tokens$/.test(c)).slice(0,1);
-const written=sum.length||!FRESH.test(input)?sum:columns.filter(c=>/cach.*(creat|writ)/i.test(c)&&!price.test(c));
-return{model:like(/model|\bllm\b|engine/i,/request|count|cost|price|version$/i)||like(/model.?version$/i),input:[input].concat(written).filter(Boolean),cached:columns.find(c=>/cach.*(read|hit|token|input)|cached/i.test(c)&&!/creat|write/i.test(c)&&!price.test(c)&&!FRESH.test(c))||"",cached_inside:!written.length&&!FRESH.test(input),output:like(/(output|completion|generated).*token|tokens?.*(out|output|completion)\)?$/i,new RegExp("reason|"+price.source,"i")),requests:like(/^((total|monthly|num(ber of)?|n|api|llm|model|#)[ _]*)*(requests?|calls|queries|invocations)([ _](count|total)| ?(\/|per|a|in the) ?month)?$|request.*count|count.*request/i),each_row:false,start:like(/^(usage[ _-]?)?(date|day|month|week|start|timestamp|created|time|period|datum)(?=[^a-z]|$|time|at|ed|ing|utc)/i,/request|call|quer|user|volume|token|cost|price|count|saved|zone|by$/i),end:like(/^end/i,/user|point/i),group:like(/^(use[ _-]?case|application|app|project|service|team|agent)([ _](name|id))?$/i),};}
+const isInput=/(input|prompt|context).*token|tokens?.*(in|input|prompt)\)?$/i,no=new RegExp(PRICE.source+"|"+NO_TOTAL.source,"i");
+const input=(counts.find(c=>isInput.test(c[1])&&!no.test(c[0])&&(!/cach/i.test(c[0])||FRESH.test(c[0])))||[""])[0],written=writtenTo(columns);
+return{model:like(/model|\bllm\b|engine/i,/request|count|cost|price|version$/i)||like(/model.?version$/i),input:input?[input]:[],written,cached:columns.find(c=>/cach.*(read|hit|token|input)|cached/i.test(c)&&!/creat|write/i.test(c)&&!no.test(c)&&!FRESH.test(c))||"",cached_inside:!FRESH.test(input)&&(!written.length||/prompt/i.test(input)),output:like(/(output|completion|generated).*token|tokens?.*(out|output|completion)\)?$/i,new RegExp("reason|"+no.source,"i")),total:like(/(^|\.)(total[ _]?tokens?|tokens?[ _]total)$/i,no),requests:like(/^((total|monthly|num(ber[ _]of)?|n|api|llm|model|#)[ _]*)*(requests?|calls|queries|invocations)([ _](count|total)|[ _]?(\/|per|a|in the)[ _]?month)?( 20\d\d| ?\((last |past )?\d+( days?)?\))?$|request.*count|count.*request/i),each_row:false,start:like(/^(usage[ _-]?)?(date|day|month|week|start|timestamp|created|time|period|datum)(?=[^a-z]|$|time|at|ed|ing|utc)/i,/request|call|quer|user|volume|token|cost|price|count|saved|zone|by$/i),end:like(/^end/i,/user|point/i),group:like(/^(use[ _-]?case|application|app|project|service|team|agent)([ _](name|id))?$/i),};}
 const OTEL_INFERENCE=["chat","generate_content","text_completion","realtime_inference"];
-const toNumber=v=>typeof v==="number"?(isFinite(v)?v:0):v===null||v===undefined||v===""?0:parseNumber(v,true)||0;
-function summarise(rows,map){const lines={},skipped={other_operations:0,no_output:0},units=Object.create(null);
-const amount=(r,c)=>toNumber(r[c])*(units[c]||(units[c]=unitOf(c)));
+const inputParts=map=>map.cached_inside?map.input:map.input.concat(map.written.concat(map.cached||[]).filter(c=>map.input.indexOf(c)<0));
+const COMMA=/^-?(0,\d+|\d+,(\d{1,2}|\d{4,})|\d{1,3}(\.\d{3})+(,\d+|\.\d{3}))\s*%?$/,POINT=/^-?(0\.\d+|\d+\.(\d{1,2}|\d{4,})|\d{1,3}(,\d{3})+(\.\d+|,\d{3}))\s*%?$/,WITH_COMMA=/^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/;
+function numberReader(rows,columns,counts,plain){const cell=(re,list)=>{for(const r of rows)for(const c of list)if(re.test(r[c]))return r[c];return"";},some=(re,list)=>!!cell(re,list||columns);
+let mark=some(plain?/\d,\d/:COMMA)?",":plain||some(POINT)?".":"";
+if(!mark){const dot=some(/^\d{1,3}\.\d{3}$/,counts),comma=some(/^\d{1,3},\d{3}$/,counts);
+mark=dot&&comma?"":dot?",":comma?".":some(/^(\d{4,}$|\d{1,3}['’\s]\d{3})/)?(some(/\d,\d/)?",":"."):"";}
+const read=(text,whole)=>mark===","&&WITH_COMMA.test(text)?Number(text.replace(/\./g,"").replace(",",".")):mark==="."&&isFinite(Number(text))?Number(text):parseNumber(text,whole);
+read.doubt=mark?"":cell(/^\d{1,3}[.,]\d{3}$/,columns.filter(c=>unitOf(c)>1));
+return read;}
+const doubtNote=cell=>"“"+cell+"” is read as "+count(parseNumber(cell,true))+". Check that it is not "+Number(cell.replace(",","."))+".";
+const inUnit=(n,cell,times)=>n===null||/[a-z]\.?$/i.test(cell)?n:n*times;
+function countReader(rows,columns){const times=columns.reduce((o,c)=>{o[c]=unitOf(c);return o;},Object.create(null)),read=numberReader(rows,columns,columns.filter(c=>times[c]===1));
+const amount=(r,c)=>{const v=r[c],n=typeof v==="number"?v*times[c]:isGiven(v)?inUnit(read(String(v),true),v,times[c]):0;
+return isFinite(n)?n||0:0;};
+amount.doubt=read.doubt;
+return amount;}
+const TOTAL=/^((grand |sub-?)?totals?|sum|summe|gesamt(summe)?|insgesamt)\b/i,ONLY_TOTAL=new RegExp(TOTAL.source+"([^a-z(]*$|[^a-z(]*\\(| (for|of|in|per|all|usage|period|overall)\\b)","i");
+function summarise(all,map){const lines={},skipped={other_operations:0,no_output:0,totals:0},parts=inputParts(map);
+const left=all.filter(r=>isGiven(r[map.model])?!TOTAL.test(r[map.model]):!Object.keys(r).some(k=>ONLY_TOTAL.test(r[k]))),rows=left.length?left:all,amount=countReader(rows,parts.concat(map.cached||[],map.output||[],map.requests||[]));
+skipped.totals=all.length-rows.length;
 rows.forEach(r=>{if(Object.keys(r).every(k=>k===map.start||k===map.end))return;
 const op=r["gen_ai.operation.name"];
 if(op!==undefined&&OTEL_INFERENCE.indexOf(op)<0){skipped.other_operations++;return;}
@@ -1678,19 +1715,21 @@ const model=String(r[map.model]||r[map.model_else]||"").trim(),group=map.group?S
 const key=model+"\u0000"+group;
 const line=lines[key]||(lines[key]={key,model,group,input:0,cached:0,output:0,requests:0});
 const cached=map.cached?amount(r,map.cached):0;
-line.input+=map.input.reduce((s,c)=>s+amount(r,c),0)+(map.cached_inside?0:cached);
+line.input+=parts.reduce((s,c)=>s+amount(r,c),0);
 line.cached+=cached;
 line.output+=output;
 line.requests+=map.each_row?1:map.requests?amount(r,map.requests):0;});
 const period=periodOf(rows,map.start,map.end),days=period&&period.to>period.from?(period.to-period.from)/DAY:null;
-return{lines:Object.keys(lines).map(k=>lines[k]).sort((a,b)=>b.output-a.output),days,period,skipped};}
-function usageOf(rows){const columns=columnsOf(rows),source=sourceOf(columns),mapping=mappingFor(columns,source);
-const total=list=>list.reduce((s,c)=>s+unitOf(c)*rows.reduce((t,r)=>t+toNumber(r[c]),0),0);
-if(source==="Table"&&mapping.cached&&mapping.cached_inside&&total([mapping.cached])>total(mapping.input))mapping.cached_inside=false;
+return{lines:Object.keys(lines).map(k=>lines[k]).sort((a,b)=>b.output-a.output),days,period,skipped,doubt:amount.doubt};}
+function usageOf(rows){const columns=columnsOf(rows),source=sourceOf(columns),mapping=mappingFor(columns,source),m=mapping,beside=source==="Table"?m.written.concat(m.cached||[]):[];
+if(beside.length&&m.input.length&&!FRESH.test(m.input[0])){const amount=countReader(rows,m.input.concat(beside,m.output||[],m.total||[])),sum=list=>rows.reduce((s,r)=>list.reduce((t,c)=>t+amount(r,c),s),0);
+const input=sum(m.input),cached=sum(beside),total=sum([].concat(m.total||[])),rest=total-input-sum([].concat(m.output||[])),is=x=>Math.abs(rest-x)<=total/1000;
+if(cached>input)m.cached_inside=false;
+else if(cached>0&&total>0&&(is(0)||is(cached)))m.cached_inside=is(0);}
 return{kind:"usage",rows,columns,source,mapping};}
 function modelKey(name){return name.toLowerCase().replace(/^.*\//,"").replace(/^(us|eu|apac|global)\./,"").replace(/^(anthropic|openai|meta|mistral|amazon|google|cohere|deepseek)[.:]/,"").replace(/[-@_](\d{8}|\d{4}-\d{2}-\d{2}|\d{4}|00\d)(?=$|[-:@_])/g,"").replace(/-v\d+(:\d+)?$/,"").replace(/:.*$/,"").replace(/\b(latest|instruct|it|chat|hf|turbo-instruct|fp8|fp16|awq|gptq)\b/g,"").replace(/[^a-z0-9]/g,"");}
 const MODEL_BY_KEY=MODELS.reduce((o,m)=>{o[modelKey(m.model)]=m.model;return o;},Object.create(null));
-const SAYS_NOTHING=/^((preview|exp|experimental|beta|latest|ga|online|free|extended)\d*|\d{4,8})+$/;
+const SAYS_NOTHING=/^(?=.)(\d{4,})?((preview|exp|experimental|beta|latest|ga|online|free|extended)\d*)*$/;
 function matchModel(name){const key=modelKey(String(name).slice(0,200));
 if(!key)return{model:"",sure:false};
 if(MODEL_BY_KEY[key])return{model:MODEL_BY_KEY[key],sure:true};
@@ -1710,47 +1749,53 @@ const g=classFor(u.tokens_out);
 u.task=g?g.code:DEFAULTS.task;
 return u;}
 const outsideBrackets=h=>h.slice(0,200).replace(/\(.*?\)|\[.*?\]/g," ");
-const plainHeading=h=>outsideBrackets(withoutUnit(h.slice(0,200))).toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/^(average|avg|mean|typical|number of|no of|expected|estimated) /,"").replace(/( per| a| each) (request|call|query)$/,"");
+const plainHeading=h=>outsideBrackets(withoutUnit(h.slice(0,200)).replace(/[(\[](in|out|input|output|prompt|completion)[)\]]/i,"$1")).toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/^(average|avg|mean|typical|number of|no of|expected|estimated) /,"").replace(/( per| a| each) (request|call|query)$/,"");
 const PERIOD_DAYS={d:1,w:7,m:MONTH_DAYS,q:3*MONTH_DAYS,y:12*MONTH_DAYS,a:12*MONTH_DAYS};
-function perMonth(heading){const find=text=>text.match(/(?:\b(\d{1,3}))?[ -]*(da(?:y|ily)|week|month|quarter|year|annual)/i),m=find(outsideBrackets(heading))||find(heading.slice(0,200));
+function perMonth(heading){const find=text=>text.match(/(?:(?:^|\D)(\d{1,3}))?[\s_-]*(da(?:y|ily)|week|month|quarter|year|annual)/i),m=find(outsideBrackets(heading))||find(heading.slice(0,200));
 return m&&MONTH_DAYS/((Number(m[1])||1)*PERIOD_DAYS[m[2][0].toLowerCase()]);}
-const HEADINGS={name:/^((ai )?use case( name)?|name|scenario|title|(ai )?application|ai system)$/,model:/^((ai |language |llm )?model( name| id| used)?|llm)$/,task_class:/^((task )?class|task( type| code)?)$/,tokens_in:/^(tokens in|input|(input|prompt) tokens|tokens (input|prompt))$/,tokens_out:/^(tokens out|output|(output|completion) tokens|tokens (output|completion))$/,requests_per_month:/^((requests|calls|queries|volume|uses)( ((per|a|in|(in the )?(last|past)) )?(\d{1,3} )?(day|week|month|quarter|year)s?)?|(daily|weekly|monthly|quarterly|yearly|annual) (requests|calls|queries|volume|uses))$/,deployment:/^(deployment( path| type)?|hosting|hosted)$/,region:/^((grid|hosting|server|serving) )?(region|country|location)$/,facility:/^(facility( profile)?|data ?cent(re|er))$/,cached_input_share:/^((prompt )?cach(e|ed|ing)( (input )?share| share of input| hit rate)?|share cached)$/,embodied_share:/^(embodied|hardware) (share|adder)$/,market_ci_g_per_kwh:/^market( based)? (factor|ci( g per kwh)?|emission factor)$/,users:/^(((monthly )?active|monthly) )?users( per month)?$/,requests_per_outcome:/^(requests|calls) per (outcome|result)$/,evidence:/^evidence for the three answers$/,owner:/^(owner|responsible)$/,review_date:/^(next )?review( date)?$/,measures:/^(measures|reduction plan|plan)$/,};
+const HEADINGS={name:/^((ai )?use case( name)?|name|scenario|title|(ai )?application|ai system)$/,model:/^((ai |language |llm )?model( name| id| used)?|llm)$/,task_class:/^((task )?class|task( type| code)?)$/,tokens_in:/^(tokens in|input|(input|prompt) tokens|tokens (input|prompt))$/,tokens_out:/^(tokens out|output|(output|completion) tokens|tokens (output|completion))$/,requests_per_month:/^((requests|calls|queries|volume|uses)( ((per|a|in|(in the )?(last|past)) )?(\d{1,3} )?(day|week|month|quarter|year)s?)?|(daily|weekly|monthly|quarterly|yearly|annual) (requests|calls|queries|volume|uses))$/,deployment:/^(deployment( path| type)?|hosting|hosted)$/,region:/^((grid|hosting|server|serving) )?(region|country|location)$/,facility:/^(facility( profile)?|data ?cent(re|er))$/,cached_input_share:/^((prompt )?cach(e|ed|ing)( input| (input )?share| share of input| hit rate)?|share cached)$/,embodied_share:/^(embodied|hardware) (share|adder)$/,market_ci_g_per_kwh:/^market( based)? (factor|ci( g per kwh)?|emission factor)$/,users:/^(((monthly )?active|monthly) )?users( per month)?$/,requests_per_outcome:/^(requests|calls) per (outcome|result)$/,evidence:/^evidence for the three answers$/,owner:/^(owner|responsible)$/,review_date:/^(next )?review( date)?$/,measures:/^(measures|reduction plan|plan)$/,};
 D.frugality.forEach(q=>["","_evidence"].forEach(end=>{HEADINGS[q.id+end]=new RegExp("^"+(q.id+end).replace(/_/g," ")+"$");}));
+const fieldOf=heading=>[heading,heading.split(/[,;:] /)[0]].map(plainHeading).map(h=>Object.keys(HEADINGS).find(k=>HEADINGS[k].test(h))).find(Boolean);
 const FACTORS={model:/^(wh_per_1k_|tier$|energy_source$)/,facility:/^(pue$|wue_)/,region:/^(ci_g|ewif_)/};
 const LIST_ONLY=["task_class","deployment","facility","embodied_share","market_ci_g_per_kwh","requests_per_outcome","measures"].concat(D.frugality.map(q=>q.id));
 const LIST_HINTS=["name","region","owner","review_date","users"];
 const A_NUMBER=/^(tokens_|requests_|cached_|embodied_|market_ci|users$|wh_per_1k|pue$|wue_|ci_g|ewif_)/,A_WHOLE=/^(tokens_|requests_per_month|users$)/,A_SHARE=/^(cached_|embodied_)/;
-const COMMA=/^-?(0,\d+|\d+,(\d{1,2}|\d{4,}))\s*%?$/,POINT=/^-?(0\.\d+|\d+\.(\d{1,2}|\d{4,}))\s*%?$/,WITH_COMMA=/^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/;
+const GRID_UNITS=[[/(^|[^a-z])(kg.*kwh|t(co|onn?e?s?|[ /]).*mwh)/i,1000],[/(^|[^a-z])(lbs?|pounds?)[^a-z].*mwh/i,0.45359237]];
+const gridUnit=heading=>(GRID_UNITS.find(u=>u[0].test(heading.slice(0,200)))||[0,1])[1];
 const REGION_ALIAS={__proto__:null,us:"United States",usa:"United States",unitedstatesofamerica:"United States",uk:"United Kingdom",gb:"United Kingdom",greatbritain:"United Kingdom",eu:"EU average",europe:"EU average",uae:"United Arab Emirates",korea:"South Korea",world:DEFAULTS.region,unknown:DEFAULTS.region,notknown:DEFAULTS.region};
 const DEPLOYMENT_ALIAS=[[/\bapi|provider|saas/i,"api"],[/cloud|\brent/i,"cloud"],[/\bown|\bself|\bon.?prem/i,"own"]];
 const bare=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,"");
 function rowNamed(text,names){const key=bare(text),same=names.filter(n=>bare(n)===key),starts=names.filter(n=>key.length>2&&bare(n).indexOf(key)===0);
 return same[0]||(starts.length===1?starts[0]:text);}
 const BOTH_TOKENS=/^(tokens (in|input) (out|output)|(in|input) (out|output) tokens)$/;
-const isListHead=cells=>{const has=re=>cells.some(c=>re.test(plainHeading(c)));return has(HEADINGS.model)&&[HEADINGS.tokens_out,HEADINGS.requests_per_month,BOTH_TOKENS].some(has);};
+function isHead(cells){const f=cells.map(fieldOf),m=mappingFor(cells,"Table");
+if(f.indexOf("model")>=0&&(f.indexOf("tokens_out")>=0||f.indexOf("requests_per_month")>=0||cells.some(c=>BOTH_TOKENS.test(plainHeading(c)))))return true;
+return!!m.model&&!!m.output&&m.model!==m.output;}
 const COUNTED="Counted (1 = yes)";
-function splitTokens(rows){const both=columnsOf(rows).find(c=>BOTH_TOKENS.test(plainHeading(c))),unit=both&&{1000:" (thousands)",1000000:" (millions)"}[unitOf(both)]||"";
+function splitTokens(rows){const both=columnsOf(rows).find(c=>BOTH_TOKENS.test(plainHeading(c))),unit=both&&UNIT_NAMES[unitOf(both)]?" ("+UNIT_NAMES[unitOf(both)]+")":"";
 return!both?rows:rows.map(r=>{const two=String(r[both]===undefined?"":r[both]).split(/[/|;]/);
 return Object.assign({["Tokens in"+unit]:two[0].trim(),["Tokens out"+unit]:two.length===2?two[1].trim():""},r);});}
 function listOf(table){const all=splitTokens(table),columns=columnsOf(all).filter(c=>all===table||!BOTH_TOKENS.test(plainHeading(c))),at={},own=c=>columns.indexOf(c)>=0;
 const written=own("own_values")||own("wh_per_request"),notes=[];
-columns.forEach(c=>{const f=Object.keys(HEADINGS).find(k=>HEADINGS[k].test(plainHeading(c)));if(f&&!(f in at))at[f]=c;});
+columns.forEach(c=>{const f=fieldOf(c);if(f&&!(f in at))at[f]=c;});
 if(!at.model||!(at.tokens_out||at.requests_per_month))return null;
 if(!at.name&&all.some(r=>isNaN(r["Column 1"]||0)))at.name="Column 1";
 const period=at.requests_per_month?perMonth(at.requests_per_month):null,per=period||1,sheet=!!at.evidence;
-const field=Object.keys(at).reduce((o,f)=>{o[at[f]]=f;return o;},Object.create(null)),nameOfColumn=c=>field[c]||c,cell=(r,f)=>String(isGiven(r[at[f]])?r[at[f]]:"");
-const isTotal=r=>/^(grand )?totals?\b/i.test(cell(r,"name"))&&!cell(r,"model"),isExample=r=>/^example:/i.test(cell(r,"name"));
+const field=Object.keys(at).reduce((o,f)=>{o[at[f]]=f;return o;},Object.create(null)),nameOfColumn=c=>field[c]||(written||Object.keys(FACTORS).some(k=>FACTORS[k].test(c))?c:""),cell=(r,f)=>String(isGiven(r[at[f]])?r[at[f]]:"");
+const isTotal=r=>ONLY_TOTAL.test(cell(r,"name"))&&!cell(r,"model"),isExample=r=>/^example:/i.test(cell(r,"name"));
 const rows=written?all:all.filter(r=>r[COUNTED]!==""&&(cell(r,"name")||cell(r,"model"))&&!isTotal(r)&&!isExample(r));
-const some=re=>rows.some(r=>columns.some(c=>A_NUMBER.test(nameOfColumn(c))&&re.test(r[c]))),commas=some(COMMA),points=!commas&&some(POINT);
+const numbers=columns.filter(c=>A_NUMBER.test(nameOfColumn(c))),read=numberReader(rows,numbers,numbers.filter(c=>A_WHOLE.test(field[c])&&unitOf(c)===1),written);
+const some=(c,is)=>rows.some(r=>is(read(String(r[c]).slice(0,200)))),fraction=n=>n>0&&n<1;
+const percent=written?[]:columns.filter(c=>A_SHARE.test(field[c])&&(some(c,n=>n>1)||(/%|percent/i.test(c)&&!some(c,fraction))));
 const number=(f,v,c)=>{if(typeof v!=="string")return v;
-const whole=v.slice(0,200),text=whole.replace(/\s*%$/,""),percent=text!==whole;
-let n=commas&&WITH_COMMA.test(text)?Number(text.replace(/\./g,"").replace(",",".")):(written||points)&&isFinite(Number(text))?Number(text):parseNumber(text,A_WHOLE.test(f));
-if(n!==null&&A_WHOLE.test(f))n*=unitOf(c);
-if(n!==null&&A_SHARE.test(f)&&(percent||(!written&&n>1&&n<=100)))n/=100;
-return n;};
+const whole=v.slice(0,200),text=whole.replace(/\s*%$/,""),n=read(text,A_WHOLE.test(f));
+if(A_WHOLE.test(f))return inUnit(n,text,unitOf(c));
+if(f==="market_ci_g_per_kwh"&&n!==null)return tidy(n*gridUnit(c));
+return n!==null&&A_SHARE.test(f)&&(text!==whole||(n<=100&&percent.indexOf(c)>=0))?n/100:n;};
 const dayFirst=dayComesFirst(rows.map(r=>cell(r,"review_date"))),lost={dates:0,measures:0,classes:0,answers:0,paths:0,names:0};
 const uses=rows.map(r=>{const rec={};
 columns.forEach(c=>{const f=nameOfColumn(c),v=r[c];
+if(!f)return;
 if(A_NUMBER.test(f)&&isGiven(v))rec[f]=number(f,v,c);
 else if(isGiven(v)||written||(A_WHOLE.test(f)&&!(sheet&&/^tokens/.test(f))))rec[f]=isGiven(v)?v:null;});
 if(!at.requests_per_month)rec.requests_per_month=null;
@@ -1778,6 +1823,9 @@ if(!at.requests_per_month)notes.push("The table has no column for requests per m
 else if(per!==1)notes.push("“"+at.requests_per_month+"” is converted to an average month of 30.4 days.");
 else if(!period)notes.push("“"+at.requests_per_month+"” is read as requests per month.");
 Object.keys(at).filter(f=>A_WHOLE.test(f)&&unitOf(at[f])>1).forEach(f=>notes.push(unitNote(at[f])));
+if(read.doubt)notes.push(doubtNote(read.doubt));
+percent.filter(c=>some(c,fraction)).forEach(c=>notes.push("“"+c+"” is read in percent."));
+if(at.market_ci_g_per_kwh&&gridUnit(at.market_ci_g_per_kwh)!==1)notes.push("“"+at.market_ci_g_per_kwh+"” is converted to g/kWh.");
 if(all.some(isTotal))notes.push("The row of totals is left out.");
 if(!sheet&&all.some(isExample))notes.push("The example row is left out.");
 if(lost.names)notes.push(plural(lost.names,"name")+" shortened to 120 characters.");
@@ -1805,7 +1853,7 @@ if(uses&&uses.length)return{kind:"gaia",uses,notes:flagNote((json.results||{}).f
 if(uses||json.format===FORMAT)throw new Error("This GAIA file holds no use case.");
 if(/^gaia-report\//.test(json.format))throw new Error("This report was written by another version of GAIA ("+String(json.format).slice(0,40)+") and cannot be read here.");
 rows=rowsFromJSON(json);
-more=([].concat(json).pop()||{}).has_more===true;}else{rows=parseCSV(text.replace(/^\s*\n/,""),isListHead);
+more=([].concat(json).pop()||{}).has_more===true;}else{rows=parseCSV(text.replace(/^\s*\n/,""),isHead);
 if(rows.length&&columnsOf(rows).join()==="section,field,value,unit"){const rec=rows.filter(r=>r.section==="input").reduce((o,r)=>{o[r.field]=r.value;return o;},{});
 if(rec.model)return{kind:"gaia",uses:[fromRecord(rec)],notes:flagNote((rows.find(r=>r.field==="frugality_flag")||{}).value)};}}
 if(!rows.length||!columnsOf(rows).length)throw new Error("No rows found in this file.");
@@ -2597,7 +2645,7 @@ function draw(){const sum=summarise(job.rows,v.map),all=sum.lines,any=all.length
 if(!v.own)v.days=sum.days?Number(sum.days.toPrecision(sum.days<10?2:4)):null;
 const ready=v.days>0&&v.perRequest>0;
 cols.forEach(c=>c.sync([]));
-inside.node.hidden=!v.map.cached;inside.sync([]);
+inside.node.hidden=!v.map.cached&&!v.map.written.length;inside.sync([]);
 days.sync(v.days>0?[]:[{field:"days",message:sum.period?"Enter the number of days.":"No dates found. Enter the number of days the file covers."}]);
 month.hidden=!!sum.period||v.days>0;
 period.textContent=!sum.period?"":"In the file: "+periodWords(sum.period)+"."+(sum.days<1?" That is less than a day, so a month worked out from it is rough.":"");
@@ -2605,9 +2653,9 @@ per.sync(v.perRequest>0?[]:[{field:"per",message:"Enter at least 1 token."}]);
 per.node.hidden=!any||all.every(l=>l.requests>0);
 const lines=all.slice(0,MOST_LINES).map(l=>{const guess=matchModel(l.model),picked=v.choice[l.model],model=picked||(guess.model?{model:guess.model,own_model:null}:null);
 return{l,on:!(v.skip[l.key]===undefined?v.skip[l.model+"\u0000"]:v.skip[l.key]),sure:guess.sure||!!picked,model,use:model&&ready?Object.assign(useFromLine(l,model.model,v.days,v.perRequest),model):null};});
-const parts=v.map.input.concat(v.map.cached&&!v.map.cached_inside?v.map.cached:[]);
+const parts=inputParts(v.map),unread=sum.period?sum.period.unread:0;
 const uses=lines.filter(x=>x.use&&x.on).map(x=>x.use),open=lines.filter(x=>!x.model&&x.on).length,what=x=>(x.l.model||"the line without a name")+(x.l.group?", "+x.l.group:"");
-redraw(body,any?table("What will be added",["Add","In the file","Model in GAIA",{label:"Requests per month",num:1},{label:"Tokens in / out",num:1},"Task class"],lines.map(x=>[h("input",{type:"checkbox",checked:x.on,"data-key":"skip-"+x.l.key,"aria-label":"Add "+what(x),onchange:ev=>{v.skip[x.l.key]=!ev.target.checked;draw();}}),[x.l.model||"(no name)",x.l.group&&h("small",null,x.l.group)],h("button.cellbtn",{type:"button","data-key":"model-"+x.l.key,"aria-label":x.model?"Model in GAIA for "+what(x)+": "+modelName(x.model)+(x.sure?"":", please check")+". Change":"Choose a model for "+what(x)+", not recognised",onclick:()=>pickModel({title:"Which model is “"+x.l.model+"”?",current:x.model&&x.model.model,own:x.model&&x.model.own_model,use:x.use||blankUseCase(),onpick:p=>{v.choice[x.l.model]=p;draw();}})},x.model?modelName(x.model):"Choose a model",!x.sure&&h("small",null,x.model?"Please check":"Not recognised")),x.use?count(x.use.requests):"–",x.use?count(x.use.tokens_in)+" / "+count(x.use.tokens_out):"–",x.use?TASK_ROW[x.use.task].name:"–"]),{plain:true}):callout("warn","No row has output tokens. Check which column holds them."),all.length>lines.length&&h("p.hint",null,"Only the "+MOST_LINES+" lines with the most output tokens are shown and added."),open>0&&h("p.hint",null,plural(open,"line")+" will not be added. Choose a model for "+(open===1?"it":"them")+", or clear the tick."),parts.length>1&&h("p.hint",null,"The input is the sum of "+parts.map(c=>"“"+c+"”").join(" and ")+"."),parts.concat(v.map.output,v.map.cached_inside?v.map.cached:[],v.map.requests).filter(c=>c&&unitOf(c)>1).map(c=>h("p.hint",null,unitNote(c))),sum.skipped.other_operations>0&&h("p.hint",null,plural(sum.skipped.other_operations,"row")+" left out: not a model call, or a repetition of the tokens of the calls below it."),sum.skipped.no_output>0&&h("p.hint",null,plural(sum.skipped.no_output,"row")+" without output tokens left out."));
+redraw(body,any?table("What will be added",["Add","In the file","Model in GAIA",{label:"Requests per month",num:1},{label:"Tokens in / out",num:1},"Task class"],lines.map(x=>[h("input",{type:"checkbox",checked:x.on,"data-key":"skip-"+x.l.key,"aria-label":"Add "+what(x),onchange:ev=>{v.skip[x.l.key]=!ev.target.checked;draw();}}),[x.l.model||"(no name)",x.l.group&&h("small",null,x.l.group)],h("button.cellbtn",{type:"button","data-key":"model-"+x.l.key,"aria-label":x.model?"Model in GAIA for "+what(x)+": "+modelName(x.model)+(x.sure?"":", please check")+". Change":"Choose a model for "+what(x)+", not recognised",onclick:()=>pickModel({title:"Which model is “"+x.l.model+"”?",current:x.model&&x.model.model,own:x.model&&x.model.own_model,use:x.use||blankUseCase(),onpick:p=>{v.choice[x.l.model]=p;draw();}})},x.model?modelName(x.model):"Choose a model",!x.sure&&h("small",null,x.model?"Please check":"Not recognised")),x.use?count(x.use.requests):"–",x.use?count(x.use.tokens_in)+" / "+count(x.use.tokens_out):"–",x.use?TASK_ROW[x.use.task].name:"–"]),{plain:true}):callout("warn","No row has output tokens. Check which column holds them."),all.length>lines.length&&h("p.hint",null,"Only the "+MOST_LINES+" lines with the most output tokens are shown and added."),open>0&&h("p.hint",null,plural(open,"line")+" will not be added. Choose a model for "+(open===1?"it":"them")+", or clear the tick."),parts.length>1&&h("p.hint",null,"The input is the sum of "+parts.map(c=>"“"+c+"”").join(" and ")+"."),parts.concat(v.map.output,v.map.cached_inside?v.map.cached:[],v.map.requests).filter(c=>c&&unitOf(c)>1).map(c=>h("p.hint",null,unitNote(c))),unread>0&&h("p.hint",null,plural(unread,"row")+(unread===1?" has a date":" have dates")+" that cannot be read, so check the number of days."),sum.doubt&&h("p.hint",null,doubtNote(sum.doubt)),sum.skipped.totals>0&&h("p.hint",null,plural(sum.skipped.totals,"row")+" of totals left out."),sum.skipped.other_operations>0&&h("p.hint",null,plural(sum.skipped.other_operations,"row")+" left out: not a model call, or a repetition of the tokens of the calls below it."),sum.skipped.no_output>0&&h("p.hint",null,plural(sum.skipped.no_output,"row")+" without output tokens left out."));
 view.say((named?"Usage data from "+job.source+". ":"")+(!any?"No row has output tokens.":plural(all.length,"line")+" found. "+(v.days>0?count(uses.length)+" can be added.":"Enter the days covered.")));
 finish(view,uses);}
 draw();}

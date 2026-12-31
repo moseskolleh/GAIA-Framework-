@@ -24,14 +24,16 @@ function count(x) {
    all work. One separator followed by three digits is a thousands separator in
    a whole-number field, so "250.000" is 250 thousand there and 250 in a decimal
    field. "1,125" is over a thousand, unless the field ends below that. */
-const SUFFIX = { "": 1, k: 1e3, tsd: 1e3, thousand: 1e3, m: 1e6, mn: 1e6, mio: 1e6, million: 1e6, b: 1e9, bn: 1e9, mrd: 1e9, billion: 1e9, tn: 1e12, trillion: 1e12 };
+const UNIT_NAMES = { 1000: "thousands", 1000000: "millions", 1000000000: "billions", 1000000000000: "trillions" };
+const SCALE_WORDS = [[1e3, "k|ktok|tsd|tausend|thousands?"], [1e6, "m|mm|mn|mio|mln|mtok|millions?|millionen"], [1e9, "b|bn|mrd|billions?|milliarden?"], [1e12, "tn|trillions?"]].map(w => [w[0], w[1], new RegExp("^(" + w[1] + ")$", "i")]);
+const scaleOf = word => (SCALE_WORDS.find(w => w[2].test(word)) || [])[0];
 const UNIT_WORDS = /(tokens?|requests?|calls?|users?|people|days?)?((per|a|\/)(request|month))?$/i;
 function parseNumber(text, whole, most) {
-  const m = /^([+-]?)([\d.,]+)(e[+-]?\d+)?(k|tsd|thousand|million|mio|mn|m|billion|mrd|bn|b|trillion|tn)?\.?$/i
+  const m = /^([+-]?)([\d.,]+)(e[+-]?\d+)?([a-z]*)\.?$/i
     .exec(String(text).slice(0, 200).trim().replace(/[\s\u00a0\u202f'’_]/g, "").replace(/%$/, "").replace(UNIT_WORDS, ""));
   if (!m || !/\d/.test(m[2])) return null;
   let d = m[2];
-  const suffix = (m[4] || "").toLowerCase(), dots = d.split(".").length - 1, commas = d.split(",").length - 1;
+  const suffix = m[4], dots = d.split(".").length - 1, commas = d.split(",").length - 1;
   if (dots && commas) {
     const decimal = d.lastIndexOf(".") > d.lastIndexOf(",") ? "." : ",";
     d = d.split(decimal === "." ? "," : ".").join("").replace(",", ".");
@@ -42,7 +44,7 @@ function parseNumber(text, whole, most) {
     const grouped = /^[1-9]\d{0,2}[.,]\d{3}$/.test(d) && !suffix && !m[3], all = d.replace(/[.,]/, "");
     d = grouped && (commas || whole) && !(Number(all) > most) ? all : d.replace(",", ".");
   }
-  const n = Number(m[1] + d + (m[3] || "")) * SUFFIX[suffix];
+  const n = Number(m[1] + d + (m[3] || "")) * (suffix ? scaleOf(suffix) : 1);
   return isFinite(n) ? n : null;
 }
 
@@ -62,14 +64,15 @@ function scaleFor(kind, value) {
   if (!value) return [0, PLAIN_UNIT[kind], 1];
   return SCALES[kind].find(s => Math.abs(value) >= s[0] * 0.9995);
 }
-/* A value in the unit of a scale. In Wh it gets more digits where the usual ones
-   would put it on the limit of a grade that it is above: 0.3002, not 0.3. */
+/* A value in the unit of a scale. The energy of a request gets more digits where
+   the usual ones would put it on the limit of a grade that it is above: 0.3002
+   and not 0.3, and 300.2 beside other values in mWh. */
 const GRADE_LIMITS = D.grading.flatMap(g => [g.a, g.b, g.c, g.d]);
 function inScale(scale, value, digits) {
   if (value === null || value === undefined) return "–";
-  const x = value / scale[2];
+  const x = tidy(value / scale[2]), limits = SCALES.wh.indexOf(scale) < 0 ? [] : GRADE_LIMITS.map(limit => tidy(limit / scale[2]));
   let d = digits || 3;
-  while (scale[1] === "Wh" && d < 7 && GRADE_LIMITS.some(limit => x > limit && Number(x.toPrecision(d)) <= limit)) d++;
+  while (d < 7 && limits.some(limit => x > limit && Number(x.toPrecision(d)) <= limit)) d++;
   return sig(x, d);
 }
 function measure(kind, value) {
