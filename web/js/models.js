@@ -41,7 +41,7 @@ function modelTable(rows) {
     h("button.sort", { type: "button", "data-key": "sort-" + k, onclick: () => { filters.down = filters.sort === k ? !filters.down : false; filters.sort = k; drawModels(); } }, label, icon(filters.sort === k ? (filters.down ? "lower" : "higher") : "sort"))));
   const body = rows.map((m, i) => {
     const id = "m" + i, open = !!openRows[m.model], detail = h("tr.detail", { id, hidden: !open }, h("td", { colspan: 8 }, open && modelDetail(m)));
-    const b = h("button.expand", { type: "button", "data-key": "open-" + m.model, "aria-expanded": String(open), "aria-controls": id, onclick: () => {
+    const b = h("button.expand", { type: "button", "data-key": "open-" + m.model, "data-twin": i === FIRST_ROWS ? "more" : null, "aria-expanded": String(open), "aria-controls": id, onclick: () => {
       const now = openRows[m.model] = detail.hidden; detail.hidden = !now; b.setAttribute("aria-expanded", String(now));
       if (now && !detail.firstChild.firstChild) detail.firstChild.appendChild(modelDetail(m));
     } }, icon("chevron"), h("span", null, h("b", null, m.model), h("small", null, m.provider + (m.openness === "open" ? ", open weights" : ", closed weights") + (m.status === "legacy" ? ", superseded" : "")), h("small.narrow", null, m.tier + " " + evidenceWords(m))));
@@ -80,6 +80,7 @@ function drawModels() {
   redraw(t.profileBox, rows.length > 0 && h("p.tierline", null, by.map(([x, n]) => h("span", null, tierBadge(x), " ", TIER_NAME[x] + ": ", h("b", null, count(n)))), ph > 0 && h("span", null, "of which placeholders: ", h("b", null, count(ph)))));
   const shown = filters.more ? rows : rows.slice(0, FIRST_ROWS);
   redraw(t.list, rows.length ? modelTable(shown) : h("div.card.pad.empty", null, h("p", null, "No model matches these filters."), hidden > 0 && textLink("Show " + plural(hidden, "superseded match", "superseded matches"), () => { filters.legacy = true; drawModels(); }, "show-legacy")),
-    shown.length < rows.length && h("p.center", null, button("Show all " + count(rows.length) + " models", () => { filters.more = true; drawModels(); }, { key: "all-models" })));
+    shown.length < rows.length && [h("p.onpaper", null, "These are the first " + FIRST_ROWS + " of " + count(rows.length) + " models."),
+      h("p.center", null, button("Show all " + count(rows.length) + " models", () => { filters.more = true; drawModels(); }, { key: "all-models", twin: "more" }))]);
   redraw(byId("models-actions"), csvButtons(fileName("models", "csv"), commas => modelsCSV(rows, commas), { icon: "down" }));
 }

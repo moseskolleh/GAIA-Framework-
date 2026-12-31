@@ -79,8 +79,11 @@ footer ul { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); list-style
   .cols.four, .grid2 { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 22.4375em) { .views li { flex-basis: 15%; } }
-/* What the keyboard reaches must not stop behind the bar at the bottom. */
+/* What the keyboard reaches must not stop behind the bar at the bottom, or
+   behind a message. */
 @media (max-width: 56.25em), (max-height: 30em) {
   .has-minibar { scroll-padding-bottom: 84px; }
   .has-minibar body { padding-bottom: 76px; }
 }
+html:has(.toast) { scroll-padding-bottom: 8rem; }
+.has-minibar:has(.toast) { scroll-padding-bottom: 12.5rem; }

@@ -25,24 +25,27 @@ class Table:
 
     `columns` names the column letters, or is just the keys when they stand in
     A, B, C and so on. A key with two letters, "B:F", is one merged cell. `blank`
-    says what a cell means that a user left empty in a row of their own."""
+    says what a cell means that a user left empty in a row of their own. The last
+    `examples` rows with data are there for the user to change."""
 
-    def __init__(self, sheet, head, columns, rows, room=0, blank=None):
+    def __init__(self, sheet, head, columns, rows, room=0, blank=None, examples=0):
         if not isinstance(columns, dict):
             columns = {key: get_column_letter(i) for i, key in enumerate(columns, 1)}
         self.sheet, self.head, self.columns, self.blank = sheet, head, columns, blank or {}
         self.rows = list(rows)
         self.first = head + 1
         self.filled = head + len(self.rows)          # last row with data
-        self.last = self.filled + room               # last row a lookup reads
+        self.own = self.filled + 1 - examples        # first row a user can fill in
+        self.last = self.filled + room               # last row a user can fill in
 
     def letter(self, key):
         return self.columns[key].split(":")[0]
 
     def col(self, key):
-        """The whole column as an absolute range."""
+        """The whole column as an absolute range. Excel shortens a range when its
+        last cell is cut, so under the rows of the user it holds one locked cell."""
         c = self.letter(key)
-        return "%s!$%s$%d:$%s$%d" % (quoted(self.sheet), c, self.first, c, self.last)
+        return "%s!$%s$%d:$%s$%d" % (quoted(self.sheet), c, self.first, c, self.last + (self.last > self.filled))
 
     def at(self, key, position):
         """The cell of a column at a position found by locate(). A formula would
@@ -87,7 +90,7 @@ MODEL = Table(MODELS, 5, (
     "params_active", "ctx_tokens", "released", "lo", "e_out", "hi", "tier", "kind", "vintage", "check",
     "basis", "energy_source", "source", "smaller", "sparse"), model_rows(), room=40, blank={
         "kind": "own", "reasoning": "unknown", "openness": "unknown", "ctx_tokens": DASH, "vintage": DASH,
-        "energy_source": NOT_GIVEN})
+        "energy_source": NOT_GIVEN}, examples=1)
 REGION = Table(REGIONS, 5, (
     "region", "ci_lo", "ci", "ci_hi", "ewif_lo", "ewif", "ewif_hi", "vintage", "rank", "check",
     "source", "ewif_source", "notes", "ci_ok", "ewif_ok"), tables.regions(), room=15, blank={
@@ -120,6 +123,9 @@ EQUIVALENT = Table(ENGINE, CONSTANT.last + 4, {
     "equivalent": "A", "factor": "C", "per_unit": "E", "source": "F"}, tables.equivalents())
 
 NO_LIMIT = "no upper end"           # Reasoning has no longest typical output
+# The number format of a cell that keeps what is typed. Without it a program stores
+# -20% or 2027-01 as a number, and a formula that repeats the cell shows the number.
+AS_TYPED = "@"
 
 
 def constant(key):
@@ -152,6 +158,20 @@ def holds_error(*areas):
 
 
 ERROR_HERE = "holds an error value such as #N/A. Type the value again."
+ERROR_ROW = "A cell of this row " + ERROR_HERE
+CUT_HERE = "were cut or dragged. Undo it, then copy the values instead."
+CUT_ROW = "Cells of this row " + CUT_HERE
+
+
+def in_place(cells):
+    """TRUE while every input cell stands where the formulas expect it.
+
+    A formula follows a cell that is cut or dragged to another place. In Excel, the
+    formulas that read the cell at that place get #REF! as well. `cells` holds
+    (cell, a locked cell in its row or "" for the row of the formula, a locked cell
+    in its column)."""
+    apart = ",".join("ROW({0})-ROW({1}),COLUMN({0})-COLUMN({2})".format(*x) for x in cells)
+    return "IFERROR(SUMSQ(%s),1)=0" % apart
 
 
 def is_number(cell, low, high=None):
@@ -206,13 +226,10 @@ WATER_L = [(10000, 1000, "m³"), (0.1, 1, "L"), (0, 0.001, "mL")]
 
 
 def grade_of(energy, bands):
-    """§5.2. `bands` are the four upper edges as cells or lookups.
-
-    Rounded, because 0.2 times 1.5 is 0.30000000000000004 for a computer and has
-    to be on the limit of 0.3 in every program, as it is in gaia.engine.grade."""
-    a, b, c, d = bands
-    return 'IF({e}<={a},"A",IF({e}<={b},"B",IF({e}<={c},"C",IF({e}<={d},"D","E"))))'.format(
-        e="ROUND(%s,12)" % energy, a=a, b=b, c=c, d=d)
+    """§5.2. `bands` are the four upper edges as cells or lookups. The limits have
+    the allowance of gaia.engine.grade."""
+    a, b, c, d = ("%s*%s" % (x, literal(engine.ALLOWANCE)) for x in bands)
+    return 'IF({e}<={a},"A",IF({e}<={b},"B",IF({e}<={c},"C",IF({e}<={d},"D","E"))))'.format(e=energy, a=a, b=b, c=c, d=d)
 
 
 def flag_of(necessity, right_sizing, discipline):

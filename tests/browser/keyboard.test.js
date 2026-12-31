@@ -7,7 +7,8 @@ const LIST = [make({ name: "Support bot", requests: 420000 }), make({ name: "Age
 const STORE = Object.assign(stored(LIST), { "gaia.compare.v1": LIST.map((use, i) => ({ id: "x" + i, use })) });
 
 /* What the control with the focus shows: whether any part of it can be seen,
-   whether it is marked, and what it is called. */
+   whether it is marked, and what it is called. A heading from which the next Tab
+   goes on is a place and no control, so it has no mark. */
 const stop = () => {
   const n = document.activeElement;
   if (!n || n === document.body) return null;
@@ -15,18 +16,22 @@ const stop = () => {
   let seen = 0;
   for (let i = 1; i < 6; i++) for (let j = 1; j < 4; j++) { const top = document.elementFromPoint(r.left + r.width * i / 6, r.top + r.height * j / 4); if (top && (n.contains(top) || top.contains(n) && top !== document.body && !top.matches("main, .view") || own !== n && own.contains(top))) seen++; }
   n.dataset.stop = n.dataset.stop || String(document.querySelectorAll("[data-stop]").length + 1);
-  return { id: n.dataset.stop, name: n.getAttribute("data-key") || n.getAttribute("aria-label") || n.innerText.slice(0, 30) || n.tagName, seen: seen > 0, marked: marked(n) || !!n.nextElementSibling && marked(n.nextElementSibling) };
+  return { id: n.dataset.stop, name: n.getAttribute("data-key") || n.getAttribute("aria-label") || n.innerText.slice(0, 30) || n.tagName, seen: seen > 0, marked: n.tabIndex < 0 || marked(n) || !!n.nextElementSibling && marked(n.nextElementSibling) };
 };
-for (const [size, views] of [[DESKTOP, VIEWS], [[1000, 500], ["estimate", "act", "models"]], [PHONE, ["estimate", "compare", "portfolio", "act"]]]) {
-  check("every stop of the Tab key can be seen and is marked, at " + size.join(" x "), { store: STORE, size }, async ({ page, go }) => {
+/* A message with Undo goes after 20 seconds, too soon for all the stops. */
+const STAYS = () => { const later = window.setTimeout; window.setTimeout = (f, ms, ...rest) => later(f, ms > 5000 ? 1e8 : ms, ...rest); };
+const LOW = [1000, 500], FORMS = ["estimate", "compare", "portfolio", "act"];
+for (const [size, views, message] of [[DESKTOP, VIEWS], [LOW, ["estimate", "act", "models"]], [PHONE, FORMS], [PHONE, FORMS, true], [[844, 390], FORMS, true], [LOW, FORMS, true]]) {
+  check("every stop of the Tab key can be seen and is marked, at " + size.join(" x ") + (message ? " with a message open" : ""), { store: STORE, size, script: message && STAYS }, async ({ page, go }) => {
     for (const view of views) {
+      if (message) { await go("portfolio"); await page.locator('[aria-label="Duplicate Support bot"]').click(); await page.mouse.move(2, 2); }
       await go(view); await page.locator("[data-skip]").focus(); const seen = new Set();
       for (let i = 0; i < 300; i++) {
         await page.keyboard.press("Tab"); const at = await page.evaluate(stop);
         if (!at || seen.has(at.id)) break;
         seen.add(at.id); assert.deepEqual([at.seen, at.marked], [true, true], view + ": the control “" + at.name + "” is hidden or has no mark");
       }
-      assert.ok(seen.size > 15, view + " has " + seen.size + " stops");
+      assert.ok(seen.size > 15, view + " has " + seen.size + " stops"); assert.equal(await page.locator(".toast").count(), message ? 1 : 0);
     }
   });
 }
@@ -79,6 +84,39 @@ check("the focus stays in sight after a step, on the way through its message and
   await go("portfolio"); await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); const last = (await page.locator('[data-key^="del-"]').last().getAttribute("data-key"));
   says(await enter(tab, at(last)), /^edit-(?!.*out of sight)/, "the next row has the focus"); says(await keys(tab, ...around), /^edit-(?!.*out of sight)/, "and gets it back"); await enter(tab, page.getByRole("button", { name: "Undo" })); assert.equal(await where(tab), last, "after Undo the row is there again");
   await page.locator('details[data-key="all"] summary').focus(); await keys(tab, "Enter"); assert.equal(await enter(tab, item("all", "Delete all")), "Portfolio"); assert.equal(await keys(tab, "Tab", "Enter"), "menu all"); assert.equal((await tab.rows()).length, 3);
+});
+
+check("a step on Compare and in the list of models leaves the page and the focus where they are", { size: [1366, 768], hash: "#compare", store: { "gaia.compare.v1": [{ id: "x1", use: make({ requests: 1 }) }] } }, async tab => {
+  const { page, at, go, focused } = tab, down = () => page.evaluate(() => Math.round(scrollY)), remove = page.locator('[data-key^="remove-"]');
+  // where() says whether the control is in sight. More rows can make the rows above them higher, so the page may go down.
+  const step = async (node, key) => { await node.scrollIntoViewIfNeeded(); await tab.settled(); const was = await down(), to = await enter(tab, node); assert.ok(await down() > was - 200, (key || to) + ": the page went from " + was + " to " + await down()); return to; };
+  assert.equal(await step(at("tip-copy")), "tip-copy", "the button of the next copy"); assert.equal(await remove.count(), 2);
+  assert.equal(await step(at("tip-right_size"), "a suggestion"), "Add an alternative", "the suggestion has gone, its heading has the focus"); assert.equal(await remove.count(), 3);
+  const ids = await remove.evaluateAll(list => list.map(n => n.dataset.key));
+  assert.equal(await step(remove.nth(1), "Remove"), ids[2], "the option that takes its place"); assert.deepEqual([await keys(tab, "Tab"), await keys(tab, "Enter")], ["Undo", ids[1]], "after Undo the option is there again");
+  await enter(tab, remove.nth(2)); assert.equal(await focused(), ids[1], "the option before the last one"); await enter(tab, remove.nth(1)); assert.equal(await enter(tab, remove.nth(0)), "Choose an alternative to begin", "none is left");
+  await go("models"); const name = await step(at("all-models"), "Show all"), rows = await page.locator("tr[data-model]").evaluateAll(list => list.map(r => r.dataset.model));
+  assert.equal(name, "open-" + rows[40], "the first of the new rows"); assert.equal(rows.length, logic.CURRENT.length);
+});
+
+check("a link that goes with its reason hands the focus on", { size: [1366, 768], store: stored(LIST) }, async tab => {
+  const { page, at, go, type, press, focused } = tab;
+  await type("tokens_out", 77); says(await enter(tab, at("profile")), /^These are example counts for the Standard class/, "the note in its place");
+  await go("portfolio"); await press("Import"); await page.locator("#import-text").fill("model,input tokens,output tokens,requests\n" + logic.CURRENT[0].model + ",1000000,200000,500\n"); await at("one-month").waitFor();
+  await enter(tab, at("one-month")); assert.equal(await focused(), "days", "the field that the link has filled in"); assert.equal(await at("one-month").count(), 0);
+});
+
+check("a dialog closes at a press beside it, not at a press on its own scroll bar", { size: [844, 390], store: stored(LIST) }, async tab => {
+  const { page, press, go } = tab, open = page.locator("dialog[open]");
+  /* What the browser reports for a press on the scroll bar of the dialog: the
+     dialog itself, at a point inside its box. */
+  const down = (x, y) => open.evaluate((n, [x, y]) => { const r = n.getBoundingClientRect(); n.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: r.left + r.width * x, clientY: r.top + r.height * y })); }, [x, y]);
+  // The import holds what a person has pasted, so a press beside it does not close it.
+  for (const [view, key, left] of [["estimate", "model", 0], ["portfolio", "Import", 1]]) for (const beside of [[-0.05, 0.5], [1.05, 0.5]]) {
+    await go(view); await press(key); await open.waitFor(); assert.ok(await open.evaluate(n => n.scrollHeight > n.clientHeight), key + ": in a low window the dialog itself scrolls");
+    for (const inside of [[0.995, 0.3], [0.995, 0.9], [0.5, 0.5]]) { await down(...inside); assert.equal(await open.count(), 1, key + " at " + inside); }
+    await down(...beside); assert.equal(await open.count(), left, key + ": a press beside it"); if (left) await page.keyboard.press("Escape"); await open.waitFor({ state: "detached" });
+  }
 });
 
 check("a message stands where the reader is, and covers no button of a dialog", { size: PHONE, store: stored(LIST) }, async tab => {

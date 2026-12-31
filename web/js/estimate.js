@@ -105,7 +105,7 @@ function buildForm() {
     if (problems.some(p => ["cache", "market_ci", "adder", "users", "requests_per_outcome"].indexOf(p.field) >= 0)) more.open = true;
     fit.textContent = "";
     if (use.tokens_in === g.tin && use.tokens_out === g.tout) add(fit, "These are example counts for the " + g.name + " class, not measurements. Your bill or usage page has the real ones.");
-    else add(fit, ["Your own counts. ", textLink("Use the " + g.name + " example (" + profile(g) + ")", () => setUse({ tokens_in: g.tin, tokens_out: g.tout }), "profile")]);
+    else add(fit, ["Your own counts. ", textLink("Use the " + g.name + " example (" + profile(g) + ")", () => { setUse({ tokens_in: g.tin, tokens_out: g.tout }); giveFocus(fit); }, "profile")]);
     drawModel(model, use, problems);
   } };
 }

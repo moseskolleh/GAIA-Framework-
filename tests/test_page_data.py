@@ -19,6 +19,7 @@ import hashlib
 import html.parser
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -336,6 +337,26 @@ def hostile_text(checks):
            == {"name": name, "note": HOSTILE}, str(got.get("data", {}).get("standards", [{}])[-1])[:300])
 
 
+def packed(checks):
+    """Whatever the tables hold, pack() and unpack() give it back, value for value."""
+    r = random.Random(61)
+    long = ["One sentence that stands in more than one text.", "Another sentence of some length.", "A third one, with 1,000 in it."]
+    kinds = [lambda: r.choice((0, 1, 2.5, 1000000, 12345.678)), lambda: r.choice((True, False)), lambda: r.choice((None, 0, 1, True, "1", "")),
+             lambda: r.choice(("A word", "Another word that is longer", "")), lambda: " ".join(r.sample(long, r.randint(0, 3))),
+             lambda: r.choice((["A", "B"], ["A", "B", "C"], [], [0, 1], [long[0], long[1]])), lambda: r.choice(({"low": 1}, {"low": 1, "why": long[0]})), lambda: r.random()]
+    tables_ = [{"t%d" % i: [{"c%d" % k: kind() for k, kind in enumerate(kinds)} for _ in range(r.choice((1, 2, 40)))], "one": {"a": [1, "1"]}, "none": []} for i in range(60)]
+    code = "const fs = require('fs'), unpack = new Function(fs.readFileSync(process.argv[1], 'utf8') + '\\nreturn unpack;')();" \
+           "process.stdout.write(JSON.stringify(JSON.parse(fs.readFileSync(0, 'utf8')).map(unpack)));"
+    done = subprocess.run(["node", "-e", code, os.path.join(ROOT, "web", "js", "data.js")], input=json.dumps([build_site.pack(json.loads(json.dumps(t))) for t in tables_]),
+                          capture_output=True, text=True, timeout=60)
+    checks("the packed tables can be unpacked", done.returncode == 0, done.stderr[-300:])
+    for i, (want, got) in enumerate(zip(tables_, json.loads(done.stdout or "[]"))):
+        # As text, because 1 and true are equal in Python.
+        checks("table %d comes back as it was" % i, json.dumps(want, sort_keys=True) == json.dumps(got, sort_keys=True),
+               next(("%s: %r is %r" % (c, a[c], b.get(c)) for t in want for a, b in zip(want[t], got.get(t, [])) if isinstance(a, dict)
+                     for c in a if json.dumps(a[c], sort_keys=True) != json.dumps(b.get(c), sort_keys=True)), ""))
+
+
 # What a person writes, then what the page carries. Each line has a slash, a
 # sign or a quote that a careless rule reads wrongly.
 SCRIPTS = [
@@ -475,6 +496,7 @@ def main():
         policy(checks, page)
         closed(checks, text, page)
         hostile_text(checks)
+    packed(checks)
     squeezed(checks)
     rules_for_sources(checks)
     checks.at_least(LEAST)

@@ -60,6 +60,31 @@ check("options can be removed, brought back and used as the estimate", { hash: l
   says(await text("#compare-body"), /^Choose an alternative to begin/);
 });
 
+check("Undo brings an option back into the list as it is by then", { hash: "#compare", store: { "gaia.compare.v1": [55, 77].map((requests, i) => ({ id: "x" + i, use: make({ requests }) })) } }, async one => {
+  const two = await one.another(), requests = async tab => (await tab.stored("gaia.compare.v1")).map(o => o.use.requests);
+  await one.press("remove-x0"); assert.equal(await one.toast(), "Option 1 removed."); await one.go("models");
+  await two.soon(async () => assert.deepEqual(await optionIds(two), ["x1"])); await two.type("requests-x1", "99"); await two.press("tip-copy"); assert.deepEqual(await requests(two), [99, 10000]);
+  await one.undo(); assert.deepEqual(await requests(one), [55, 99, 10000], "with what the other tab has changed since");
+  await one.go("compare"); await one.press("remove-x1"); await two.soon(async () => assert.equal((await optionIds(two)).length, 2)); await two.press("tip-copy"); await two.press("tip-copy");
+  await one.undo(); assert.deepEqual([await one.toast(), (await requests(one)).length], ["There is no room for a fifth alternative.", 4]);
+});
+
+check("the page keeps its place when an option comes or goes", { hash: "#compare", store: { "gaia.compare.v1": [1, 2].map(i => ({ id: "x" + i, use: make({ requests: i }) })) } }, async tab => {
+  const { page, at, settled } = tab, down = () => page.evaluate(() => scrollY), top = key => at(key).evaluate(n => n.getBoundingClientRect().top);
+  // The mouse goes to the button. The tool must not move the page for it.
+  const click = async (key, y) => {
+    await at(key).evaluate((n, y) => { n.scrollIntoView({ inline: "center", behavior: "instant" }); scrollTo({ top: scrollY + n.getBoundingClientRect().top - y, behavior: "instant" }); }, y); await settled();
+    const r = await at(key).boundingBox(), was = await down(); await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2); await settled(); return was;
+  };
+  for (const [width, height] of [[1366, 768], [390, 844]]) {
+    await page.setViewportSize({ width, height }); await settled(); const place = width + " px: ";
+    const first = await click("remove-x1", 300), head = await top("remove-x2"); assert.ok(Math.abs(await down() - first) <= 2, place + "Remove moved the page from " + first + " to " + await down());
+    assert.ok(head > 80 && head < 400, place + "the head of the table was at 300 and is at " + head);
+    await tab.undo(); await settled(); const was = await click("tip-copy", 400), now = await down(); assert.equal((await optionIds(tab)).length, 3);
+    assert.ok(now >= was - 2 && now < was + 400, place + "A copy moved the page from " + was + " to " + now); await click("remove-" + (await optionIds(tab))[2], 300);
+  }
+});
+
 check("the focus stays in the table while a person works with the keyboard", {}, async tab => {
   const { go, press, at, focused, page } = tab;
   await go("compare"); await press("tip-copy"); const [id] = await optionIds(tab);

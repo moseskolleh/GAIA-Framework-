@@ -24,7 +24,7 @@ EXAMPLE_STATUS = "Example, not counted. Give it your own name to count it."
 
 INPUTS = [
     ("month", "Month", 13, "input", MONTH),
-    ("name", "Use case", 25, "input", None),
+    ("name", "Use case", 25, "input", refs.AS_TYPED),
     ("model", "Model", 25, "input", None),
     ("tokens_in", "Input tokens in the month", 14, "input_num", WHOLE),
     ("tokens_out", "Output tokens in the month", 14, "input_num", WHOLE),
@@ -53,11 +53,12 @@ FACTORS = [
     ("wue", "WUE used (L/kWh)", 10, "result", "0.00"), ("ci", "CI used (g CO2e/kWh)", 11, "result", NUMBER),
     ("ewif", "EWIF used (L/kWh)", 10, "result", "0.00"), ("vintage", "Year of the grid data", 11, "result_text", None),
 ]
-WORKING = ["ok", "dash", "pos_model", "pos_region", "pos_facility", "start", "f_low", "f_high", "energy_it", "e_known", "r_known"]
+WORKING = ["ok", "dash", "pos_model", "pos_region", "pos_facility", "start", "f_low", "f_high", "energy_it", "e_known", "r_known", "moved"]
 WORKING_NAME = {
     "ok": "Counted (1 = yes)", "dash": "Sign for no result", "pos_model": "Row of the model", "pos_region": "Row of the region",
     "pos_facility": "Row of the facility", "start": "First day of the month", "f_low": "Low ÷ central", "f_high": "High ÷ central",
-    "energy_it": "IT energy (kWh)", "e_known": "Energy of rows with requests (kWh)", "r_known": "Requests counted"}
+    "energy_it": "IT energy (kWh)", "e_known": "Energy of rows with requests (kWh)", "r_known": "Requests counted",
+    "moved": "Cells cut or dragged (1 = yes)"}
 KEYS = [c[0] for c in INPUTS + RESULTS + FACTORS] + WORKING
 COLUMN = {key: get_column_letter(i) for i, key in enumerate(KEYS, 1)}
 END = COLUMN["vintage"]
@@ -80,7 +81,8 @@ def address(row):
 
 
 def _here(key):
-    return "$%s$%d:$%s$%d" % (COLUMN[key], FIRST, COLUMN[key], LAST)
+    """A whole column, from the header to the empty row below, as inventory.col."""
+    return "$%s$%d:$%s$%d" % (COLUMN[key], HEAD, COLUMN[key], LAST + 1)
 
 
 NAMED = {"tokens_in": "Input tokens", "tokens_out": "Output tokens", "cached": "Cached tokens", "requests": "Requests"}
@@ -103,7 +105,7 @@ def formulas():
     ] + lines.places_known() + [lines.number("market_ci")]
     status = lines.first_problem(tests, "COUNTA({month}:{market_ci})>0")
     status = status[:status.rindex('"OK"')] + 'IF(LEFT({name},7)="Example",%s,"OK")' % text(EXAMPLE_STATUS) + status[status.rindex('"OK"') + 4:]
-    out = {"status": status, "ok": 'IF({status}="OK",1,0)',
+    out = {"status": status, "moved": lines.moved(INPUTS, COLUMN, HEAD), "ok": 'IF({status}="OK",1,0)',
            "dash": 'IF({status}="","",IF(OR({ok}=1,{status}=%s),"",%s))' % (text(EXAMPLE_STATUS), text(DASH))}
     for key in ("pos_model", "pos_region", "pos_facility"):
         out[key] = lines.POSITIONS[key]

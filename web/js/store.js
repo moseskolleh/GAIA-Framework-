@@ -27,8 +27,11 @@ function onChange(fn) { watchers.push(fn); }
 function changed(what) { watchers.forEach(fn => fn(what)); }
 
 /* A browser may refuse to store anything, or have no room left. What could not
-   be stored is kept here, so the page goes on working until it is closed. */
+   be stored is kept here, so the page goes on working until it is closed.
+   behind is the stored portfolio that the one kept here started from. */
 const memory = {};
+let behind = null;
+const stored = key => { try { return localStorage.getItem(key); } catch (e) { return null; } };
 function load(key, fallback) {
   if (key in memory) return JSON.parse(memory[key]);
   try {
@@ -39,7 +42,7 @@ function load(key, fallback) {
 function keep(key, value) {
   const text = JSON.stringify(value);
   try { localStorage.setItem(key, text); delete memory[key]; matchStores(true); return true; }
-  catch (e) { memory[key] = text; return false; }
+  catch (e) { memory[key] = text; if (key === KEYS.rows) behind = stored(key); return false; }
 }
 /* Chromium sometimes gives a page that was opened as a file another store after
    a reload. The portfolio is missing there, and what is kept there gets lost.
@@ -141,18 +144,20 @@ function readDraft() {
 /* An id that depends on nothing but the place, so that a list without ids
    reads the same twice. */
 const rowsFrom = (list, clean, kind) => list.map((r, i) => ({ id: r && typeof r.id === "string" && r.id ? r.id : kind + i, use: clean(r) })).filter(r => r.use);
+/* The rows in a stored text, or null when it holds none that can be read. */
+function rowsIn(text) {
+  try { return rowsFrom(parseJSON(text).rows, r => r && cleanUseCase(r.use), "row-"); } catch (e) { return null; }
+}
 function readRows() {
-  let text = memory[KEYS.rows] || null;
-  try { if (!text) text = localStorage.getItem(KEYS.rows); }
-  catch (e) { state.memoryOnly = true; return []; }
-  if (text !== null) {
-    try {
-      const list = parseJSON(text).rows;
-      if (Array.isArray(list)) return rowsFrom(list, r => r && cleanUseCase(r.use), "row-");
-    } catch (e) { /* handled below */ }
-    keep(KEYS.lost, text);
-    return [];
-  }
+  const mine = rowsIn(memory[KEYS.rows]);
+  let text = null;
+  try { text = localStorage.getItem(KEYS.rows); }
+  catch (e) { state.memoryOnly = true; return mine || []; }
+  const rows = rowsIn(text);
+  // What this tab could not store is added to what another tab has stored since.
+  if (mine) return rows && text !== behind ? withoutStep(rows, mine, rowsIn(behind) || []) : mine;
+  if (rows) return rows;
+  if (text !== null) { keep(KEYS.lost, text); return []; }
   // First visit since 2.2. The old list stays where it is.
   const old = load(KEYS.old, []);
   if (!Array.isArray(old)) return [];
@@ -173,9 +178,10 @@ function withoutStep(rows, before, after) {
   });
   return out;
 }
-/* fn gets the current rows and returns the new ones. */
+/* fn gets the current rows and returns the new ones, or nothing to leave them. */
 function changeRows(fn, say, undone) {
   const from = document.activeElement, before = readRows(), was = before.find(r => r.id === state.editing), after = fn(before.slice());
+  if (!after) return;
   state.memoryOnly = !keep(KEYS.rows, { version: 3, rows: after });
   state.rows = readRows();
   // Only a step that touched the open row changes what counts as saved. What
@@ -184,18 +190,19 @@ function changeRows(fn, say, undone) {
   if (row && (!was || !sameUse(was.use, row.use) || sameUse(row.use, state.use))) state.base = encodeUseCase(row.use);
   else if (!row && state.editing) closeRow();
   changed("rows");
-  if (say) toast(say + (state.memoryOnly ? " This browser could not store the portfolio, so export it before you close the tab." : ""), () => { if (undone) undone(); changeRows(rows => withoutStep(rows, before, after)); }, from);
+  if (say) toast(say + (state.memoryOnly && after.length ? " This browser could not store the portfolio, so export it before you close the tab." : ""), () => { if (undone) undone(); changeRows(rows => withoutStep(rows, before, after)); }, from);
 }
 function uniqueName(name, taken) {
-  const want = name || "Use case";
-  if (!taken.has(want)) return want;
-  const base = want.replace(/(.) \(\d+\)$/, "$1");   // a copy of "Bot (2)" is "Bot (3)"
-  let n = 2;
-  while (taken.has(base + " (" + n + ")")) n++;
-  return base + " (" + n + ")";
+  const base = name.replace(/(.) \(\d+\)$/, "$1");   // a copy of "Bot (2)" is "Bot (3)"
+  // The number has to fit into the 120 characters of a name.
+  for (let n = 2; taken.has(name); n++) name = startOf(base, 117 - String(n).length) + " (" + n + ")";
+  return name;
 }
-/* The rows with these use cases after them. Each gets a name of its own. */
+const MOST_USES = 2000, MOST_WORDS = "A portfolio holds up to " + count(MOST_USES) + " use cases";
+/* The rows with these use cases after them. Each gets a name of its own. More
+   than an export can bring back are not added. */
 function withUses(rows, uses) {
+  if (rows.length + uses.length > MOST_USES) { toast(MOST_WORDS + ". Delete some before you add more."); return null; }
   const taken = new Set(rows.map(r => r.use.name));
   return rows.concat(uses.map(u => {
     const name = uniqueName(u.name || modelName(u), taken);
@@ -208,7 +215,9 @@ const addUses = (uses, say) => changeRows(rows => withUses(rows, uses), say);
    Undo returns to the row it came from, or to an estimate without one, and
    keeps what has been entered since. */
 function addCurrent() {
-  const row = withUses(readRows(), [state.use]).pop(), name = state.use.name, from = state.editing, base = state.base;
+  const all = withUses(readRows(), [state.use]);
+  if (!all) return;
+  const row = all.pop(), name = state.use.name, from = state.editing, base = state.base;
   changeRows(rows => {
     Object.assign(state, { use: copyUseCase(row.use), editing: row.id, base: encodeUseCase(row.use), notices: [] });
     return rows.concat(row);

@@ -101,9 +101,9 @@ def build():
                 "§5.2 equations. The units are in the key names. The energy of a model is "
                 "in Wh per 1,000 output tokens at the IT boundary. factor_low and "
                 "factor_high scale every result to its low and high bound. A limit of a grade "
-                "belongs to the better grade, and the energy is rounded to 12 significant "
-                "digits before it is compared with the limits. A tool that reproduces every "
-                "number within the tolerance and every grade implements the GAIA method.",
+                "belongs to the better grade, and so does an energy that is above the limit by "
+                "at most 1e-12 of it. A tool that reproduces every number within the tolerance "
+                "and every grade implements the GAIA method.",
         "tolerance_relative": 1e-9,
         "constants": {"k_in": k["k_in"]["value"]},
         "cases": [{"id": name, "in": given, "out": engine.assess(**given)}

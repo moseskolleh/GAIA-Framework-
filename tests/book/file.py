@@ -26,8 +26,8 @@ from book.cases import BAD_ROW, GOOD, LIMITS, on_assessment
 from book.plans import SETS
 
 # -------------------------------------------------------------- the file itself
-FUNCTIONS = set("""ABS AND COUNT COUNTA COUNTIF COUNTIFS DATE EXP FIXED IF IFERROR INDEX INT ISBLANK ISERROR ISNUMBER ISTEXT LEFT LEN LN LOG10 LOWER
-MATCH MAX MIN MONTH N NORMSDIST NOT OR REPT ROUND ROUNDDOWN SMALL SQRT SUBSTITUTE SUM SUMIFS SUMPRODUCT TODAY TRIM YEAR""".split())
+FUNCTIONS = set("""ABS AND COLUMN COUNT COUNTA COUNTIF COUNTIFS DATE EXP FIXED IF IFERROR INDEX INT ISBLANK ISERROR ISNUMBER ISTEXT LEFT LEN LN LOG10 LOWER MATCH MAX MIN
+MONTH N NORMSDIST NOT OR REPT ROUND ROUNDDOWN ROW SMALL SQRT SUBSTITUTE SUM SUMIFS SUMPRODUCT SUMSQ TODAY TRIM YEAR""".split())
 CALL = re.compile(r"([A-Z][A-Z0-9.]*)\(")
 TEXT = re.compile(r'"((?:[^"]|"")*)"')
 # The cells a user may fill with any text or value: no list and no limits.
@@ -131,10 +131,13 @@ def formulas_and_values(checks):
         checks(where + ": the formula is locked", book[s][cell].protection.locked)
     # A reference to the next row can give the right answer for years. So every
     # row of a table must hold the formulas of the row above it, moved by one.
+    # Only the rows that a user can fill in ask whether their cells were cut.
     plain = lambda f, r: re.sub(r'("(?:[^"]|"")*")|(?<![$0-9A-Z])(\$?[A-Z]{1,2})([0-9]+)(?![0-9(])',
                                 lambda m: m.group(1) or "%s{%d}" % (m.group(2), int(m.group(3)) - r), f)
-    for s, first, last in (("Inventory", inventory.FIRST + 1, inventory.LAST), ("Usage Log", usage.FIRST + 1, usage.LAST),
-                           ("Usage Log", usage.MONTH_FIRST + 1, usage.MONTH_LAST)) + tuple((t.sheet, t.first, t.last) for t in (refs.MODEL, refs.REGION, refs.FACILITY)):
+    parts = [("Inventory", inventory.FIRST + 1, inventory.LAST), ("Usage Log", usage.FIRST + 1, usage.LAST), ("Usage Log", usage.MONTH_FIRST + 1, usage.MONTH_LAST)]
+    for t in (refs.MODEL, refs.REGION, refs.FACILITY):
+        parts += [(t.sheet, t.first, t.own - 1), (t.sheet, t.own, t.last)]
+    for s, first, last in parts:
         for c in range(1, book[s].max_column + 1):
             column = [book[s].cell(r, c).value for r in range(first, last + 1)]
             column = [plain(f, r) if str(f).startswith("=") else None for r, f in enumerate(column, first)]
@@ -161,7 +164,7 @@ def formulas_and_values(checks):
 def expected_rules():
     """{(sheet, cell): what may be entered}: a tuple (type, low, high) or a list of names."""
     out = {}
-    names = lambda t, key: (t.sheet, t.letter(key), t.first, t.last)
+    names = lambda t, key: (t.sheet, t.letter(key), t.first, t.last + (t.last > t.filled))      # with the locked cell below, see refs.Table.col
     model, task, region = names(refs.MODEL, "model"), names(refs.TASK, "name"), names(refs.REGION, "region")
     facility, scope = names(refs.FACILITY, "profile"), names(refs.DEPLOYMENT, "name")
     lists = {"model": model, "task": task, "region": region, "facility": facility, "deployment": scope, "own_tier": ("T1", "T2", "T3", "T4")}
@@ -225,6 +228,13 @@ def limits_of_cells(checks):
             same(checks, "%s %s: its list" % (s, cell), ("list", want[0], "$%s$%d:$%s$%d" % (want[1], want[2], want[1], want[3])), (d.type, sheet.strip("'"), ends))
         else:
             same(checks, "%s %s: its list" % (s, cell), ("list", '"%s"' % ",".join(want)), (d.type, d.formula1))
+    # These cells are repeated by a formula elsewhere. In the text format -20% and 2027-01 stay what was typed.
+    typed = [("Assessment", "B%d" % chain.INPUT_ROWS["name"])] + [("Scenario Compare", "%s%d" % (compare.COLUMNS[o][0], compare.OWN["title"])) for o in compare.OPTIONS]
+    typed += [("Mitigation", "%s%d" % (c, r)) for c in "HI" for r in mitigation.ROW.values()]
+    typed += [(s, "%s%d" % (x.COLUMN["name"], r)) for s, x in (("Inventory", inventory), ("Usage Log", usage)) for r in range(x.FIRST, x.LAST + 1)]
+    typed += [(t.sheet, "%s%d" % (t.letter("vintage"), r)) for t in (refs.MODEL, refs.REGION) for r in range(t.own, t.last + 1)]
+    for s, cell in typed:
+        same(checks, "%s %s keeps what is typed" % (s, cell), "@", book[s][cell].number_format)
     for ws in book:
         for row in ws.iter_rows():
             for c in row:
@@ -263,6 +273,8 @@ ISERROR(D2) -> True | ISERROR(D1) -> False | ISERROR(A2) -> False | IF(ISERROR(D
 ISBLANK(D1) -> True | ISBLANK(D2) -> False | ISBLANK(B6) -> False | NOT(ISBLANK(A1)) -> True | SUMPRODUCT(ISBLANK(A1:A6)*1) -> 1 | SUMPRODUCT((B1:B6=1)*ISBLANK(C1:C6)) -> 1
 SUMPRODUCT((A1:A6<>"")*(1-ISBLANK(D1:D6))) -> 3 | COUNTA(D1:D6) -> 4 | COUNTIF(D1:D6,"x") -> 1 | COUNTIF(D1:D6,"="&C2) -> 1 | COUNTIF(A1:A6,"="&A2) -> 1 | MATCH("x",D1:D6,0) -> 4
 COUNTIFS(B1:B6,">0",D1:D6,"<"&TODAY()) -> 1 | COUNTIFS(D1:D6,">=0") -> 2 | IF(TODAY()>46000,1,0) -> 1 | OR(ISERROR(D1),ISERROR(D2)) -> True
+ROW(A9)-ROW($A$4) -> 5 | COLUMN(T!C1) -> 3 | COLUMN() -> 6 | ROW()-ROW(F2)>0 -> True | SUMSQ(3,4) -> 25 | IFERROR(SUMSQ(ROW(#REF!)-ROW(A1),COLUMN(A1)),7) -> 7
+SUMSQ(ROW(A2)-ROW(B2),COLUMN(B$2)-COLUMN(B7))=0 -> True | IFERROR(SUMSQ(ROW(B4)-ROW(B4),COLUMN(D2)-COLUMN(D1)),1) -> 0 | ROW(B1)&"" -> '1' | N(ROW(D2)) -> 2
 NORMSDIST(1.5) -> 0.9331927987311419 | EXP(1) -> 2.718281828459045 | LN(2) -> 0.6931471805599453 | SQRT(2) -> 1.4142135623730951 | 2^3 -> 8 | ABS(B6) -> 2.5
 """
 # What the package does differently from Excel. recalc.py has its own version of these.

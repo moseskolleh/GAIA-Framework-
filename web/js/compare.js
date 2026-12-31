@@ -24,11 +24,14 @@ function setOptions(list) {
 const addOption = patch => setOptions(readOptions().concat({ id: newId(), use: Object.assign(copyUseCase(state.use), { plan: {}, name: "" }, patch) }).slice(0, MAX_OPTIONS));
 const setOption = (id, patch) => setOptions(options.map(o => o.id === id ? { id, use: Object.assign(copyUseCase(o.use), patch) } : o));
 function removeOption(o, i) {
+  const from = document.activeElement, all = matrix.node.querySelectorAll(".x"), next = all[i + 1] || all[i - 1];
+  if (next) next.focus({ preventScroll: true });
   setOptions(options.filter(x => x.id !== o.id));
   toast(letterOf(i) + " removed.", () => {
-    if (options.length >= MAX_OPTIONS) return "There is no room for a fifth alternative.";
-    setOptions(options.slice(0, i).concat(o, options.slice(i)));
-  });
+    const now = readOptions();
+    if (now.length >= MAX_OPTIONS) return "There is no room for a fifth alternative.";
+    setOptions(now.slice(0, i).concat(o, now.slice(i)));
+  }, from);
 }
 /* The inputs that the numbers of this page depend on. The others stay as they
    are in the estimate. */
@@ -75,7 +78,7 @@ function buildMatrix() {
     cols.map((o, i) => { const f = optionField(o, i, key); fields[key + o.id] = f; return cell(key, o.id, f.node); })));
   const out = (label, row, note) => h("tr", null, h("th", { scope: "row" }, label, note && h("small", null, note)), baseCell(row), cols.map(o => cell(row, o.id)));
   const band = text => h("tr.band", null, h("th", { colspan: cols.length + 2, scope: "colgroup" }, h("span", null, text))), total = band("");
-  matrix = { key: cols.map(o => o.id).join(), fields, cells, base, total, node: scroller("Comparison", h("table.matrix", null, h("caption.sr", null, "Your estimate and the alternatives side by side"),
+  matrix = { key: cols.map(o => o.id).join(), fields, cells, base, total, chart: h("div.card.chartcard", { id: "compare-chart" }), notes: h("div", { id: "compare-notes" }), adder: h("div", { id: "compare-adder" }), node: scroller("Comparison", h("table.matrix", null, h("caption.sr", null, "Your estimate and the alternatives side by side"),
     h("thead", null, h("tr", null, h("td"), h("th", { scope: "col" }, h("b", null, "Your estimate"), h("a", { href: "#estimate" }, "Edit")),
       cols.map((o, i) => h("th", { scope: "col" }, h("b", null, letterOf(i)), h("span.colactions", null,
         button("Use", () => takeOption(o.id, i), { key: "use-" + o.id, name: "Use " + letterOf(i).toLowerCase() + " as your estimate" }),
@@ -126,13 +129,13 @@ function drawCompare() {
       h("button.chip", { type: "button", "data-key": "tip-model", onclick: () => pickModel({ title: "Model to compare with", current: null, use: state.use, onpick: addOption }) }, h("b", null, "Another model"), h("small", null, "Choose from the list")),
       h("button.chip", { type: "button", "data-key": "tip-copy", onclick: () => addOption({}) }, h("b", null, "A copy"), h("small", null, "Change it yourself"))));
   if (!options.length) { matrix = null; redraw(box, adder); return; }
-  if (!matrix || matrix.key !== options.map(o => o.id).join() || !box.contains(matrix.node)) {
-    buildMatrix();
-    redraw(box, h("div.card.chartcard", { id: "compare-chart" }), h("div", { id: "compare-notes" }), matrix.node, h("div", { id: "compare-adder" }));
-  }
+  const fresh = !matrix || matrix.key !== options.map(o => o.id).join() || !box.contains(matrix.node);
+  if (fresh) buildMatrix();
   syncMatrix(base, list);
   drawCompareChart(base, list);
-  redraw(byId("compare-adder"), adder);
+  redraw(matrix.adder, adder);
+  // In one step and complete, so the page keeps its place and its focus.
+  if (fresh) redraw(box, matrix.chart, matrix.notes, matrix.node, matrix.adder);
 }
 let said = [];
 function syncMatrix(base, list) {
@@ -163,7 +166,7 @@ function syncMatrix(base, list) {
     spoken.push(letterOf(i) + ": " + (v ? QUANTITIES.map(q => q + " " + v.change(q)).join(", ") + ", grade " + e.result.grade + ", " + show("kg", e.result.carbon_kg * n) + " " + per + "." : e.problems[0].message));
     if (v) v.notes.forEach(t => { (notes[t] = notes[t] || []).push(letterOf(i)); });
   });
-  redraw(byId("compare-notes"), Object.keys(notes).map(t => callout("", h("p", null, h("b", null, notes[t].join(", ") + ": "), t))));
+  redraw(m.notes, Object.keys(notes).map(t => callout("", h("p", null, h("b", null, notes[t].join(", ") + ": "), t))));
   // Only what is new is read out, not all alternatives after each key.
   const news = spoken.filter(t => said.indexOf(t) < 0);
   said = spoken;
@@ -173,7 +176,7 @@ function drawCompareChart(base, list) {
   const pick = choiceField({ key: "metric", label: "Quantity in the chart", quiet: true, get: () => metric, set: v => { metric = v; drawCompare(); }, options: QUANTITIES.map(k => ({ value: k, title: METRICS[k].name })) }), q = METRICS[metric];
   pick.sync();
   const row = (e, label, isBase) => ({ label: [h("b", null, label), h("small", null, modelName(e.use) + ", " + regionWords(e.use))], base: isBase, low: e.low(e.result[q.key]), central: e.result[q.key], high: e.high(e.result[q.key]) });
-  redraw(byId("compare-chart"), pick.node, intervalChart(q.name + " per request", q.kind, [row(base, "Your estimate", true)].concat(list.filter(x => x.e.result).map(x => row(x.e, letterOf(options.indexOf(x.o)), false)))));
+  redraw(matrix.chart, pick.node, intervalChart(q.name + " per request", q.kind, [row(base, "Your estimate", true)].concat(list.filter(x => x.e.result).map(x => row(x.e, letterOf(options.indexOf(x.o)), false)))));
 }
 /* Everything the table and the notes on the page say. */
 function compareText(base, list) {

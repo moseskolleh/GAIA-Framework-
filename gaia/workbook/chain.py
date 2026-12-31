@@ -26,8 +26,9 @@ INPUT_ROWS = {
     "necessity": 34, "right_sizing": 35, "token_discipline": 36,
 }
 ANSWERS = ("necessity", "right_sizing", "token_discipline")
-# Every input cell, with the notes behind the three answers.
-INPUT_AREA = "$B$%d:$D$%d" % (min(INPUT_ROWS.values()), max(INPUT_ROWS.values()))
+# Every input cell, with the notes behind the three answers. Excel shortens an area
+# when its first or last row is cut, so it begins and ends on a locked row.
+INPUT_AREA = "$B$%d:$D$%d" % (min(INPUT_ROWS.values()) - 1, max(INPUT_ROWS.values()) + 1)
 # (lowest, highest, message). The limits of web/js/usecase.js, tested against it.
 LIMITS = {
     "requests": (0, 1e12, "Enter the requests per month, from 0 to 1 trillion."),
@@ -45,6 +46,7 @@ LIMITS = {
     "own_ewif": (0, 1000, "Enter litres per kWh, from 0 to 1,000."),
 }
 OWN_TIER = "Choose the evidence tier of your own energy figure, T1 to T4."
+FIRST_CHECKS = ("cut", "error")
 NAMES = {"requests": "Requests per month", "tokens_in": "Input tokens per request",
          "tokens_out": "Output tokens per request", "cache": "Cached share of input", "adder": "Embodied share",
          "market_ci": "Market-based factor", "users": "Users", "requests_per_outcome": "Requests per outcome",
@@ -53,6 +55,13 @@ NAMES = {"requests": "Requests per month", "tokens_in": "Input tokens per reques
 
 def on_assessment(key):
     return "%s!$B$%d" % (refs.ASSESSMENT, INPUT_ROWS[key])
+
+
+def in_place(sheet=""):
+    """TRUE while no input cell of the Assessment was cut or dragged. The locked cells
+    beside an input are its label in column A and the header over the answers in B."""
+    at = lambda column, r: "%s$%s$%d" % (sheet, column, r)
+    return refs.in_place([(at("B", r), at("A", r), at("B", INPUT_ROWS[ANSWERS[0]] - 1)) for r in INPUT_ROWS.values()])
 
 
 def quoted_name(cell, end):
@@ -67,12 +76,14 @@ def missing_or_unknown(cell, blank, unknown):
 # ---------------------------------------------------------------- the checks
 def checks():
     """(key, name, formula that is TRUE for a problem, formula of the message).
-    The others are only asked when the first one finds nothing."""
+    Each is only asked when those of FIRST_CHECKS above it find nothing."""
     out = [
+        ("cut", "Input cells", "NOT(%s)" % in_place(refs.ASSESSMENT + "!"), text("some " + refs.CUT_HERE)),
         ("error", "Input cells", refs.holds_error("%s!%s" % (refs.ASSESSMENT, INPUT_AREA)), text("one of them " + refs.ERROR_HERE)),
         ("model", "Model", "{pos_model}=0", missing_or_unknown(
             "{in:model}", "Choose a model.", "is not in the Model Database. Choose another model.")),
-        ("model_row", "Row of the model", 'AND({pos_model}>0,{in:own_e}="",{row_model}<>"OK")', quoted_name(
+        # With an energy value of the user the row need not be complete. An error value in it would still be read.
+        ("model_row", "Row of the model", 'AND({pos_model}>0,OR({in:own_e}="",{row_model}=%s),{row_model}<>"OK")' % text(refs.ERROR_ROW), quoted_name(
             "{in:model}", "” has an incomplete row in the Model Database: ") + "&{row_model}"),
         ("task", "Task class", "{pos_task}=0", text("Choose a task class.")),
     ]

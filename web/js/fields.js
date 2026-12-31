@@ -62,9 +62,10 @@ function numberField(o) {
 const count2 = x => x.toLocaleString("en-US", { maximumFractionDigits: 9 });
 
 function textField(o) {
-  const id = fieldId(), max = o.max || 120, full = h("p.hint", { role: "status", hidden: true });
-  // The browser cuts what is longer, and would not say so.
-  const measureUp = () => { full.hidden = input.value.length < max; full.textContent = full.hidden ? "" : "This field holds up to " + max + " characters."; };
+  const id = fieldId(), max = o.max || 120, full = h("p.sr", { role: "status" });
+  // The browser cuts what is longer, and would not say so. A screen reader only
+  // speaks what arrives in a place that was there before.
+  const measureUp = () => { const now = input.value.length < max ? "" : "This field holds up to " + max + " characters."; full.className = now ? "hint" : "sr"; if (full.textContent !== now) full.textContent = now; };
   const input = h(o.long ? "textarea" : "input", { id, type: o.long ? null : o.type || "text", rows: o.long, maxlength: max, autocomplete: "off", placeholder: o.placeholder, "data-key": o.key,
     oninput: () => { measureUp(); o.set(input.value); } });
   const f = frame(o, id, input, full);
@@ -120,7 +121,7 @@ function questionField(q, i, o) {
   const node = h("div.question", null, h("p.qname", null, h("b", null, q.name)), pick.node, note.node, advice);
   return { node, sync() {
     pick.sync(); note.sync();
-    note.node.hidden = o.answer(i) !== true && !o.evidence(i);
+    note.node.hidden = o.answer(i) !== true && !o.evidence(i) && !note.node.contains(document.activeElement);
     advice.hidden = o.answer(i) !== false;
   } };
 }

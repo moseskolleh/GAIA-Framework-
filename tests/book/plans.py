@@ -236,7 +236,7 @@ def levers(checks):
     names = [x for x in MODELS if x != tables.CUSTOM_MODEL]
     for i, model in enumerate(names * 2):
         use = draw(r, model)
-        use.update(requests=pick((1, 10000)), cache=pick((0, 0.35, 0.8)), adder=0.25, task=TASKS[use["task"]]["name"], deployment=pick(SCOPES))
+        use.update(requests=pick((0, 1, 10000)), cache=pick((0, 0.35, 0.8)), adder=0.25, task=TASKS[use["task"]]["name"], deployment=pick(SCOPES))
         use["tokens_in"], use["tokens_out"] = tokens_of(use, TASKS[use["task"]])
         use["region"] = GLOBAL if i % 4 == 0 else use["region"]
         typed = {}
@@ -263,14 +263,17 @@ def levers(checks):
         same(checks, "the page and the workbook allow the same " + field, (low, high), LIMITS.get(field))
     for lever, row in mitigation.ROW.items():
         same(checks, "Mitigation: label of " + lever, next("%d. %s" % (x["rank"], x["short"]) for x in tables.mitigation() if x["id"] == lever), label("Mitigation", "A%d" % row))
+    joint = 0
     for i, ((use, typed, chosen), page) in enumerate(zip(uses, told["answers"])):
         changes = on_assessment(use)
         changes.update({("Mitigation", mitigation.cell(k, "mine").replace("$", "")): v for k, v in typed.items()})
         changes.update({("Mitigation", mitigation.cell(k, "chosen").replace("$", "")): "Yes" if k in chosen else None for k in mitigation.ROW})
-        check_levers(checks, "levers %d, %s" % (i, use["model"]), use, typed, page, FILE["model"].run(changes))
+        joint += check_levers(checks, "levers %d, %s" % (i, use["model"]), use, typed, page, FILE["model"].run(changes))
+    checks("a use case without requests still shows what its measures do together", joint >= 10, str(joint))
 
 
 def check_levers(checks, name, use, typed, page, run):
+    """Whether the use case has no requests and yet a change for all measures together."""
     get = lambda lever, key: run["Mitigation", mitigation.cell(lever, key)]
     shown, moves = {}, {}
     for l in page["levers"]:
@@ -302,7 +305,7 @@ def check_levers(checks, name, use, typed, page, run):
     plan, rows = page["plan"], mitigation.PLAN_ROW
     clash = "right_size" in plan and "sparse" in plan
     for key, source, moved in (("energy_month", "energy_month_kwh", "energy"), ("carbon_month", "carbon_kg", "carbon"),
-                               ("water_month", "water_l", "water"), ("energy", "energy_wh", "energy")):
+                               ("water_month", "water_l", "water"), ("energy", "energy_wh", "energy"), ("carbon", "carbon_g_per_request", "carbon")):
         now, after = page["now"][source], page["after"][source]
         got = [run["Mitigation", "%s%d" % (c, rows[key])] for c in "BCD"]
         sized = all(moves[x] or shown[x, moved] == "no change" for x in plan if SETS.get(x) in ("model", "region"))
@@ -325,10 +328,11 @@ def check_levers(checks, name, use, typed, page, run):
     if sum(1 for x in counted if x in SETS) < 2:
         same(checks, name + ": no line for all measures", [""] * 4, together)
     else:
-        moved = run["Mitigation", "D%d" % rows["carbon_month"]]
+        moved = run["Mitigation", "D%d" % rows["carbon"]]
         want = "not calculated" if clash else moved + ", size not known" if moved in ("lower", "higher") else moved
         same(checks, name + ": the line for all measures", ["All these measures together", want], [together[0], together[2]])
         checks(name + ": it says why the effects do not add up", "do not add up" in together[1], together[1])
         checks(name + ": it names two new models", ("Only one new model fits" in together[3]) == clash, together[3])
     texts = {l["id"]: l["text"] for l in page["levers"]}
     same(checks, name + ": settings in the Report", [texts[x] or DASH for x in counted], [run["Report", "B%d" % (W + i)] for i in range(1, len(counted) + 1)])
+    return use["requests"] == 0 and together[2] not in ("", "no change", "not calculated")

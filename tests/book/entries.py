@@ -125,11 +125,13 @@ def own_rows(checks):
 
 
 ERRORS = ("#N/A", "#VALUE!", "#REF!", "#DIV/0!", "#NUM!", "#NAME?", "#NULL!")
+LISTS = ("Inventory", "Usage Log", "Model Database", "Region Factors", "Facility Profiles")
 
 
-def no_errors(checks, name, run):
-    """No cell of the whole workbook shows an error value."""
-    wrong = ["%s row %d column %d" % at for at, x in run.everything().items() if isinstance(x, CellError) or x in ERRORS]
+def no_errors(checks, name, run, but=()):
+    """No cell of the whole workbook shows an error value. `but` names sheets that
+    the change cannot reach, see edges() in cut.py."""
+    wrong = ["%s row %d column %d" % at for at in run.formulas if at[0] not in but for x in (run.value(at),) if isinstance(x, CellError) or x in ERRORS]
     checks(name + ": no cell shows an error", not wrong, "%d cells: %s" % (len(wrong), wrong[:5]))
 
 
@@ -162,6 +164,14 @@ def mistakes(checks):
     whole = dict(region="Home", ci_lo=0, ci=1, ci_hi=2, ewif_lo=0, ewif=0, ewif_hi=0)
     run = model.run({**on_assessment(unknown), **put(Z, Z.last, **whole)})
     same(checks, "a finished region can be the cleanest", [1, "Home"], [get(run, Z, "rank", Z.last), run["Mitigation", mitigation.cell("clean_region", "suggested")]])
+    # A calculated number has more digits than its text. The region must not come out as cleaner than itself.
+    for ci in (500 / 49, 0.7 * 24, 50 / 3, 10.863636363636362):
+        home, twin = (dict(region=x, ci_lo=0, ci=ci, ci_hi=99, ewif_lo=0, ewif=ewif, ewif_hi=99) for x, ewif in (("Home", ci / 3), ("Twin", ci / 2)))
+        run = model.run({**on_assessment(unknown), **put(Z, Z.last, **home), **put(Z, Z.last - 1, **twin)})
+        no_errors(checks, "own regions with %r g/kWh" % ci, run)
+        ranks = [get(run, Z, "rank", r) for r in range(Z.first, Z.last + 1)]
+        same(checks, "own regions with %r g/kWh: their ranks" % ci, [1, 2], [ranks[-1], ranks[-2]])
+        same(checks, "own regions with %r g/kWh: every rank once" % ci, list(range(1, len(REGIONS) + 3)), sorted(x for x in ranks if x != ""))
 
     # Row check OK means that the lookups find the name.
     for name, words in (("My model ", "extra spaces"), (" My model", "extra spaces"), ("My  model", "extra spaces"), ("My*", "Remove * ? ~"), ("a?b", "Remove * ? ~"),
@@ -188,6 +198,19 @@ def mistakes(checks):
         checks("a chosen measure that does not apply is named below the table", "chosen measures are left out. The column Note says why." in note, note)
         checks("and in the Report", any("chosen measures are left out of the plan" in x for x in missing(run)), str(missing(run)))
         checks("the Report asks for the owners", any("have no owner" in x for x in missing(run)), str(missing(run)))
+
+    # While one input is missing, the notes beside the others are whole sentences or blank.
+    whole = put(M, M.last, model="Mine", lo=0.1, e_out=0.2, hi=0.3, tier="T1")
+    usual = dict(GOOD, own_e=0.5, own_tier="T1", tokens_in=100, own_pue=1.2)
+    for what, use, more in [("%s = %r" % (k, v), dict(usual, **{k: v}), {}) for k in ("model", "task", "region", "facility", "requests") for v in (None, "Nobody 1")] + [
+            ("no own values", dict(GOOD, model=None, task=None, region=None, facility=None), {}),
+            ("a model without a tier", dict(GOOD, model="Mine"), {**whole, **put(M, M.last, tier=None)}),
+            ("a model without a tier and an own value", dict(usual, model="Mine"), {**whole, **put(M, M.last, tier=None)})]:
+        run = model.run({**on_assessment(use), **more})
+        for key, r in chain.INPUT_ROWS.items():
+            note = run["Assessment", "F%d" % r]
+            bad = [x for x in (": ,", "is .", "no value", "÷ –", "Tier .", "Reasoning: .", "  ", " ,", " .") if x in str(note or "")]
+            checks("%s: the note beside %s" % (what, key), not bad, "%r in %r" % (bad, note))
 
     # A space more or less does not change what is known.
     spaced = dict(unknown, region=" %s " % GLOBAL, model=" o3")
@@ -264,6 +287,20 @@ def reminders(checks):
         lines = missing(model.run({**on_assessment(dict(ready, name=name)), **row(listed), **more}))
         checks("a use case with %s: the Report %s" % (what, "asks for its row" if said else "does not ask for its row"), any(x.startswith(alone) for x in lines) == said, str(lines))
     checks("the file as it comes asks for no row", not any(x.startswith(alone) for x in missing(model.run())))
+    # A row that is called an example is not in the totals, so the use case is missing from them.
+    for name in ("Example A", "example a"):
+        run = model.run({**on_assessment(dict(ready, name=name)), **on_rows("Inventory", C, first, [dict(GOOD, name="Example A"), dict(GOOD, name="Second")]), mark("chosen"): "Yes"})
+        checks("a use case called %s: the Report asks for its row" % name, any(x.startswith(alone) for x in missing(run)), str(missing(run)))
+
+    # A line must not contradict the one below it.
+    none_chosen, none_there = "No reduction measure is chosen on the sheet Mitigation.", "There is no use case yet. Fill in the sheet Inventory."
+    for what, more, said in (("no measure", {}, True), ("a measure", {mark("chosen"): "Yes"}, False), ("a mark that is no choice", {mark("chosen"): "x"}, False),
+                             ("a measure that does not apply", {mark("chosen", "reasoning_budget"): "Yes"}, False), ("No", {mark("chosen"): "No"}, True)):
+        lines = missing(model.run({**on_assessment(dict(ready, task="Light")), **row("Help desk"), **more}))
+        checks("the Report with %s chosen" % what, (none_chosen in lines) == said, str(lines))
+    for what, rows, said in (("no row", [], True), ("an example", [dict(GOOD, name="Example A")], True), ("a good row", [GOOD], False), ("a row with an unknown model", [dict(GOOD, model="Nobody 1")], False)):
+        lines = missing(model.run(on_rows("Inventory", C, first, rows)))
+        checks("the Report with %s on the Inventory" % what, (none_there in lines) == said, str(lines))
 
     # A mark that is not Yes is no choice, and nobody should find that out from a missing line.
     for word, note in (("x", True), ("Yes", False), ("yes", False), ("No", False), (None, False), (1, True), (" ", True)):

@@ -35,8 +35,8 @@ HEAD, FIRST = 6, 7
 ROW = {lever["id"]: FIRST + i for i, lever in enumerate(LEVERS)}
 LAST = FIRST + len(LEVERS) - 1
 PLAN = LAST + 2
-PLAN_ROW = {key: PLAN + 2 + i for i, key in enumerate(("energy_month", "carbon_month", "water_month", "energy", "grade"))}
-FACTS = PLAN + 9
+PLAN_ROW = {key: PLAN + 2 + i for i, key in enumerate(("energy_month", "carbon_month", "water_month", "energy", "carbon", "grade"))}
+FACTS = PLAN_ROW["grade"] + 3
 FACT_ROW = {lever["id"]: FACTS + 2 + i for i, lever in enumerate(LEVERS)}
 END = FACTS + 1 + len(LEVERS) + 2
 
@@ -52,18 +52,19 @@ NAMES = {"used": "Setting used", "why": "Why it does not apply", "pos": "Row in 
 NAME = re.compile(r"\{([a-z0-9_:]+)(?:\.(low|high))?\}")
 
 
-# Marked, but not part of the plan: the Note says why.
-IDLE = 'COUNTA({0}!$G${1}:$G${2})-COUNTIF({0}!$G${1}:$G${2},"No")-SUM({0}!$Y${1}:$Y${2})'.format(refs.MITIGATION, FIRST, LAST)
-
-
 def cell(lever, key, sheet=False):
     at = "$%s$%d" % (COLUMN[key], ROW[lever])
     return "%s!%s" % (refs.MITIGATION, at) if sheet else at
 
 
 def column(key):
-    """The cells of all measures, for other sheets."""
-    return "{0}!${1}${2}:${1}${3}".format(refs.MITIGATION, COLUMN[key], FIRST, LAST)
+    """The cells of all measures, for other sheets. As inventory.col, it runs from
+    the header to the empty row below."""
+    return "{0}!${1}${2}:${1}${3}".format(refs.MITIGATION, COLUMN[key], HEAD, LAST + 1)
+
+
+# Marked, but not part of the plan: the Note says why. The header is taken off.
+IDLE = '(COUNTA({0})-1-COUNTIF({0},"No")-SUM({1}))'.format(column("chosen"), column("counts"))
 
 
 def fill(template, lever):
@@ -93,7 +94,7 @@ def suggestion(lever):
                 new=new, cls=cls, model=model, own=text("There is no suggestion for a row of your own. Choose a smaller model to compare it with."))
         else:
             why = ('IF({pos}>={yellow},{own},"No sparse model in the "&LOWER({cls})&" class uses less energy than this one.")').format(
-                pos=pos, yellow=MODEL.filled - MODEL.first + 1, cls=cls,
+                pos=pos, yellow=MODEL.own - MODEL.first + 1, cls=cls,
                 own=text("There is no suggestion for a row of your own. Choose a sparse model to compare it with."))
         why = 'IF(%s="",%s,IF(%s,%s,"“"&%s&"” cannot be suggested: the Model Database has no complete row with this name. Correct the row of "&%s&"."))' % (
             new, why, known, why, new, model)
@@ -148,14 +149,20 @@ def narrowing(tier):
     return now, then
 
 
-TYPED = refs.holds_error("{mine}", "{chosen}", "{owner}", "{target}", "{review}")
+TYPED = ("mine", "chosen", "owner", "target", "review")
 MARK = 'IF(OR({chosen}="",{chosen}="Yes",{chosen}="No"),"","Write Yes in the column Chosen, or leave it blank. ")&'
+
+
+def reason(why):
+    """The reason `why` a measure is not used, after what is wrong with the cells of its row."""
+    return 'IF(%s,IF(%s,%s,%s),%s)' % (
+        refs.in_place([("{%s}" % key, "", "%s$%d" % (COLUMN[key], HEAD)) for key in TYPED]),
+        refs.holds_error(*("{%s}" % key for key in TYPED)), text(refs.ERROR_ROW), why, text(refs.CUT_ROW))
 
 
 def templates(lever):
     kind = SETS.get(lever)
     evidence = text(EVIDENCE[next(x["evidence_type"] for x in LEVERS if x["id"] == lever)])
-    broken = text("A cell of this row " + refs.ERROR_HERE)
     # Counted only when nothing speaks against it, so a cell with an error value is not read.
     counts = 'IF({why}<>"",0,IF({chosen}="Yes",1,0))'
     base = {"e_out": "{a:e_out}", "t_out": "{a:tokens_out}", "share": "{a:cache}", "ci": "{a:ci}", "ewif": "{a:ewif}"}
@@ -168,15 +175,15 @@ def templates(lever):
             now, then = narrowing("T1" if lever == "meter" else "T2")
             note = ('"It saves no energy. The bounds would narrow from a factor of "&%s&" to a factor of "&%s&" around the central value. '
                     'This counts every factor, as part 9 of the Assessment does."') % (figures(now), figures(then))
-        return {"why": 'IF(%s,IF(%s,%s,%s),"")' % (ready, TYPED, broken, why),
+        return {"why": 'IF(%s,%s,"")' % (ready, reason(why)),
                 "note": 'IF(%s,IF({why}<>"",{why},%s%s),%s)' % (ready, MARK, note, text("Correct the Assessment first.")),
                 "counts": "IF(%s,%s,0)" % (ready, counts), "evidence": evidence,
                 "text": '""', "energy": text(DASH), "carbon": text(DASH), "water": text(DASH)}
     out = {
         "suggested": "IF(%s,%s,%s)" % (ready, suggested, text(DASH)),
         "used": 'IF(ISERROR({mine}),%s,IF({mine}="",{suggested},{mine}))' % text(DASH),
-        "why": 'IF(%s,IF(%s,%s,IF({mine}="",IF({suggested}=%s,%s,""),%s)),%s)' % (
-            ready, TYPED, broken, text(DASH), why, problem_of(kind), text("Correct the Assessment first.")),
+        "why": 'IF(%s,%s,%s)' % (ready, reason('IF({mine}="",IF({suggested}=%s,%s,""),%s)' % (text(DASH), why, problem_of(kind))),
+                                 text("Correct the Assessment first.")),
         "evidence": evidence,
     }
     if kind in ("model", "region"):
@@ -282,7 +289,7 @@ def _levers(page):
             put(name, "result", CHANGE)
         page.put("G%d" % r, None, "input")
         for name in ("owner", "target"):
-            page.put(cell(key, name).replace("$", ""), None, "optional")
+            page.put(cell(key, name).replace("$", ""), None, "optional", refs.AS_TYPED)
         page.put("J%d" % r, None, "optional", DATE)
         put("note", "note")
         for name in NAMES:
@@ -333,7 +340,8 @@ def _plan(page):
         ("energy_month", "Energy per month (kWh)", a("energy_month_kwh"), "%s*%s" % (e, month), "energy"),
         ("carbon_month", "Carbon per month, location-based (kg CO2e)", a("carbon_kg"), "%s*%s*%s/1000" % (e, month, ci), "carbon"),
         ("water_month", "Water per month (L)", a("water_l"), "(%s/%s*%s+%s*%s)*%s" % (e, a("pue"), a("wue"), e, ewif, month), "water"),
-        ("energy", "Energy per request (Wh)", a("energy_wh"), energy, "energy")]
+        ("energy", "Energy per request (Wh)", a("energy_wh"), energy, "energy"),
+        ("carbon", "Carbon per request, location-based (g CO2e)", a("carbon_g_per_request"), "%s*%s/1000" % (e, ci), "carbon")]
     for key, label, now, then, quantity in rows:
         page.put("A%d" % r[key], label, "label")
         page.put("B%d" % r[key], refs.guarded(a("ok") + "=1", now), "result", NUMBER)
@@ -346,12 +354,12 @@ def _plan(page):
     page.put("C%d" % r["grade"], refs.guarded(usable, refs.grade_of(e, bands)), "grade")
     page.put("D%d" % r["grade"], None, "result")
     page.grades("B%d:C%d" % (r["grade"], r["grade"]))
-    page.digits("B%d:C%d" % (r["energy_month"], r["energy"]))
+    page.digits("B%d:C%d" % (r["energy_month"], r["carbon"]))
     page.merged("E%d" % r["energy_month"], "K%d" % r["grade"], (
         '=IF({idle}=0,"",IF({idle}=1,"1 chosen measure is left out.",{idle}&" chosen measures are left out.")&" The column Note says why. ")&IF({conflict},"Two chosen measures change the model. Only one new model fits into a plan: keep one of the two.",IF(SUM({all})=0,'
         '"No measure is part of the plan yet, so both columns are the same.","The measures are calculated together, so this can be less than the sum of '
         'the single effects."&IF({size},""," The size of one of them is not known, so only the direction is shown.")))').format(
-        conflict=conflict, idle="(%s)" % IDLE, all="$Y$%d:$Y$%d" % (FIRST, LAST), size=size("carbon")), "note")
+        conflict=conflict, idle=IDLE, all=column("counts"), size=size("carbon")), "note")
 
 
 def _facts(page):

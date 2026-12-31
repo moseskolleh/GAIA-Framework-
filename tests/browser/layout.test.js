@@ -35,6 +35,13 @@ const split = selector => Array.from(document.querySelectorAll(selector)).flatMa
   return out;
 });
 
+const broken = (page, selector) => page.evaluate("(" + split + ")(" + JSON.stringify(selector) + ")");
+/* The rows in which a name lies on the figures of the same row. */
+const clash = ([row, name, figures]) => Array.from(document.querySelectorAll(row)).filter(tr => {
+  const lines = q => Array.from(tr.querySelectorAll(q)).filter(n => n.checkVisibility()).flatMap(n => { const r = document.createRange(); r.selectNodeContents(n); return Array.from(r.getClientRects()); }), b = lines(figures);
+  return lines(name).some(x => b.some(y => x.right > y.left + 1 && x.left < y.right - 1 && x.bottom > y.top + 2 && x.top < y.bottom - 2));
+}).map(tr => tr.innerText.slice(0, 40).replace(/\s+/g, " "));
+
 /* The page uses the fonts of the system, so a text takes more room on one
    machine than on another. These are the widest of the usual ones. */
 const WIDE = ':root { --sans: Verdana, "DejaVu Sans", "Bitstream Vera Sans", sans-serif; --serif: "DejaVu Serif", "Bitstream Vera Serif", Georgia, serif; }';
@@ -80,7 +87,7 @@ check("no word and no number of the result is broken on a small phone", { size: 
     // Ten digits, as in the largest entry, may break. Nobody runs a trillion requests a month.
     for (const hash of ["#estimate", linkOf(ENTRIES[0]), linkOf(ENTRIES[2])]) {
       await visit(hash); await settled();
-      assert.deepEqual(await page.evaluate("(" + split + ")('#estimate-result .figures')"), [], hash.slice(0, 90) + " at " + width + " px" + (font && " in a wide font"));
+      assert.deepEqual(await broken(page, "#estimate-result .figures"), [], hash.slice(0, 90) + " at " + width + " px" + (font && " in a wide font"));
     }
   }
 });
@@ -150,6 +157,56 @@ check("a name without a space breaks instead of widening the page", { store: sto
   }
 });
 
+/* The name of an open use case stands in notices and messages too. */
+for (const [size, name] of [["51 letters", "customer_support_summary_assistant_production_eu_v2"], ["120 letters", "x".repeat(120)]]) {
+  check("a name of " + size + " without a space fits in every notice and message", { store: stored([make({ name: "A" }), make({ name, requests: 500000 })]) }, async ({ page, go, press, type, settled, undo, rows }) => {
+    for (const width of [320, 390, 768, 1000]) {
+      await page.setViewportSize({ width, height: 900 }); await go("portfolio"); await press("edit-row2"); await type("requests", width);
+      for (const view of ["estimate", "compare", "act", "report", "portfolio"]) { await go(view); await settled(); assert.deepEqual(await page.evaluate(spill), [], view + " at " + width + " px, open and not saved"); }
+      await go("estimate"); await press("Save changes"); await go("portfolio"); await press("del-row2"); await settled();
+      const box = await page.locator(".toast").evaluate(n => Array.from(n.querySelectorAll("button"), b => b.getBoundingClientRect()).map(r => [r.left >= 0, r.right <= innerWidth, r.width >= 24]));
+      assert.deepEqual(box, [[true, true, true], [true, true, true]], "Undo and Close of the message at " + width + " px"); await undo(); assert.equal((await rows()).length, 2);
+    }
+  });
+}
+
+check("the names of the measures on Act stand beside their figures, whole", { hash: linkOf(ENTRIES[2]) }, async ({ page, go, visit, settled }) => {
+  await go("act");
+  for (const font of ["", WIDE]) {
+    if (font) await page.addStyleTag({ content: font });
+    for (const hash of ["#act", linkOf(make({}))]) {
+      if (hash !== "#act") { await visit(hash); await settled(); await go("act"); }
+      for (const width of [320, 390, 700, 705, 740, 785, 900, 901, 960, 1000, 1024, 1060, 1100, 1160, 1200, 1230, 1264, 1265, 1366, 1920]) {
+        await page.setViewportSize({ width, height: 900 }); await settled(); const where = "at " + width + " px" + (font && " in a wide font");
+        assert.deepEqual([await broken(page, ".lever .take"), await page.evaluate(clash, [".lever", ".take", ".effect"])], [[], []], where);
+      }
+    }
+  }
+});
+
+check("the button with the chosen model shows every name whole", {}, async ({ page, settled }) => {
+  /* Writes one name after the other into the button. */
+  const cut = "(names => { const split = " + split + ", b = document.querySelector('.modelbtn b'), was = b.textContent, out = names.filter(n => { b.textContent = n; return split('.modelbtn b').length > 0; }); b.textContent = was; return out; })(" + JSON.stringify(logic.CURRENT.map(m => m.model)) + ")";
+  for (const font of ["", WIDE]) {
+    if (font) await page.addStyleTag({ content: font });
+    for (const width of [320, 344, 360, 390, 430, 480, 481, 700, 760, 900, 901, 912, 928, 960, 992, 993, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 }); await settled(); assert.deepEqual(await page.evaluate(cut), [], "at " + width + " px" + (font && " in a wide font"));
+      assert.deepEqual(await page.evaluate(clash, [".modelbtn", "b", ".v"]), [], "name and figure at " + width + " px");
+    }
+  }
+});
+
+for (const font of [16, 24, 28]) {
+  check("names and figures keep apart on a small phone with a text size of " + font + " px", { font, size: [320, 800], touch: true, store: stored([make({ name: "Agent", model: "GPT-6 Astra", task: "R", tokens_in: 20000, tokens_out: 40000, requests: 9e8, region: "India" }), make({ name: "Support bot", requests: 420000 }), make({ name: "Meeting notes", requests: 9000 }), make({ name: "Translation", requests: 60000 })]) }, async ({ page, go, settled }) => {
+    for (const width of [320, 344, 360, 390, 430]) {
+      const where = " at " + width + " px"; await page.setViewportSize({ width, height: 800 });
+      await go("portfolio"); await settled(); assert.deepEqual([await broken(page, ".shares .name"), await page.evaluate(clash, [".shares li", ".name", ".v"])], [[], []], "Where the carbon is" + where);
+      await go("models"); await settled(); assert.equal(await page.locator("tr[data-model]").count(), 40);
+      assert.deepEqual(await page.evaluate(clash, ["tr[data-model]", "th b, th small", "td.num b, td.num small"]), [], "the list of models" + where); assert.deepEqual(await broken(page, ".models thead"), [], "the head of the list" + where);
+    }
+  });
+}
+
 check("the notice on Act keeps its distance from the cards", { hash: linkOf(make({ task: "L", tokens_out: 212 })) }, async ({ page, go }) => {
   await go("act");
   const gap = await page.evaluate(() => document.querySelector("#act-body .bench").getBoundingClientRect().top - document.querySelector("#act-body .callout.warn").getBoundingClientRect().bottom);
@@ -173,7 +230,7 @@ for (const [paper, width] of [["A4", 688], ["Letter", 710]]) {
       await visit("#" + view); await page.locator("#view-" + view).waitFor(); await settled();
       const wide = await page.evaluate(room => Array.from(document.querySelectorAll("body *")).filter(n => { const r = n.getBoundingClientRect(); return r.width && r.right > room + 1 && !n.closest("svg, .sr"); }).map(n => n.tagName + "." + n.className + " " + n.innerText.slice(0, 40)).slice(0, 4), width);
       assert.deepEqual(wide, [], view + " is wider than the paper");
-      assert.deepEqual(await page.evaluate(split, "#view-" + view + " :is(th, td, h1, h2, h3, li, p)"), [], view + " breaks these words");
+      assert.deepEqual(await broken(page, "#view-" + view + " :is(th, td, h1, h2, h3, li, p)"), [], view + " breaks these words");
     }
   });
 }
@@ -189,6 +246,14 @@ check("paper keeps the names, leaves out what can only be pressed, and says wher
     assert.equal(await page.locator("main details:not(.menu):not([open]):visible").count(), 0, view + " prints what a detail holds");
     await page.evaluate(() => dispatchEvent(new Event("afterprint")));
   }
+});
+
+check("paper says that the list of models is only a part of it", { hash: "#models" }, async ({ page, press, settled }) => {
+  const part = page.locator("#models-body .onpaper"); assert.ok(await part.isHidden(), "on the screen the button says it");
+  await page.emulateMedia({ media: "print" }); await settled(); assert.ok(await part.isVisible()); assert.equal(await part.innerText(), "These are the first 40 of " + logic.CURRENT.length + " models.");
+  // Chromium repeats the head of a table on every page, but leaves its buttons blank there. As plain text the names of the columns stay.
+  assert.deepEqual(await page.locator(".models thead button").evaluateAll(list => [...new Set(list.map(n => getComputedStyle(n).display))]), ["contents"]); assert.equal(await page.locator(".models tbody .icon:visible").count(), 0, "marks of what can only be pressed");
+  await page.emulateMedia({ media: "screen" }); await press("all-models"); await page.emulateMedia({ media: "print" }); await settled(); assert.equal(await part.count(), 0, "the whole list needs no word");
 });
 
 /* A table that has to stay in one piece moves to the next page, and leaves the

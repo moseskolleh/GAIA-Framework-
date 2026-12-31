@@ -19,7 +19,9 @@
   tr, li, .card.tile, .savings, #estimate-more .card, .document .scroll:not(:has(tr:nth-child(9))) { break-inside: avoid; }
   tbody tr:is(:nth-child(-n + 2), :last-child) { break-before: avoid; }
   h2, h3, .band, .document p:has(+ .scroll) { break-after: avoid; }
-  thead { display: table-header-group; }
+  /* The head is repeated on every page, but Chromium leaves out the buttons in it. */
+  thead { display: table-header-group; } thead .sort { display: contents; }
+  .models :is(thead th:not([aria-sort]), tbody) .icon { display: none; }
   .scroll { overflow: visible; }
   table, .models, .matrix, td small, th small { min-width: 0; font-size: 8.5pt; }
   th, td { padding: 4px 6px; }

@@ -31,7 +31,7 @@ _BLOCKS = [
     ("change", None, ["d_energy", "d_carbon", "d_water", "d_e_month", "d_c_month", "d_w_month", "overlap"]),
     ("notes", None, ["note_1", "note_2", "note_3", "note_4"]),
     ("working", None, ["on", "pos_model", "pos_region", "pos_facility", "pos_task", "tier", "kind", "openness", "reasoning",
-                       "ctx", "adder", "same_model", "comparable", "open_region", "open_water", "same_place", "same_water"]),
+                       "ctx", "adder", "same_model", "comparable", "open_region", "open_water", "same_place", "same_water", "moved"]),
 ]
 _r = 26
 for _name, _, _keys in _BLOCKS:
@@ -89,7 +89,8 @@ def templates(option):
     facility_start = place("%s&%s" % (on_assessment("own_pue"), on_assessment("own_wue")), "facility") if first else one("facility_name")
     typed = lambda cell_, otherwise: "IF(ISERROR(%s),%s,%s)" % (cell_, text(DASH), otherwise)
     out = {
-        "on": "1" if first else "IF(COUNTA(%s)>0,1,0)" % ",".join("{%s}" % k for k in OWN),
+        "moved": "IF(%s,0,1)" % refs.in_place([("{%s}" % k, "$A$%d" % row, "$%s$%d" % (COLUMNS[option][0], min(OWN.values()) - 1)) for k, row in OWN.items()]),
+        "on": "1" if first else "IF({moved}=1,1,IF(COUNTA(%s)>0,1,0))" % ",".join("{%s}" % k for k in OWN),
         "pos_model": lines.POSITIONS["pos_model"], "pos_region": lines.POSITIONS["pos_region"],
         "pos_facility": lines.POSITIONS["pos_facility"],
         "pos_task": refs.locate("{task_name}", TASK.col("name"), TASK.col("code")),
@@ -162,15 +163,20 @@ def kind_words(cell_):
 def status(option):
     """OK, Not used, or the first problem of an option in words."""
     a, _, b = COLUMNS[option]
+    # From the header to the locked row below, as inventory.col.
+    area = lambda x, rows, y: "$%s$%d:$%s$%d" % (x, min(rows.values()) - 1, y, max(rows.values()) + 1)
     tests = [("{a:ok}=0", '"Correct the Assessment first: "&{a:first_problem}'),
-             (refs.holds_error("$B$%d:$D$%d" % (min(SHARED.values()), max(SHARED.values()))), text("A cell of the shared workload " + refs.ERROR_HERE)),
+             ("NOT(%s)" % refs.in_place([("$B$%d" % r, "$A$%d" % r, "$B$%d" % (min(SHARED.values()) - 1)) for r in SHARED.values()]),
+              text("Cells of the shared workload " + refs.CUT_HERE)),
+             (refs.holds_error(area("B", SHARED, "D")), text("A cell of the shared workload " + refs.ERROR_HERE)),
              ("%s=0" % refs.locate("{u:task}", TASK.col("name"), TASK.col("code")), text("The shared task class is not in the list. Choose one from the list."))]
     for key, message in (("tokens_in", "Check the shared input tokens: a number, 0 or more."), ("tokens_out", "Check the shared output tokens: a number, 1 or more."),
                          ("requests", "Check the shared requests per month: a number, 0 or more.")):
         tests.append(('AND({s:%s}<>"",NOT(%s))' % (key, refs.is_number("{s:%s}" % key, *LIMITS[key][:2])), text(message)))
     if option > 1:
         tests.append(('{1:status}<>"OK"', text("Correct option 1 first.")))
-    tests += [(refs.holds_error("$%s$%d:$%s$%d" % (a, min(OWN.values()), b, max(OWN.values()))), text("A cell of this option " + refs.ERROR_HERE)),
+    tests += [("{moved}=1", text("Cells of this option " + refs.CUT_HERE)),
+              (refs.holds_error(area(a, OWN, b)), text("A cell of this option " + refs.ERROR_HERE)),
               ('AND({model}<>"",{pos_model}=0)', lines.missing("model", "", "is not in the Model Database. Choose one from the list.")),
               ('AND({model}<>"",%s<>"OK")' % 'IF({pos_model}=0,"",%s)' % lines.look(MODEL, "check", "pos_model"),
                text(lines.UNFINISHED % ("model", refs.MODELS))),
@@ -331,7 +337,7 @@ def _options(page):
     for o in OPTIONS:
         page.merged("%s13" % COLUMNS[o][0], "%s13" % COLUMNS[o][2], "Option %d" % o, "head_mid")
     page.put(NOTE + "13", "Blank means", "head")
-    rows = [("title", "Name of the option", None, "Only a label."),
+    rows = [("title", "Name of the option", refs.AS_TYPED, "Only a label."),
             ("model", "Model", None, "Option 1: the energy figure of the Assessment. Others: as option 1."),
             ("region", "Region", None, "Option 1: the grid values of the Assessment. Others: as option 1."),
             ("facility", "Data centre", None, "Option 1: PUE and WUE of the Assessment. Others: as option 1."),
@@ -350,7 +356,7 @@ def _options(page):
         page.fit(r, [(note, WIDTHS[-1])], least=18, size=10)
         for o in OPTIONS:
             a, _, b = COLUMNS[o]
-            kind = ("input" if key in ("model", "region", "facility") else "optional") + ("_num" if fmt else "")
+            kind = ("input" if key in ("model", "region", "facility") else "optional") + ("_num" if fmt and key != "title" else "")
             page.merged("%s%d" % (a, r), "%s%d" % (b, r), start[o].get(key), kind, fmt)
             ref = "%s%d" % (a, r)
             if key == "model":
@@ -464,10 +470,11 @@ def _working(page):
              "openness": "Weights", "reasoning": "Reasoning", "ctx": "Context window", "adder": "Embodied share",
              "same_model": "Same model as option 1", "comparable": "The energy figures can be compared",
              "open_region": "Carbon intensity is not known", "open_water": "Off-site water is not known",
-             "same_place": "Both carbon intensities known, or neither", "same_water": "Both water factors known, or neither"}
+             "same_place": "Both carbon intensities known, or neither", "same_water": "Both water factors known, or neither",
+             "moved": "Cells cut or dragged (1 = yes)"}
     for o in OPTIONS:
         made = templates(o)
         for key, label in names.items():
             page.put("A%d" % ROW[key], label, "working")
             page.ws["A%d" % ROW[key]].alignment = page.ws["A%d" % ROW["on"]].alignment.copy(horizontal="left")
-            _put(page, o, key, "working", "General", made, plain=key in ("on", "pos_model", "pos_region", "pos_facility", "pos_task"))
+            _put(page, o, key, "working", "General", made, plain=key in ("on", "pos_model", "pos_region", "pos_facility", "pos_task", "moved"))

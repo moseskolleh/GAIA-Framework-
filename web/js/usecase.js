@@ -287,14 +287,15 @@ const sameUse = (a, b) => encodeUseCase(a) === encodeUseCase(b);
 /* Some programs write &amp; for & or encode a link once more. A whole link has
    neither: every & in a text of it is %26, and its = stand as they are. What was
    encoded twice is a proper link after one step back. A link with the name
-   "90%faster" is not. The end does not count, because it may be cut off. */
+   "90%faster" is not, and none has a space as + in one place and as %20 in
+   another. The end does not count, because it may be cut off. */
 function repairLink(text) {
   const t = text.replace(/&amp;/g, "&"), all = t.indexOf("=") < 0;
   if (all ? !/%3D/i.test(t) : !/%25[0-9a-f]{2}/i.test(t) || /%(?!25)[0-9a-f]{2}/i.test(t)) return t;
   let once = t;
   try { once = decodeURIComponent(t.replace(/%(2(5[0-9a-f]?)?|[0-9a-f])?$/i, "")); } catch (e) { return t; }
   const inner = once.replace(/^[^=&]*&/, "").replace(/&[^&]*$/, "");
-  return all || new URLSearchParams(inner).toString() === inner.replace(/%20/g, "+") ? once : t;
+  return all || new URLSearchParams(inner).toString() === (inner.indexOf("+") < 0 ? inner.replace(/%20/g, "+") : inner) ? once : t;
 }
 
 /* Returns { use, notices }. A value that no longer exists is replaced by the
@@ -308,7 +309,7 @@ function decodeUseCase(text) {
   // Every link of GAIA names a model and ends in the version, or in 2.2 in the
   // answers. What only newer links hold tells the two apart when the end is cut off.
   const newer = made || Array.from(p.keys()).some(k => /^(n|d|u|po|o[elhtnsc]|pue|wue|ci|ew|rn|e[123]|x\w+|rv|ow)$/.test(k));
-  if (p.has("m") && !made && (newer || !fr)) notices.push("The end of this link is missing. A message may have cut it off. What is missing has its usual starting value.");
+  if ((p.has("m") || p.has("n")) && !made && (newer || !fr)) notices.push("The end of this link is missing. A message may have cut it off. What is missing has its usual starting value.");
   const take = (k, field) => { if (p.get(k) || p.has(k) && field in EMPTY_MEANS_EMPTY) raw[field] = p.get(k); };
   take("n", "name"); take("t", "task"); take("m", "model"); take("f", "facility"); take("r", "region");
   take("ti", "tokens_in"); take("to", "tokens_out"); take("q", "requests"); take("d", "deployment");
@@ -354,6 +355,8 @@ function decodeUseCase(text) {
 const EMPTY_MEANS_EMPTY = { model: 1, tokens_in: 1, tokens_out: 1, requests: 1, adder: 1, cache: 1 };
 /* 0.236 stays 0.236 on the way to 23.6% and back. */
 const tidy = x => Number(x.toPrecision(12));
+/* The start of a text, without half an emoji at its end. */
+const startOf = (text, max) => text.slice(0, max).replace(/[\uD800-\uDBFF]$/, "");
 
 /* A use case from a link, a file or storage. Unknown fields are dropped and
    missing ones take the default. A wrong value stays and shows up in
@@ -361,7 +364,7 @@ const tidy = x => Number(x.toPrecision(12));
 function cleanUseCase(raw) {
   if (!raw || typeof raw !== "object") return null;
   const u = blankUseCase();
-  const str = (v, max) => typeof v === "string" ? v.slice(0, max) : "";
+  const str = (v, max) => typeof v === "string" ? startOf(v, max) : "";
   const num = v => v === "" || (typeof v !== "string" && typeof v !== "number") ? null : isFinite(Number(v)) ? Number(v) : null;
   u.name = str(raw.name, 120);
   if (TASK_ROW[raw.task]) {

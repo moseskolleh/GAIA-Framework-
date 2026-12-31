@@ -65,7 +65,7 @@ const twins = (box, node) => ["data-key", "data-twin"].flatMap(name => {
 });
 /* Whoever uses the keyboard has to see the focus. After a click nothing jumps. */
 function giveFocus(node) {
-  if (/^H\d$/.test(node.tagName)) node.tabIndex = -1;
+  if (/^(H\d|P)$/.test(node.tagName)) node.tabIndex = -1;
   node.focus({ preventScroll: true });
   if (node.matches(":focus-visible")) node.scrollIntoView({ block: "nearest" });
 }
@@ -193,8 +193,15 @@ function sheet(title, o) {
   const opt = o || {}, id = "sheet-" + (++sheets), box = h("dialog.sheet" + (opt.wide ? ".wide" : ""), { "aria-labelledby": id }), body = h("div.sheet-body"), foot = h("div.sheet-foot");
   const from = document.activeElement;
   add(box, [h("div.sheet-head", null, h("h2", { id, tabindex: "-1" }, title), h("button.iconbtn", { type: "button", "aria-label": "Close", onclick: () => box.close() }, icon("close"))), body, messages(), foot]);
-  box.addEventListener("close", () => { if (box.querySelector(".toast")) endToast(); box.remove(); focusAgain([from]); });
-  if (!opt.firm) box.addEventListener("mousedown", ev => { if (ev.target === box) box.close(); });
+  box.addEventListener("close", () => {
+    if (box.querySelector(".toast")) endToast();
+    box.remove();
+    // Back closes a dialog too, and has given the focus to another place by now.
+    const on = document.activeElement;
+    if (on === from || on === document.body) focusAgain([from]);
+  });
+  // In a low window the scroll bar of the sheet belongs to the box as well.
+  if (!opt.firm) box.addEventListener("mousedown", ev => { const r = box.getBoundingClientRect(), x = ev.clientX, y = ev.clientY; if (ev.target === box && (x < r.left || x > r.right || y < r.top || y > r.bottom)) box.close(); });
   document.body.appendChild(box);
   box.showModal();
   return { box, body, foot, close: () => box.close() };

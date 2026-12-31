@@ -16,6 +16,7 @@ const { after, test } = require("node:test");
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright");
@@ -30,7 +31,8 @@ const ROWS = "gaia.portfolio.v3";
 
 const browsers = {};
 const launched = font => browsers[font] = browsers[font] || chromium.launch({ args: ["--blink-settings=defaultFontSize=" + font] });
-after(async () => { for (const b of Object.values(browsers)) await (await b).close(); });
+const folders = [];
+after(async () => { for (const b of Object.values(browsers)) await (await b).close(); folders.forEach(f => fs.rmSync(f, { recursive: true })); });
 
 /* o: hash, size, dark, locale, store { key: value }, script (runs before the
    page), motion, forced, touch, font (text size set in the browser, in px),
@@ -96,6 +98,13 @@ async function openTab(context, o) {
   tab.notice = async () => (await tab.notices()).join(" ");
   tab.rows = async () => ((await tab.stored(ROWS)) || { rows: [] }).rows.map(r => r.use);
   tab.menu = async (key, item) => { await page.locator('details[data-key="' + key + '"] > summary').click(); await page.locator('details[data-key="' + key + '"]').getByRole("button", { name: item, exact: true }).click(); };
+  /* Chooses a file from the disk, as a person does. To send its content through the
+     connection to the browser takes seconds for a large file on a busy machine. */
+  tab.pick = async (name, data) => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "gaia-")), file = path.join(folder, name);
+    folders.push(folder); fs.writeFileSync(file, data);
+    await page.locator("#import-file").setInputFiles(file);
+  };
   tab.download = async action => {
     const [file] = await Promise.all([page.waitForEvent("download"), action()]), name = file.suggestedFilename();
     return { name, text: fs.readFileSync(await file.path(), "utf-8") };

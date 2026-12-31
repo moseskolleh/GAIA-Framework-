@@ -55,13 +55,17 @@ def page_data(loaded=None):
 PIECE = re.compile(r"(?<=[.:]) (?=\S)")
 
 
+def compact(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
 def pack(data):
     """The page data without its repetition: tables as { cols, texts, rows }.
 
-    A text column whose values repeat becomes a list of its distinct texts and
-    a position per row. A text itself becomes a list where some of its sentences
-    stand in other texts too: a number is the place of such a sentence in
-    "pieces". unpack() in web/js/data.js reverses both.
+    A column whose values repeat becomes a list of its distinct values and a
+    position per row, where that is shorter. A text itself becomes a list where
+    some of its sentences stand in other texts too: a number is the place of
+    such a sentence in "pieces". unpack() in web/js/data.js reverses both.
     """
     out = {"plain": {}, "tables": {}}
     for name, rows in data.items():
@@ -69,17 +73,19 @@ def pack(data):
                 and all(r.keys() == rows[0].keys() for r in rows)):
             out["plain"][name] = rows
             continue
-        cols, texts = list(rows[0]), {}
-        for c in cols:
+        texts, columns = {}, []
+        for c in rows[0]:
             values = [r[c] for r in rows]
-            if all(isinstance(v, str) for v in values):
-                distinct = list(dict.fromkeys(values))
-                if sum(map(len, distinct)) + 6 * len(rows) < sum(map(len, values)):
-                    texts[c] = distinct
-        at = {c: {v: i for i, v in enumerate(texts[c])} for c in texts}
-        out["tables"][name] = {"cols": cols, "texts": texts, "rows": [
-            [at[c][r[c]] if c in at else r[c] for c in cols] for r in rows]}
-    lists = [t for table in out["tables"].values() for t in table["texts"].values()]
+            # By the written value: 1 and true are equal in Python, not here.
+            distinct = {compact(v): v for v in values}
+            at = {v: i for i, v in enumerate(distinct)}
+            places, listed = [at[compact(v)] for v in values], list(distinct.values())
+            # A list in "texts" is a text in pieces, so a value that is a list stays in its row.
+            if len(compact(places)) + len(compact({c: listed})) < len(compact(values)) and not any(isinstance(v, list) for v in listed):
+                texts[c], values = listed, places
+            columns.append(values)
+        out["tables"][name] = {"cols": list(rows[0]), "texts": texts, "rows": [list(cells) for cells in zip(*columns)]}
+    lists = [t for table in out["tables"].values() for t in table["texts"].values() if all(isinstance(v, str) for v in t)]
     often = Counter(p for texts in lists for text in texts for p in PIECE.split(text))
     pieces = out["pieces"] = [p for p, n in often.items() if n > 1 and len(p) > 12]
     place = {p: i for i, p in enumerate(pieces)}
@@ -168,7 +174,7 @@ def build():
 
     parts = modules()
     # "</script>" or "<!--" inside a string would end or change the inline block.
-    blob = json.dumps(pack(data), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    blob = compact(pack(data)).replace("<", "\\u003c")
     app = "\n".join(read("js", name + ".js") for name in parts["logic"] + parts["view"])
     small = squeeze_script(app)
     if "`" in app or re.search(r"</script|<!--", app + small, re.I):

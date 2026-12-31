@@ -142,6 +142,37 @@ for (const [name, script] of [["blocked", BLOCKED], ["full", FULL]]) {
   });
 }
 
+/* The address has room for a portfolio of so many characters. The other pages of the same address fill the rest. */
+const ROOM = most => "(" + (max => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === "gaia.portfolio.v3" && v.length > max) throw new DOMException("full", "QuotaExceededError"); set.call(this, k, v); }; }) + ")(" + most + ")";
+const SHORT = [make({ name: "First" }), make({ name: "From two" })], LONG = make({ name: "Long", evidence: ["a", "b", "c"].map(x => x.repeat(400)) });
+check("what a second tab stores is not lost when the first one had no room", { store: stored(SHORT.slice(0, 1)), script: ROOM(JSON.stringify(stored(SHORT)[ROWS]).length + 400) }, async one => {
+  const two = await one.another(), list = async tab => (await seen(tab)).sort(), warned = tab => tab.page.locator("#portfolio-body .callout.warn").count();
+  await one.visit(linkOf(LONG)); await one.soon(async () => assert.equal(await one.value("name"), "Long")); await one.press("Add to portfolio"); await one.go("portfolio");
+  assert.deepEqual([await names(one), await list(one), await warned(one)], [["First"], ["First", "Long"], 1], "the first tab goes on with what it could not store");
+  await add(two, "From two"); assert.deepEqual(await names(two), ["First", "From two"]);
+  await one.soon(async () => assert.deepEqual(await list(one), ["First", "From two", "Long"], "it shows what the other tab has stored since"));
+  await one.press("copy-row1"); assert.deepEqual([await names(one), await list(one)], [["First", "From two"], ["First", "First (2)", "From two", "Long"]], "and keeps it with the next step");
+  await two.go("portfolio"); await two.press("del-row1"); await one.soon(async () => assert.deepEqual(await list(one), ["First (2)", "From two", "Long"], "a row that the other tab has deleted is gone here too"));
+  await one.page.locator('[aria-label="Delete First (2)"]').click(); await one.page.locator('[aria-label="Delete Long"]').click();
+  assert.deepEqual([await names(one), await list(one), await warned(one)], [["From two"], ["From two"], 0], "with room again both tabs hold the same");
+  await two.soon(async () => assert.deepEqual(await list(two), ["From two"]));
+});
+
+check("a portfolio that cannot be read is gone for good once it is removed", { store: { [ROWS]: "{broken" }, hash: "#portfolio" }, async tab => {
+  const { press, page, reload } = tab, notes = () => page.locator("#portfolio-body .callout").count();
+  assert.equal(await notes(), 1); await press("Remove it"); assert.equal(await notes(), 0); await reload(); assert.equal(await notes(), 0, "after a reload");
+  await add(tab, "New"); await tab.go("portfolio"); assert.deepEqual([await names(tab), await notes()], [["New"], 0]);
+  // With rows beside it only the note goes.
+  await page.evaluate(k => { localStorage.setItem(k, "{broken"); }, ROWS); await reload(); await add(tab, "Next"); await tab.go("portfolio"); assert.equal(await notes(), 1);
+  await press("Remove it"); await reload(); assert.deepEqual([await names(tab), await notes()], [["Next"], 0]);
+});
+
+check("an empty portfolio does not ask for an export because nothing can be stored", { script: BLOCKED, hash: "#portfolio" }, async tab => {
+  const notes = () => tab.page.locator("#portfolio-body .callout").count();
+  assert.equal(await notes(), 0, "on the first visit"); await add(tab, "Bot"); await tab.go("portfolio"); assert.equal(await notes(), 1);
+  await tab.menu("all", "Delete all"); assert.deepEqual([await tab.toast(), await notes()], ["Deleted 1 use case.", 0]);
+});
+
 check("what is stored is what the person entered and nothing else", {}, async tab => {
   await add(tab, "One"); await tab.go("report"); await tab.type("meta-title", "T"); await tab.go("compare"); await tab.press("tip-copy");
   const keys = await tab.page.evaluate(() => Object.keys(localStorage).sort());

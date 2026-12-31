@@ -71,14 +71,21 @@ def places_known():
 
 def no_errors(cells):
     """The first test of a row: (test that is TRUE for a problem, message)."""
-    return refs.holds_error(cells), text("A cell of this row " + refs.ERROR_HERE)
+    return refs.holds_error(cells), text(refs.ERROR_ROW)
+
+
+def moved(inputs, columns, head):
+    """1 when a cell of the row was cut or dragged. `inputs` is the list of the
+    sheet, `columns` gives the letters, and the header stands in row `head`."""
+    return "IF(%s,0,1)" % refs.in_place([("{%s}" % key, "", "%s$%d" % (columns[key], head)) for key, *_ in inputs])
 
 
 def left_out(status, model):
     """The number of rows that a total does not hold, without the examples. A row
     inserted by hand has no formulas, so it has a model and no status. The model is
-    what the user typed, so it is only asked whether something stands there."""
-    return 'SUMPRODUCT(({0}<>"OK")*(LEFT({0},7)<>"Example")*((({0}<>"")+(1-ISBLANK({1})))>0))'.format(status, model)
+    what the user typed, so it is only asked whether something stands there. The
+    ranges begin at the header, which is the one that is taken off."""
+    return 'SUMPRODUCT(({0}<>"OK")*(LEFT({0},7)<>"Example")*((({0}<>"")+(1-ISBLANK({1})))>0))-1'.format(status, model)
 
 
 def without_status(status, model):
@@ -109,11 +116,12 @@ def answers():
 
 
 def first_problem(tests, filled):
-    """The first problem in words, OK, or nothing for an empty row."""
+    """The first problem in words, OK, or nothing for an empty row. A row whose
+    cells were cut cannot tell whether it is empty, so this comes first."""
     out = '"OK"'
     for test, message in reversed(tests):
         out = "IF(%s,%s,%s)" % (test, message, out)
-    return 'IF(%s,%s,"")' % (filled, out)
+    return 'IF({moved}=1,%s,IF(%s,%s,""))' % (text(refs.CUT_ROW), filled, out)
 
 
 # --------------------------------------------------------------- the equations

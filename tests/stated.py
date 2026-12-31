@@ -9,6 +9,7 @@ names every sentence that has to follow it. Whoever words one of these sentences
 anew does it here as well.
 """
 
+import csv
 import json
 import os
 import re
@@ -22,6 +23,8 @@ SENTENCES = {
         "{all} models from {providers} providers, {open} of them open-weight. {now} are current.",
         "{t4_now} of the {now} current models are modelled (T4), and {t2_now} rest on a figure of their provider.",
         "{derived} values are derived from active parameters and record this as",
+        "The other {anchored} T4 values are placeholders, set by capability class,",
+        "For {dry} of the {regions} regions the off-site water factor has no recorded source,",
     ],
     "COMPARISON.md": [
         "({open} of {all} rows; {derived} values derived from active parameters)",
@@ -51,7 +54,11 @@ SENTENCES = {
         "DeepSeek-R1, stands {r1_times} times above the derived value of DeepSeek-V3.2 with the same number of active "
         "parameters, and the bounds of the two do not overlap (§4.5). The conflict is not resolved. {sparse} of the "
         "{derived_now} current derived rows are mixtures of experts.",
+        "holds {grids} regions and the global average,",
+        "These sources are recorded for {wet:word} rows of the region table, Global average and United States. For the "
+        "off-site water factor of the other {dry} of {regions} regions no source is recorded,",
         "The off-site water factor has no recorded source for {dry} of {regions} regions.",
+        "and {always} of the current models always reason.",
         "In {repeated} of the {all} model rows the vintage repeats the release date of the model,",
     ],
     "ROADMAP.md": [
@@ -62,6 +69,9 @@ SENTENCES = {
         "Median uncertainty interval of current rows (high ÷ low) | ×{median:.1f}, meaning",
         "2024 data for all {regions} regions.",
         "The source of the off-site water factor is recorded for {wet} of the {regions}.",
+        "All {regions} regions get the note.",
+        "For {dry} of the {regions} present regions the source of the off-site water factor is missing as well.",
+        "The {regions} regions include no African country and only one Latin American one,",
         "The {constants} constants stand in data/constants.csv.",
         "Each run compares them on {vectors} published vectors",
         "The {open_now} current open-weight rows can then move from",
@@ -80,6 +90,7 @@ SENTENCES = {
         "In {repeated} of {all} rows it repeats the release date of the model,",
         "All {t3} rows with a benchmark are legacy.",
         "{sources} different entries cover {all} rows, and none is a URL.",
+        "{open_windows} context windows and {open_counts} parameter counts are still open.",
         "The same hardware therefore gets {india:.1f} times more embodied carbon in India than in Sweden.",
         "Current rows that are not T4 | 2 of 118 (2%) | {not_t4} of {now} ({not_t4_share:.0%}) |",
         "Current open-weight rows with a benchmark or accepted receipts (T3) | 0 of 76 | {open_t3} of {open_now} |",
@@ -112,6 +123,15 @@ class Rows(dict):
     def __missing__(self, name):
         raise SystemExit("tests/stated.py: a document speaks of %r, and data/ has no such row any more. "
                          "Word that sentence anew, there and here." % name)
+
+
+def open_lines(*fields):
+    """The lines in evidence/ on these columns that wait for a person."""
+    folder, found = os.path.join(ROOT, "evidence"), 0
+    for name in sorted(f for f in os.listdir(folder) if f.endswith(".csv")):
+        with open(os.path.join(folder, name), encoding="utf-8", newline="") as f:
+            found += sum(line["state"] == "open" and line["field"] in fields for line in csv.DictReader(f))
+    return found
 
 
 def values():
@@ -167,7 +187,8 @@ def values():
         "l70": l70["e_out"], "l70_formula": formula(l70), "l8": l8["e_out"], "l8_formula": formula(l8),
         "grade_a": letters.count("A"), "grade_b": letters.count("B"),
         "reach": count(lambda m: len(reached(m)) > 1, now),
-        "wet": sum(bool(r["ewif_source"]) for r in region.values()),
+        "open_windows": open_lines("context_window"), "open_counts": open_lines("params_total_b", "params_active_b"),
+        "grids": len(region) - 1, "wet": sum(bool(r["ewif_source"]) for r in region.values()),
         "dry": sum(not r["ewif_source"] for r in region.values()),
         "median": statistics.median(m["hi"] / m["lo"] for m in now),
         "terra": first["energy_wh"], "terra_grade": first["grade"],
@@ -191,6 +212,9 @@ def values():
          all(m["openness"] == ("open" if m["derived"] else "closed") for m in rows if m["derived"] or m["anchored"]), ""),
         ("FRAMEWORK.md §4.5: the bounds of DeepSeek-R1 and DeepSeek-V3.2 do not overlap", r1["lo"] > v3["hi"], ""),
         ("COMPARISON.md: no row names a URL", not count(lambda m: "http" in m["source"]), ""),
+        ("FRAMEWORK.md and ROADMAP.md: the grid factors are of 2024", {r["vintage"] for r in region.values()} == {"2024"}, ""),
+        ("FRAMEWORK.md §4.4: the water factor has a source for Global average and United States",
+         {r["region"] for r in region.values() if r["ewif_source"]} == {"Global average", "United States"}, ""),
     ]
     return {name: Number(value) for name, value in said.items()}, claims
 

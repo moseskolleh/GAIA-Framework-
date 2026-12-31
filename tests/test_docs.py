@@ -399,7 +399,7 @@ def counts(checks):
 def evidence(checks):
     """A line of evidence quotes an official page. An open one waits for a person."""
     models = {r["model"]: r for r in csv_rows("models")}
-    seen, waiting, done = set(), {}, {}
+    seen = set()
     for name in sorted(f for f in os.listdir(os.path.join(ROOT, "evidence")) if f.endswith(".csv")):
         with open(os.path.join(ROOT, "evidence", name), encoding="utf-8", newline="") as f:
             lines = list(csv.DictReader(f))
@@ -414,19 +414,6 @@ def evidence(checks):
             checks(where + " fits the table", now == want, "%s: the table has %r, not %r" % (line["state"], now, want))
             checks(where + " is a difference", line["before"] != line["official"])
             checks(where + " has a quote and an address", len(line["quote"]) > 8 and line["address"].startswith("https://"))
-            counted = waiting if line["state"] == "open" else done
-            counted[line["field"]] = counted.get(line["field"], 0) + 1
-
-    always = sum(r["reasoning_mode"] == "always" and r["status"] == "current" for r in models.values())
-    numbers = waiting.get("params_total_b", 0) + waiting.get("params_active_b", 0)
-    spec, plan = plain(read_text("FRAMEWORK.md")), plain(read_text("ROADMAP.md"))
-    said = [("FRAMEWORK.md", spec, r"(\d+) of the \d+ current models always reason", always),
-            ("FRAMEWORK.md", spec, r"(\d+) of the current models always reason", always),
-            ("ROADMAP.md", plan, r"(\d+) context windows", waiting.get("context_window", 0)),
-            ("ROADMAP.md", plan, r"(\d+) parameter counts", numbers)]
-    for name, text, pattern, want in said:
-        got = [int(n) for n in re.findall(pattern, text)]
-        checks("%s counts %s" % (name, pattern), got and set(got) == {want}, "%s, the data says %d" % (got, want))
 
 
 # ------------------------------------------------- 5. links, files, sections

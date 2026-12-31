@@ -31,11 +31,13 @@ check("every model that always reasons brings its own class when the counts are 
   }
 });
 
-check("a text field that is full says so", {}, async tab => {
-  const note = '#estimate-form .field:has([data-key="name"]) .hint[role=status]', hint = () => tab.page.locator(note);
-  await tab.type("name", "x".repeat(119)); assert.ok(await hint().isHidden());
+check("a text field that is full says so, in a place that was there before", {}, async tab => {
+  // A screen reader stays silent when the place and its text arrive together.
+  const place = tab.page.locator('#estimate-form .field:has([data-key="name"]) [role=status]'), live = () => place.evaluate(n => { const c = getComputedStyle(n); return [n.dataset.first, c.display !== "none" && c.visibility === "visible", n.textContent]; });
+  await tab.type("name", "x".repeat(119)); await place.evaluate(n => { n.dataset.first = "yes"; }); assert.deepEqual(await live(), ["yes", true, ""]);
   await tab.at("name").press("End"); await tab.page.keyboard.insertText("yz"); assert.equal(await tab.value("name"), "x".repeat(119) + "y", "the browser cuts the rest");
-  assert.equal(await tab.text(note), "This field holds up to 120 characters."); await tab.type("name", "Bot"); assert.ok(await hint().isHidden());
+  assert.deepEqual(await live(), ["yes", true, "This field holds up to 120 characters."]); assert.ok((await place.boundingBox()).width > 100, "and everybody can read it");
+  await tab.type("name", "Bot"); assert.deepEqual(await live(), ["yes", true, ""]);
 });
 
 check("Undo takes the model and the class back", {}, async tab => {
@@ -233,6 +235,14 @@ check("the three questions set the flag and the guidance, and keep the evidence"
   await at("fit-" + ids[0] + "-false").check(); says(await fit(), /F2\+, two or more questions failed /);
   assert.equal(await tab.value("evidence-" + ids[0]), "Ticket 12, reviewed", "the evidence is not thrown away with the answer");
   await press("Add to portfolio"); assert.deepEqual((await tab.rows()).map(u => [u.frugality, u.evidence]), [[[false, false, true], ["Ticket 12, reviewed", "", ""]]]);
+});
+
+check("the evidence can be written anew after the answer has changed", {}, async tab => {
+  const { at, focused, page, press, settled } = tab, id = D.frugality[0].id, field = "evidence-" + id;
+  await at("fit-" + id + "-true").check(); await tab.type(field, "Ticket 12"); await at("fit-" + id + "-false").check(); assert.ok(await at(field).isVisible());
+  await at(field).focus(); await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.press("Backspace"); await settled(); assert.equal(await focused(), field, "the empty field stays while a person is in it");
+  await page.keyboard.type("Ticket 13"); assert.equal(await tab.value(field), "Ticket 13"); await press("Add to portfolio"); assert.equal((await tab.rows())[0].evidence[0], "Ticket 13");
+  await tab.type(field, ""); await at("name").focus(); await tab.type("name", "Bot"); await tab.soon(async () => assert.ok(await at(field).isHidden(), "it leaves once nobody is in it"));
 });
 
 check("the number of requests can come from the number of people", {}, async tab => {

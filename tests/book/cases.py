@@ -152,6 +152,12 @@ def assessments(checks, part, parts):
             r = FILE["model"].run(on_assessment(use))
             check_assessment(checks, "on the limit of grade %s in %s, PUE %s" % (k.upper(), g["name"], pue), use, r)
             same(checks, "the limit of grade %s in %s belongs to it, PUE %s" % (k.upper(), g["name"], pue), k.upper(), r["Assessment", "B%d" % assessment.RESULT_ROWS["grade"]])
+    # The allowance of the three engines is the same: gaia.engine.ALLOWANCE.
+    for i, (g, (k, worse), (factor, on)) in enumerate(itertools.product(tables.grading(), zip("abcd", "BCDE"), ((1 + 5e-13, True), (1 + 3e-12, False)))):
+        if i % parts == part:
+            use = dict(GOOD, task=g["name"], own_e=g[k] * factor, own_tier="T1", own_pue=1, own_wue=1, tokens_in=0, tokens_out=1000)
+            same(checks, "%s, the limit of grade %s times %r" % (g["name"], k.upper(), factor), k.upper() if on else worse,
+                 FILE["model"].run(on_assessment(use))["Assessment", "B%d" % assessment.RESULT_ROWS["grade"]])
 
 
 # (inputs that differ from a good use case, words of the status line)

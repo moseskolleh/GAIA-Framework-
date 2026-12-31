@@ -34,10 +34,12 @@ except ImportError:
 EMPTY = schedula.EMPTY
 ERROR = Error.errors
 
-# A quoted text, a function name or a reference with an optional sheet. The
-# first two are skipped, so "A1" inside a text and LOG10( stay what they are.
+# A quoted text, the place of a cell, a function name or a reference with an
+# optional sheet. Texts and function names are skipped, so "A1" inside a text and
+# LOG10( stay what they are.
 TOKEN = re.compile(
     r'"(?:[^"]|"")*"'
+    r"|(?P<place>ROW|COLUMN)\((?:(?:'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_]*)!)?(?P<of>\$?[A-Z]{1,3}\$?[0-9]+|#REF!)?\)"
     r"|[A-Za-z_][A-Za-z0-9_.]*\("
     r"|(?:(?P<sheet>'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_]*)!)?"
     r"(?P<first>\$?[A-Z]{1,3}\$?[0-9]+)(?::(?P<last>\$?[A-Z]{1,3}\$?[0-9]+))?(?![A-Za-z0-9_(])")
@@ -180,7 +182,8 @@ class Recalc:
         self.parser = formulas.Parser()
         self.compiled = {}              # pattern -> (function, order of its inputs)
         self.parsed = {}                # cell -> (function, references)
-        self.memo = {}
+        self.memo = {}                  # (function, names of its arguments) -> result
+        self.blocks = {}                # content of a range -> its name
 
     # ------------------------------------------------------------ formulas
     def parse(self, key):
@@ -188,6 +191,13 @@ class Recalc:
             sheet, refs = key[0], []
 
             def placeholder(m):
+                if m.group("place"):
+                    # ROW and COLUMN ask where a cell stands, not what it holds.
+                    if m.group("of") == "#REF!":
+                        return "#REF!"
+                    at = corner(m.group("of")) if m.group("of") else key[1:]
+                    refs.append((None, at[0 if m.group("place") == "ROW" else 1]))
+                    return "_R%d" % (len(refs) - 1)
                 if not m.group("first"):
                     return m.group(0)
                 name = m.group("sheet")
@@ -260,14 +270,10 @@ class Result:
             name, arg = self.argument(ref)
             names.append(name)
             args.append(arg)
-        memo = (id(function), tuple(names)) if None not in names else None
-        if memo is not None and memo in self.model.memo:
-            out = self.model.memo[memo]
-        else:
-            out = plain(function(*args))
-            if memo is not None:
-                self.model.memo[memo] = out
-        self.done[key] = out
+        memo = id(function), tuple(names)
+        if memo not in self.model.memo:
+            self.model.memo[memo] = plain(function(*args))
+        out = self.done[key] = self.model.memo[memo]
         return out
 
     def content(self, key):
@@ -276,7 +282,9 @@ class Result:
         return EMPTY if value is None else ERROR[value] if isinstance(value, CellError) else value
 
     def argument(self, ref):
-        """(a hashable name of the content or None, the array)."""
+        """(a hashable name of the content, the array)."""
+        if ref[0] is None:                      # the number of a row or a column
+            return ("int", ref[1]), np.array([[ref[1]]], object)
         sheet, r1, c1, r2, c2 = ref
         if r1 == r2 and c1 == c2:
             value = self.content((sheet, r1, c1))
@@ -286,14 +294,17 @@ class Result:
         if ref in self.arrays:
             return self.arrays[ref]
         block = np.empty((r2 - r1 + 1, c2 - c1 + 1), object)
-        fixed = True
+        fixed, cells = True, []
         for r in range(r1, r2 + 1):
             for c in range(c1, c2 + 1):
                 key = (sheet, r, c)
-                block[r - r1, c - c1] = self.content(key)
+                value = block[r - r1, c - c1] = self.content(key)
+                cells.append(None if value is EMPTY else (type(value).__name__, value))
                 fixed = fixed and key not in self.formulas and key not in self.touched
         # Only a block nobody can have changed may be recognised by its address.
-        self.arrays[ref] = (ref if fixed else None, block)
+        # Every other one is known by its shape and all it holds.
+        name = ref if fixed else self.model.blocks.setdefault((r2 - r1, tuple(cells)), ("block", len(self.model.blocks)))
+        self.arrays[ref] = (name, block)
         return self.arrays[ref]
 
     def everything(self):

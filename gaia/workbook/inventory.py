@@ -20,7 +20,7 @@ NOT_STATED = "Not stated"
 
 # key, header, width, kind of cell, number format
 INPUTS = [
-    ("name", "Use case", 28, "input", None),
+    ("name", "Use case", 28, "input", refs.AS_TYPED),
     ("model", "Model", 25, "input", None),
     ("task", "Task class", 17, "input", None),
     ("tokens_in", "Input tokens per request", 11, "optional_num", WHOLE),
@@ -59,7 +59,7 @@ WORKING = ["ok", "number", "dash", "pos_model", "pos_task", "pos_region", "pos_f
            "called", "dry", "no_market", "no_proof", "hidden", "too_long", "path", "t_in", "t_out", "c_share", "share_m", "e_out", "f_low", "f_high", "pue", "wue", "ci", "ewif",
            "kind", "reasoning", "ctx", "energy_it", "grade_low", "grade_high",
            "m_low", "m_high", "b_low", "b_high", "w_low", "w_high", "on", "on_low", "on_high",
-           "off", "off_low", "off_high", "model_no", "region_no", "facility_no"]
+           "off", "off_low", "off_high", "model_no", "region_no", "facility_no", "moved"]
 WORKING_NAME = {
     "ok": "Counted (1 = yes)", "number": "Number", "dash": "Sign for no result", "pos_model": "Row of the model",
     "pos_task": "Row of the class", "pos_region": "Row of the region", "pos_facility": "Row of the facility",
@@ -74,7 +74,7 @@ WORKING_NAME = {
     "m_high": "Market-based, high", "b_low": "Embodied, low", "b_high": "Embodied, high", "w_low": "Water, low",
     "w_high": "Water, high", "on": "Water on site (L)", "on_low": "Water on site, low", "on_high": "Water on site, high",
     "off": "Water off site (L)", "off_low": "Water off site, low", "off_high": "Water off site, high", "model_no": "Models so far",
-    "region_no": "Regions so far", "facility_no": "Facilities so far"}
+    "region_no": "Regions so far", "facility_no": "Facilities so far", "moved": "Cells cut or dragged (1 = yes)"}
 KEYS = [c[0] for c in INPUTS + RESULTS] + WORKING
 COLUMN = {key: get_column_letter(i) for i, key in enumerate(KEYS, 1)}
 END = COLUMN["points"]
@@ -85,9 +85,10 @@ def address(row):
 
 
 def col(key):
-    """A whole column, for formulas on any sheet."""
+    """A whole column, for formulas on any sheet. Excel shortens a range when its
+    first or last cell is cut, so it runs from the header to the empty row below."""
     c = COLUMN[key]
-    return "%s!$%s$%d:$%s$%d" % (refs.INVENTORY, c, FIRST, c, LAST)
+    return "%s!$%s$%d:$%s$%d" % (refs.INVENTORY, c, HEAD, c, LAST + 1)
 
 
 def formulas():
@@ -104,6 +105,7 @@ def formulas():
     status = status[:status.rindex('"OK"')] + 'IF(LEFT({name},7)="Example",%s,"OK")' % text(EXAMPLE_STATUS) + status[status.rindex('"OK"') + 4:]
     out = {
         "status": status,
+        "moved": lines.moved(INPUTS, COLUMN, HEAD),
         "ok": 'IF({status}="OK",1,0)',
         "dash": 'IF({status}="","",IF(OR({ok}=1,{status}=%s),"",%s))' % (text(EXAMPLE_STATUS), text(DASH)),
     }
@@ -268,7 +270,7 @@ def _total(page):
 
 
 def _here(key):
-    return "$%s$%d:$%s$%d" % (COLUMN[key], FIRST, COLUMN[key], LAST)
+    return col(key).split("!")[1]
 
 
 BREAKDOWN = {}                      # (kind, name) -> row, read by Report and by the tests

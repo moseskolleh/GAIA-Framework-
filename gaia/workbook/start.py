@@ -125,7 +125,9 @@ def _notes(page, r):
             ("Protection", "The sheets are protected without a password, so that no formula is overwritten by mistake. To unlock a sheet: Review, "
              "Unprotect Sheet. Filters and column widths work without that."),
             ("Your own values", "Your own models, regions and data centres go into the yellow rows below each table. Lists and calculations find them there."),
-            ("Pasting", "Paste values only (Paste Special, Values). An ordinary paste also replaces the colours and the checks of the cells."),
+            ("Pasting", "Paste values only (Paste Special, Values). An ordinary paste also replaces the colours and the checks of the cells. Do not cut or drag "
+             "cells: the formulas would follow them and read the wrong cells. Copy them, paste the values, then clear the old cells. If cells were cut and "
+             "Undo is no longer possible, copy your values into a new copy of this file."),
             ("New versions", "The tables of this file are those of %s. They change with each version. Keep this file with the reports you wrote from it, and take a new copy from the web page "
              "for new work." % tables.VERSION_DATE),
             ("Privacy", "The file sends nothing anywhere. It holds no macro and no connection to other files.")):

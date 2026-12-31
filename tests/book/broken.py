@@ -14,7 +14,7 @@ import gaia.workbook                                # noqa: F401  sets up openpy
 
 from book.base import DASH, FILE, MODELS, draw, on_rows, same
 from book.cases import GOOD, check_rows, on_assessment
-from book.entries import missing, no_errors
+from book.entries import LISTS, missing, no_errors
 
 NA, DIV = CellError("#N/A"), CellError("#DIV/0!")
 WORDS = "holds an error value such as #N/A. Type the value again."
@@ -83,6 +83,27 @@ def broken_rows(checks):
     checks("error values in the tables change nothing elsewhere", not moved, "%d cells: %s" % (len(moved), moved[:5]))
 
 
+def broken_model(checks):
+    """The use case has a model of the user, and a cell of its row holds an error value.
+
+    With an energy value on the Assessment the row need not be complete. But its
+    other cells are read all the same."""
+    row = dict(model="Mine", provider="Me", status="current", cls="Mid", reasoning="no", openness="open", license="MIT", arch="dense", params_total=7, params_active=7, ctx_tokens=9000,
+               released="2027", lo=0.1, e_out=0.2, hi=0.3, tier="T1", kind="own", vintage="2027", basis="Meter", energy_source="Me", source="Me", smaller="o3", sparse="o3")
+    M = refs.MODEL
+    put = lambda cells: {(M.sheet, "%s%d" % (M.letter(k), M.last)): v for k, v in cells.items()}
+    checks("the row of the user fills every open cell", set(row) == {k for k in M.columns if k != "check"}, str(set(M.columns) - set(row)))
+    for key in list(row)[1:]:
+        for own in ({}, dict(own_e=0.5, own_tier="T1")):
+            run = FILE["model"].run({**on_assessment(dict(READY, model="Mine", **own)), **put(dict(row, **{key: NA}))})
+            here = "error value in %s of the own model%s" % (key, ", with an own energy value" if own else "")
+            no_errors(checks, here, run, LISTS)
+            said = run["Assessment", "A6"]
+            same(checks, here + ": the status line", "Check this input. Row of the model: “Mine” has an incomplete row in the Model Database: A cell of this row " + WORDS, said)
+            note = run["Assessment", "F%d" % chain.INPUT_ROWS["model"]]
+            checks(here + ": the note beside the model", "row" in note and "Tier" not in note, note)
+
+
 def broken_inputs(checks, part):
     """Every input cell of the Assessment, one after the other."""
     keys = list(chain.INPUT_ROWS)[part::2]
@@ -91,7 +112,7 @@ def broken_inputs(checks, part):
     for cell, key in at:
         run = FILE["model"].run({**on_assessment(READY), ("Assessment", cell): DIV})
         here = "error value in %s of the Assessment (%s)" % (cell, key)
-        no_errors(checks, here, run)
+        no_errors(checks, here, run, LISTS)
         same(checks, here + ": the status line", "Check this input. Input cells: one of them " + WORDS, run["Assessment", "A6"])
         checks(here + ": no result", run["Assessment", "A5"].startswith("No result yet"), run["Assessment", "A5"])
         same(checks, here + ": no value", [DASH] * 6, [run["Assessment", "%s%d" % (c, R[x])] for x in ("energy_wh", "carbon_kg") for c in "BCD"])
@@ -112,7 +133,7 @@ def broken_measures(checks):
             hit = {("Mitigation", "%s%d" % (column, mitigation.ROW[lever])): NA for lever in pair if column != "C" or lever in mitigation.SETS}
             run = model.run({**ready, **everything, **hit})
             here = "error value in column %s of Mitigation, %s" % (column, pair[0])
-            no_errors(checks, here, run)
+            no_errors(checks, here, run, LISTS)
             for lever, r in mitigation.ROW.items():
                 note, touched = run["Mitigation", mitigation.cell(lever, "note")], ("Mitigation", "%s%d" % (column, r)) in hit
                 same(checks, "%s: the note of %s" % (here, lever), "A cell of this row " + WORDS if touched else True, note if touched else WORDS not in note)
@@ -131,15 +152,15 @@ def broken_options(checks):
     same(checks, "four options can be compared", ["OK"] * 4, [status(plain, o) for o in compare.OPTIONS])
     for key in compare.OWN:
         run = model.run({**base, **put(2, key, NA), **put(4, key, DIV)})
-        no_errors(checks, "error value in %s of options 2 and 4" % key, run)
+        no_errors(checks, "error value in %s of options 2 and 4" % key, run, LISTS)
         same(checks, "error value in %s of options 2 and 4: status" % key, ["OK", "A cell of this option " + WORDS, "OK", "A cell of this option " + WORDS], [status(run, o) for o in compare.OPTIONS])
         same(checks, "error value in %s: the others stay" % key, [plain["Scenario Compare", compare.cell(o, "carbon")] for o in (1, 3)], [run["Scenario Compare", compare.cell(o, "carbon")] for o in (1, 3)])
         run = model.run({**base, **put(1, key, NA)})
-        no_errors(checks, "error value in %s of option 1" % key, run)
+        no_errors(checks, "error value in %s of option 1" % key, run, LISTS)
         same(checks, "error value in %s of option 1: status" % key, ["A cell of this option " + WORDS] + ["Correct option 1 first."] * 3, [status(run, o) for o in compare.OPTIONS])
     for key, r in compare.SHARED.items():
         run = model.run({**base, ("Scenario Compare", "B%d" % r): NA})
-        no_errors(checks, "error value in the shared " + key, run)
+        no_errors(checks, "error value in the shared " + key, run, LISTS)
         same(checks, "error value in the shared %s: status" % key, ["A cell of the shared workload " + WORDS] * 4, [status(run, o) for o in compare.OPTIONS])
     for key, _ in report.FACTS:
-        no_errors(checks, "error value in the line %s of the Report" % key, model.run({**ready, ("Report", "B%d" % report.ROW[key]): NA}))
+        no_errors(checks, "error value in the line %s of the Report" % key, model.run({**ready, ("Report", "B%d" % report.ROW[key]): NA}), LISTS)

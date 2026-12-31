@@ -53,6 +53,27 @@ check("names stay unique", {}, async tab => {
   assert.deepEqual((await saved(tab)).sort(), three, "the free name is used again, never twice");
 });
 
+check("a copy of a very long name is stored whole, under a name of its own", {}, async tab => {
+  const { press, type, go, notice, page, reload } = tab, words = "Assistant that answers the questions of customers about invoices, contracts and deliveries in the shared mailbox of the team";
+  for (const length of [115, 116, 118, 120]) {
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); await reload(); await go("estimate"); await type("name", words.slice(0, length)); assert.equal((await tab.value("name")).length, length);
+    await press("Add to portfolio"); for (let i = 0; i < 2; i++) { await press("Save as new"); says(await notice(), / Stop editing and start a new estimate$/); assert.ok(!/not saved/.test(await notice()), "after Save as new nothing is left to save"); }
+    await go("portfolio"); await press("copy-" + (await tab.stored("gaia.portfolio.v3")).rows[0].id); const list = await saved(tab);
+    assert.deepEqual([list.length, new Set(list).size, list[0], list.filter(n => n.length > 120)], [4, 4, words.slice(0, length), []], list.join(" | ")); assert.ok(list.slice(1).every(n => / \([234]\)$/.test(n) && words.startsWith(n.slice(0, -4))), list.join(" | "));
+    await reload(); assert.deepEqual(await saved(tab), list);
+  }
+  // The number needs four letters, and the first of them falls into an emoji.
+  await go("estimate"); await type("name", "x".repeat(115) + "\u{1F600}" + "yz"); await press("Save as new"); await press("Save as new"); const last = (await saved(tab)).pop(); assert.deepEqual([last, last.isWellFormed()], ["x".repeat(115) + " (2)", true]);
+});
+
+check("a full portfolio takes no more, says so, and its own export can be loaded again", { store: stored(Array.from({ length: 2000 }, (_, i) => make({ name: "Use " + (i + 1), requests: 1000 + i }))) }, async tab => {
+  const { press, toast, go, menu, download, page, notice } = tab, same = async step => { assert.equal(await toast(), "A portfolio holds up to 2,000 use cases. Delete some before you add more.", step); const list = await saved(tab); assert.deepEqual([list.length, list[0], list[1999]], [2000, "Use 1", "Use 2000"], step); };
+  await press("Add to portfolio"); await same("Add to portfolio"); assert.equal(await notice(), "", "the estimate is no row");
+  await go("portfolio"); await press("copy-row1"); await same("Duplicate"); await press("edit-row1"); await page.locator("#view-estimate").waitFor(); await tab.type("requests", 5); await press("Save as new"); await same("Save as new"); await press("Save changes"); assert.equal((await tab.rows())[0].requests, 5);
+  await go("portfolio"); const file = await download(() => menu("all", "Download JSON")), before = await tab.rows(); await menu("all", "Delete all"); assert.equal((await tab.rows()).length, 0);
+  await press("Import"); await tab.pick(file.name, file.text); await page.locator("dialog [role=status]", { hasText: "2,000 use cases found." }).waitFor(); await press("add"); assert.deepEqual(await tab.rows(), before);
+});
+
 check("duplicate, delete and undo", { store: stored(THREE) }, async tab => {
   const { go, page, toast, undo, menu } = tab, before = await tab.rows();
   await go("portfolio");
@@ -122,7 +143,7 @@ check("an export can be loaded again without loss, as JSON and as CSV", { store:
   assert.ok(csv.text.startsWith("\uFEFF"), "a spreadsheet needs the byte order mark");
   for (const file of [json, csv]) {
     await press("Import");
-    await page.locator("#import-file").setInputFiles({ name: file.name, mimeType: "text/plain", buffer: Buffer.from(file.text) });
+    await tab.pick(file.name, file.text);
     await page.locator("dialog [role=status]", { hasText: /^12 use cases found\./ }).waitFor();
     await press("replace"); assert.equal(await tab.toast(), "Portfolio replaced by 12 use cases.");
     assert.deepEqual(await tab.rows(), uses, file.name);

@@ -90,18 +90,23 @@ def _gaps():
     An input cell can hold an error value. So these formulas read the calculated
     columns, and of an input they only ask whether something stands there."""
     c, planned = inventory.col, mitigation.column("counts")
-    status, counted = c("status"), "SUM(%s)" % c("ok")
+    counted, left_out = "SUM(%s)" % c("ok"), lines.left_out(c("status"), c("model"))
     without = lambda key: "SUMPRODUCT((%s=1)*ISBLANK(%s))" % (planned, mitigation.column(key))
+    # The rows of the Inventory with the name of the Assessment. The header holds no number in the column ok.
     name = on_assessment("name")
+    same = 'ISNUMBER({ok})*(LEFT({status},7)<>"Example")*({called}<>"")*({called}=TRIM({name}))'.format(
+        name=name, **{key: c(key) for key in ("ok", "status", "called")})
     return [
-        ("IF(%s=0,1,0)" % counted, "There is no use case yet. Fill in the sheet Inventory.", None),
-        (lines.left_out(status, c("model")),
+        ("IF(AND(%s=0,%s=0),1,0)" % (counted, left_out), "There is no use case yet. Fill in the sheet Inventory.", None),
+        (left_out,
          "1 row of the Inventory cannot be computed and is left out of the totals.",
          "# rows of the Inventory cannot be computed and are left out of the totals."),
         # The measures belong to the use case on the Assessment, the totals to the Inventory.
-        ('IF(OR(NOT(ISBLANK({n})),SUM({p})>0),IF(IFERROR(SUMPRODUCT(({c}<>"")*({c}=TRIM({n}))),0)=0,1,0),0)'.format(n=name, p=planned, c=c("called")),
-         "The use case on the sheet Assessment has no row of the same name on the sheet Inventory, so it may be missing from the totals.", None),
-        ("SUMPRODUCT(ISBLANK($B$%d:$B$%d)*1)" % (ROW[FACTS[0][0]], ROW[FACTS[-1][0]]),
+        ("IF(OR(NOT(ISBLANK(%s)),SUM(%s)>0),IF(IFERROR(SUMPRODUCT(%s),0)=0,1,0),0)" % (name, planned, same),
+         "The use case on the sheet Assessment has no row of the same name on the sheet Inventory, or only one that is called an example, so it may be "
+         "missing from the totals.", None),
+        # The range ends on two locked cells, an empty one above and the method below, so a cut does not shorten it.
+        ("%d-COUNTA($B$%d:$B$%d)" % (len(FACTS) + 1, ROW[FACTS[0][0]] - 1, ROW["method"]),
          "1 line about the reporting organisation above is empty.", "# lines about the reporting organisation above are empty."),
         (_count("path", text(inventory.NOT_STATED)), "1 use case has no deployment, so its place in a greenhouse gas inventory is open.",
          "# use cases have no deployment, so their place in a greenhouse gas inventory is open."),
@@ -120,7 +125,7 @@ def _gaps():
          "# use cases use the global average grid because their region is not known."),
         (_count("dry"), "1 use case is in a region whose off-site water factor has no recorded source.",
          "# use cases are in regions whose off-site water factor has no recorded source."),
-        ("IF(AND(%s>0,SUM(%s)=0),1,0)" % (counted, planned), "No reduction measure is chosen on the sheet Mitigation.", None),
+        ("IF(AND(%s>0,SUM(%s)=0,%s=0),1,0)" % (counted, planned, mitigation.IDLE), "No reduction measure is chosen on the sheet Mitigation.", None),
         (mitigation.IDLE, "1 chosen measure is left out of the plan. The column Note on the sheet Mitigation says why.",
          "# chosen measures are left out of the plan. The column Note on the sheet Mitigation says why."),
         (without("owner"), "1 chosen measure has no owner.", "# chosen measures have no owner."),
@@ -376,8 +381,8 @@ def _part_6(page):
     counts = mitigation.column("counts")
     for i in range(len(mitigation.LEVERS)):
         r = head + 1 + i
-        # The k-th chosen lever: its row on Mitigation is found by counting.
-        position = ('=IF(SUM({c})<{k},"",MATCH({k},{run},0))').format(c=counts, k=i + 1, run="$L$%d:$L$%d" % (head + 1, head + len(mitigation.LEVERS)))
+        # The k-th chosen lever: its row on Mitigation is found by counting. Both lists begin at the header.
+        position = ('=IF(SUM({c})<{k},"",MATCH({k},{run},0))').format(c=counts, k=i + 1, run="$L$%d:$L$%d" % (head, head + len(mitigation.LEVERS)))
         page.put("%s%d" % (AT, r), position, "working")
         own = "%s!$Y$%d" % (refs.MITIGATION, mitigation.FIRST + i)
         page.put("L%d" % r, '=IF(%s=1,SUM(%s!$Y$%d:$Y$%d),"")' % (own, refs.MITIGATION, mitigation.FIRST, mitigation.FIRST + i), "working")
@@ -404,7 +409,7 @@ def _together(page):
     """The joint effect, when two or more of the chosen measures have one."""
     r = ROW["joint"]
     several = "%s>1" % "+".join(mitigation.cell(lever, "counts", sheet=True) for lever in mitigation.SETS)
-    change = "%s!$D$%d" % (refs.MITIGATION, mitigation.PLAN_ROW["carbon_month"])
+    change = "%s!$D$%d" % (refs.MITIGATION, mitigation.PLAN_ROW["carbon"])
     page.put("A%d" % r, '=IF(%s,"All these measures together","")' % several, "label_strong")
     page.merged("B%d" % r, "C%d" % r, '=IF(%s,"Single effects do not add up. This line calculates them together.","")' % several, "note")
     page.put("D%d" % r, '=IF({s},IF({d}="–","not calculated",IF(OR(ISNUMBER({d}),{d}="no change"),{d},{d}&", size not known")),"")'.format(

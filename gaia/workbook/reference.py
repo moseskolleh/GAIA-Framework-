@@ -86,8 +86,12 @@ def _check(table, r, groups, *more):
     for test, problem in reversed(tests + list(more)):
         out = "IF(%s,%s,%s)" % (test, out, text(problem))
     figures = ",".join("%s%d" % (table.letter(k), r) for g in groups for k in g[:3])
-    return '=IF(%s,%s,IF(%s="",IF(COUNTA(%s)>0,%s,""),%s))' % (
-        refs.holds_error(*_typed(table, r)), text("A cell of this row " + refs.ERROR_HERE), own, figures, text("Give this row a name in column A"), out)
+    out = 'IF(%s,%s,IF(%s="",IF(COUNTA(%s)>0,%s,""),%s))' % (
+        refs.holds_error(*_typed(table, r)), text(refs.ERROR_ROW), own, figures, text("Give this row a name in column A"), out)
+    if r < table.own:               # nobody can cut a locked cell
+        return "=" + out
+    cells = [("%s%d" % (letter, r), "", "%s$%d" % (letter, table.head)) for key, letter in table.columns.items() if key not in LOCKED]
+    return "=IF(%s,%s,%s)" % (refs.in_place(cells), out, text(refs.CUT_ROW))
 
 
 def _typed(table, r):
@@ -109,6 +113,7 @@ def _column(table, key):
 
 
 LOCKED = ("check", "rank", "ci_ok", "ewif_ok")       # calculated, also in the rows of the user
+KEPT = {"vintage": refs.AS_TYPED, "released": refs.AS_TYPED}
 PRINTED = 5         # rows of the user that a printout of a long table holds. All of them would add eight empty pages
 
 
@@ -118,7 +123,7 @@ def _own_rows(page, table, words):
         for key, column in table.columns.items():
             if key not in LOCKED:
                 page.put("%s%d" % (column, r), None, "optional_num" if key in words else "optional",
-                         words.get(key))
+                         words.get(key, KEPT.get(key)))
 
 
 def models(book):
@@ -143,8 +148,8 @@ def models(book):
         "figure comes from the active parameters, a published one from a source."))
     page.merged("M3", "S3", "Your own models: fill in the yellow rows from row %d to row %d. The lists and all lookups "
                 "read them. Name, low, central, high and tier are needed, the rest can stay blank. A printout ends with row %d." % (
-                    MODEL.filled, MODEL.last, MODEL.filled + PRINTED), "plain_note")
-    page.link("M2", "Go to the yellow rows", refs.MODELS, "A%d" % MODEL.filled)
+                    MODEL.own, MODEL.last, MODEL.filled + PRINTED), "plain_note")
+    page.link("M2", "Go to the yellow rows", refs.MODELS, "A%d" % MODEL.own)
     page.row(MODEL.head, [heads[k][0] for k in MODEL.columns], "head")
     page.height(MODEL.head, 60)
     number = {"params_total": "General", "params_active": "General", "ctx_tokens": WHOLE,
@@ -173,7 +178,7 @@ def models(book):
             kind = "data_name" if key == "model" else "data_num" if key in number else "data"
             if own and key != "check":
                 kind = "optional_num" if key in number else "optional"
-            page.put("%s%d" % (column, r), value, kind, number.get(key))
+            page.put("%s%d" % (column, r), value, kind, number.get(key, KEPT.get(key) if own else None))
         page.fit(r, [(values["basis"], heads["basis"][1]), (values["energy_source"], 60), (values["source"], 60)], size=10)
     _own_rows(page, MODEL, number)
     for r in range(MODEL.filled + 1, last + 1):
@@ -183,7 +188,7 @@ def models(book):
     page.digits("%s%d:%s%d" % (c["lo"], first, c["hi"], last))
 
     def room(key):
-        return "{0}{1}:{0}{2}".format(c[key], MODEL.filled, last)
+        return "{0}{1}:{0}{2}".format(c[key], MODEL.own, last)
 
     page.choose(room("tier"), tables.TIERS, "Choose T1, T2, T3 or T4.",
                 prompt="T1 measured, T2 disclosed by the provider, T3 from a public benchmark, T4 modelled.")
@@ -220,7 +225,7 @@ def regions(book):
         "EWIF, the electricity water intensity factor: litres consumed at power stations per kWh. “Global average” stands "
         "in when the region is not known. Where no source is recorded for a water factor, the row says so. Your own regions: fill in "
         "the yellow rows from row %d to row %d. The lists and lookups read them. A printout ends with row %d." % (
-            REGION.filled + 1, REGION.last, REGION.filled + PRINTED)))
+            REGION.own, REGION.last, REGION.filled + PRINTED)))
     page.row(REGION.head, [h for h, _ in heads], "head")
     page.height(REGION.head, 62)
     c, first, last = REGION.columns, REGION.first, REGION.last
@@ -235,8 +240,9 @@ def regions(book):
                                       ("ewif_lo", "ewif", "ewif_hi", "own_ewif", "the off-site water, from 0 to 1,000")])
         if key in ("ci_ok", "ewif_ok"):
             return '=IF(%s%d="OK",%s%d,"")' % (c["check"], r, c[key[:-3]], r)
-        # The order of web/js/levers.js: lowest carbon first, then lowest water.
-        return '=IF({ok}{r}="OK",COUNTIF({ci},"<"&{a}{r})+COUNTIFS({ci},{a}{r},{ewif},"<"&{b}{r})+1,"")'.format(
+        # The order of web/js/levers.js: lowest carbon first, then lowest water. COUNTIF
+        # would compare with the 15 digits of a text, so a row could be below itself.
+        return '=IF({ok}{r}="OK",SUMPRODUCT(ISNUMBER({ci})*(({ci}<{a}{r})+({ci}={a}{r})*({ewif}<{b}{r})))+1,"")'.format(
             ok=c["check"], a=c["ci"], b=c["ewif"], r=r, ci=ci, ewif=ewif)
 
     for r in range(first, last + 1):
@@ -248,7 +254,7 @@ def regions(book):
                 page.put("%s%d" % (column, r), row[key] or (refs.NO_SOURCE if key == "ewif_source" else DASH),
                          "data_name" if key == "region" else "data_num" if key in number else "data", number.get(key))
             else:
-                page.put("%s%d" % (column, r), None, "optional_num" if key in number else "optional", number.get(key))
+                page.put("%s%d" % (column, r), None, "optional_num" if key in number else "optional", number.get(key, KEPT.get(key)))
         if row:
             page.fit(r, [(row["source"], 40), (row["ewif_source"], 40), (row["notes"], 46)], size=10)
         else:
@@ -256,10 +262,10 @@ def regions(book):
     page.merged("N4", "O4", "Working columns", "note")
     _show_checks(page, REGION)
     for key in ("ci_lo", "ci", "ci_hi"):
-        page.limit("{0}{1}:{0}{2}".format(c[key], REGION.filled + 1, last), *LIMITS["own_ci"],
+        page.limit("{0}{1}:{0}{2}".format(c[key], REGION.own, last), *LIMITS["own_ci"],
                    "Carbon intensity")
     for key in ("ewif_lo", "ewif", "ewif_hi"):
-        page.limit("{0}{1}:{0}{2}".format(c[key], REGION.filled + 1, last), *LIMITS["own_ewif"],
+        page.limit("{0}{1}:{0}{2}".format(c[key], REGION.own, last), *LIMITS["own_ewif"],
                    "Off-site water")
     page.finish(area="A%d:M%d" % (REGION.head, REGION.filled + PRINTED), landscape=True, wide=2, tall=1, columns="A:A",
                 titles="%d:%d" % (REGION.head, REGION.head), freeze="B%d" % first, table=REGION.area(), header="Region Factors")
@@ -274,7 +280,7 @@ def facilities(book):
         "PUE, power usage effectiveness: all electricity the building uses, divided by the electricity that reaches the "
         "computers. 1 would mean no overhead. WUE, water usage effectiveness: litres evaporated at the data centre per kWh "
         "used by the computers. Your own facilities: fill in the yellow rows from row %d to row %d. The lists and lookups "
-        "read them." % (FACILITY.filled + 1, FACILITY.last)))
+        "read them." % (FACILITY.own, FACILITY.last)))
     page.row(FACILITY.head, [h for h, _ in heads], "head")
     page.height(FACILITY.head, 48)
     c, first, last = FACILITY.columns, FACILITY.first, FACILITY.last
@@ -297,9 +303,9 @@ def facilities(book):
             page.height(r, OWN_ROW)
     _show_checks(page, FACILITY)
     for key in ("pue_lo", "pue", "pue_hi"):
-        page.limit("{0}{1}:{0}{2}".format(c[key], FACILITY.filled + 1, last), *LIMITS["own_pue"], "PUE")
+        page.limit("{0}{1}:{0}{2}".format(c[key], FACILITY.own, last), *LIMITS["own_pue"], "PUE")
     for key in ("wue_lo", "wue", "wue_hi"):
-        page.limit("{0}{1}:{0}{2}".format(c[key], FACILITY.filled + 1, last), *LIMITS["own_wue"],
+        page.limit("{0}{1}:{0}{2}".format(c[key], FACILITY.own, last), *LIMITS["own_wue"],
                    "On-site water")
     page.finish(area="A1:J%d" % last, landscape=True, titles="%d:%d" % (FACILITY.head, FACILITY.head),
                 freeze="B%d" % first, table=FACILITY.area())

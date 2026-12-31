@@ -152,6 +152,7 @@ test("Rows, places and classes have the right words", t => {
   t.same([page.classFor(-1), page.classFor(NaN)], [null, null], "no class without a count");
   const long = "x".repeat(600), cut = page.cleanUseCase(make({ name: long, owner: long, evidence: [long, "", ""], region: page.OWN, own_region: { label: long, ci: 1, ewif: 1 }, ...own(long, { source: long }) }));
   t.same([cut.name, cut.owner, cut.evidence[0], cut.own_region.label, cut.own_model.label, cut.own_model.source].map(x => x.length), [120, 120, 500, 80, 120, 300], "the longest texts that are kept");
+  t.same([118, 119, 120].map(n => page.cleanUseCase({ name: "x".repeat(n) + "\u{1F600}" }).name).map(name => [name.length, name.isWellFormed()]), [[120, true], [119, true], [120, true]], "no half of an emoji is kept");
 });
 
 test("Words and objects in the place of another value stay harmless", t => {
@@ -218,9 +219,10 @@ test("A link restores every input exactly", t => {
 const LATE = "The end of this link is missing. A message may have cut it off. What is missing has its usual starting value.";
 test("A link that another program has changed", t => {
   const next = generator(page, 3);
-  const twice = { "with &amp; for &": s => s.replace(/&/g, "&amp;"), "encoded once more": encodeURIComponent, "with its percent signs encoded once more": s => s.replace(/%/g, "%25") };
+  const twice = { "with &amp; for &": s => s.replace(/&/g, "&amp;"), "encoded once more": encodeURIComponent, "with its percent signs encoded once more": s => s.replace(/%/g, "%25"),
+    "with %20 for each space and encoded once more": s => s.replace(/\+/g, "%20").replace(/%/g, "%25") };
   // With an own data centre nothing but the name may need a code in a link, so "90%faster" looks like one that was encoded twice.
-  const site = { facility: page.OWN, own_facility: { pue: 1.3, wue: 1 } }, faster = NASTY.concat(NUMBER_LIKE, "100%", "90%faster answers", "100%accurate check", "5% off", "10%, 20% or 30%", "50%+", "Büro (Köln)").map(name => make(Object.assign({ name, owner: name }, site)));
+  const site = { facility: page.OWN, own_facility: { pue: 1.3, wue: 1 } }, faster = NASTY.concat(NUMBER_LIKE, "100%", "90%faster answers", "100%accurate check", "90%cached", "50%20off", "20%ab", "5% off", "10%, 20% or 30%", "50%+", "Büro (Köln)").map(name => make(Object.assign({ name, owner: name }, site)));
   NASTY.concat(NUMBER_LIKE, "100%", "5%25 off", "a=b&c=d", "&amp;", "%3D").map(name => make({ name, owner: name })).concat(faster, Array.from({ length: 300 }, () => next.use())).forEach(u => {
     const link = page.encodeUseCase(u);
     t.same(page.repairLink(link), link, "a whole link stays as it is");
@@ -229,7 +231,7 @@ test("A link that another program has changed", t => {
   t.same(["100%", "%3D%", "a=%25%", "", "a=1&b"].map(page.repairLink), ["100%", "=", "a=%25%", "", "a=1&b"], "what cannot be repaired stays as it is, and half a code at the end goes");
   // Wherever a message cuts a link off, the page says so. Without its last word, the version, a link that holds
   // nothing but what 2.2 knew looks like one of 2.2. Any other field tells the two apart.
-  const cut = (u, end) => { const link = page.encodeUseCase(u), whole = link.indexOf(end) + end.length, wrong = []; for (let n = link.indexOf("m=") + 3; n <= link.length; n++) if ((page.decodeUseCase(link.slice(0, n)).notices.indexOf(LATE) >= 0) !== (n < whole)) wrong.push(link.slice(0, n)); return wrong; };
+  const cut = (u, end) => { const link = page.encodeUseCase(u), whole = link.indexOf(end) + end.length, wrong = []; for (let n = 3; n <= link.length; n++) if ((page.decodeUseCase(link.slice(0, n)).notices.indexOf(LATE) >= 0) !== (n < whole)) wrong.push(link.slice(0, n)); return wrong; };
   const support = { requests: 250000, region: "France", frugality: [true, false, null] }, full = make(Object.assign({ name: "Support", users: 40, evidence: ["Seen by Ada", "", "Tested in May"], plan: { cache: 0.6, meter: true }, review: "2027-05-01", owner: "Ada" }, support));
   t.same([cut(make(support), "&fr=10-"), cut(make(Object.assign({ name: "Support" }, support)), "&v=2"), cut(full, "&v=2")], [[], [], []], "cut links");
   // The answers stay answers, wherever the end is lost behind them.
@@ -454,7 +456,7 @@ test("A plan has a joint effect, not a sum", t => {
   const base = make({ facility: page.OWN, own_facility: { pue: 1.2, wue: 1 } }), before = page.evaluate(base), plan = { clean_region: "Norway", output_length: 150, cache: 0.8 }, after = page.evaluate(page.withPlan(base, plan));
   const share = 0.0576 * page.REGION_ROW.Norway.ci / (0.126 * page.REGION_ROW["Global average"].ci);
   t.near(after.result.energy_wh, 0.0576, "150 output tokens and a fifth of 500 input tokens"); t.near(after.result.carbon_kg / before.result.carbon_kg - 1, share - 1, "carbon");
-  t.same(page.pct(after.result.carbon_kg / before.result.carbon_kg - 1), "−" + ((1 - share) * 100).toFixed(1) + "%", "in words");
+  t.same(page.pct(after.result.carbon_kg / before.result.carbon_kg - 1), "−" + ((1 - share) * 100).toFixed(1).replace(".0", "") + "%", "in words");
   t.same(page.withPlan(make({ tokens_out: 9000 }), { reasoning_budget: 2000, output_length: 4500 }).tokens_out, 2000, "the tighter of two token limits counts");
   t.same(page.withPlan(make({ tokens_out: 9000 }), { reasoning_budget: 2000, output_length: 1500 }).tokens_out, 1500, "the tighter of two token limits counts, other way round");
   t.same(page.withPlan(base, { meter: true, batch: true }), base, "a measure without a setting changes nothing");

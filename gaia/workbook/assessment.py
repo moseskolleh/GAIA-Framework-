@@ -6,7 +6,7 @@ of the Engine sheet. Results appear only while the status line starts with OK.
 
 from .. import tables
 from . import lines, refs
-from .chain import CHAIN, INPUT_AREA, INPUT_ROWS, LIMITS, OWN_TIER, on_assessment
+from .chain import CHAIN, INPUT_AREA, INPUT_ROWS, LIMITS, OWN_TIER, in_place, on_assessment
 from .enginesheet import SIGNED
 from .layout import CHANCE, NUMBER, WHOLE, Page
 from .refs import DEPLOYMENT, FACILITY, MODEL, QUESTION, REGION, TASK, figures, percent, text
@@ -120,8 +120,9 @@ def write(book):
     page.merged("A5", "F5", ok(CHAIN.cell("headline"), text("No result yet. The line below says what to correct.")), "headline")
     page.height(5, 40)
     page.merged("A6", "F6", (
-        '=IF({error},{words},IF({own}<>{signed},"This sheet is a copy, and a copy does not calculate. Use the sheet Inventory for more use cases.",'
-        'IF({n}>0,"Check this input. "&{first},"OK. All inputs can be used."&IF({notices}>0," See the notices beside the grade.",""))))').format(
+        '=IF(NOT({placed}),{cut},IF({error},{words},IF({own}<>{signed},"This sheet is a copy, and a copy does not calculate. Use the sheet Inventory for more use cases.",'
+        'IF({n}>0,"Check this input. "&{first},"OK. All inputs can be used."&IF({notices}>0," See the notices beside the grade.","")))))').format(
+        placed=in_place(), cut=text("Check this input. Input cells: some " + refs.CUT_HERE),
         error=refs.holds_error(INPUT_AREA), words=text("Check this input. Input cells: one of them " + refs.ERROR_HERE),
         own=own, signed=CHAIN.cell("signature"), n=CHAIN.cell("problems"), first=CHAIN.cell("first_problem"),
         notices=CHAIN.cell("notices")), "status")
@@ -146,11 +147,11 @@ def _section(page, r, title):
 def _field(page, key, label, unit, note, value=None, optional=True, number=None, height=17):
     r = INPUT_ROWS[key]
     page.put("A%d" % r, label, "label")
-    kind = ("optional" if optional else "input") + ("_num" if number else "")
+    kind = ("optional" if optional else "input") + ("_num" if number not in (None, refs.AS_TYPED) else "")
     page.merged("B%d" % r, "D%d" % r, value, kind, number)
     page.put("E%d" % r, unit, "note")
-    if note.startswith("="):
-        note = "=IF(ISERROR(%s),%s,%s)" % (on_assessment(key), text("This cell " + refs.ERROR_HERE), note[1:])
+    if note.startswith("="):                # after a cut it would speak of another cell
+        note = '=IF(%s=1,"",IF(ISERROR(%s),%s,%s))' % (CHAIN.cell("c_cut"), on_assessment(key), text("This cell " + refs.ERROR_HERE), note[1:])
     page.put("F%d" % r, note, "note")
     page.height(r, height)
     return "B%d" % r
@@ -161,16 +162,16 @@ def _inputs(page):
     task = next(g for g in tables.grading() if g["code"] == d["task"])["name"]
     limit = lambda key, title, prompt=None: page.limit("B%d" % INPUT_ROWS[key], *LIMITS[key], title, prompt)
     _section(page, 8, "1. Start with these")
-    _field(page, "name", "Name of the use case", "", "A short name, for example customer support assistant.", optional=False)
+    _field(page, "name", "Name of the use case", "", "A short name, for example customer support assistant.", optional=False, number=refs.AS_TYPED)
     kind = c("pos_model")
     known = ('IF({k}="placeholder","Class placeholder: no published figure stands behind it.",IF({k}="derived","Derived from the '
              'active parameters of the model.",IF({k}="published","Published figure.","Your own row in the Model Database.")))').format(
         k=MODEL.at("kind", kind))
     ref = _field(page, "model", "Model", "", (
-        '=IF({p}=0,"Choose from the list. If you do not know the model, take one of the first four rows.",{known}&" Tier "&{tier}&'
-        '". Reasoning: "&{reasoning}&"."&IF({status}="legacy"," This model is superseded and kept for comparison.",""))').format(
-        p=kind, known=known, tier=MODEL.at("tier", kind), reasoning=MODEL.at("reasoning", kind),
-        status=MODEL.at("status", kind)), d["model"], optional=False, height=32)
+        '=IF({p}=0,"Choose from the list. If you do not know the model, take one of the first four rows.",IF({row}<>"OK",{open},{known}&" Tier "&{tier}&'
+        '". Reasoning: "&{reasoning}&"."&IF({status}="legacy"," This model is superseded and kept for comparison.","")))').format(
+        p=kind, row=c("row_model"), open=text(lines.UNFINISHED % ("model", refs.MODELS)), known=known, tier=MODEL.at("tier", kind),
+        reasoning=MODEL.at("reasoning", kind), status=MODEL.at("status", kind)), d["model"], optional=False, height=32)
     page.choose(ref, MODEL.col("model"), "Choose a model from the list. Your own models go into the yellow rows of the Model Database.",
                 "Model", "Current models come first, superseded ones last. If you do not know the model, take one of the first four rows.")
     ref = _field(page, "task", "Task class", "", '=IF({p}=0,"Choose the kind of work one request does.",{d}&".")'.format(
@@ -187,7 +188,7 @@ def _inputs(page):
         '"Inventory: "&{scope}&"."&IF(AND(TRIM({x})={own},{open}="closed")," The weights of this model are closed, so it cannot run on your '
         'own hardware. Check the model or the deployment.","")))').format(
         x=on_assessment("deployment"), p=c("pos_deployment"), scope=DEPLOYMENT.at("scope", c("pos_deployment")),
-        own=text(tables.DEPLOYMENTS[-1]["name"]), open="IF(%s=0,\"\",%s)" % (kind, MODEL.at("openness", kind))),
+        own=text(tables.DEPLOYMENTS[-1]["name"]), open='IF(%s="OK",%s,"")' % (c("row_model"), MODEL.at("openness", kind))),
         tables.DEPLOYMENTS[0]["name"], height=46)
     page.choose(ref, DEPLOYMENT.col("name"), "Choose Provider API, Rented cloud servers or Own hardware.", "Deployment")
     ref = _field(page, "region", "Region of the electricity grid", "", (
@@ -203,9 +204,10 @@ def _inputs(page):
     for key, label, column, more in (
             ("tokens_in", "Input tokens per request", "tin", " Prompt, history and documents together."),
             ("tokens_out", "Output tokens per request", "tout", " Count hidden reasoning tokens too.")):
-        default = "IF({p}=0,\"\",FIXED({t},0))".format(p=c("pos_task"), t=TASK.at(column, c("pos_task")))
-        _field(page, key, label, "tokens", '=IF({x}="","In use: "&{d}&", the default of the class.","In use: your value. The default of the class is "&{d}&".")&{m}'.format(
-            x=on_assessment(key), d=default, m=text(more)), number=WHOLE, height=32)
+        _field(page, key, label, "tokens", (
+            '=IF({p}=0,IF({x}="","Blank: the default of the task class.","In use: your value."),'
+            'IF({x}="","In use: "&{d}&", the default of the class.","In use: your value. The default of the class is "&{d}&"."))&{m}').format(
+            x=on_assessment(key), p=c("pos_task"), d="FIXED(%s,0)" % TASK.at(column, c("pos_task")), m=text(more)), number=WHOLE, height=32)
         limit(key, label, "A token is a short word or a part of a longer one. Your bill or usage page has the counts.")
     share = "0.0%"
     _field(page, "cache", "Cached share of the input", "% of the input", "Blank: 0%. Your measured hit rate. Cached input is not processed again, "
@@ -222,16 +224,20 @@ def _inputs(page):
     limit("requests_per_outcome", "Requests per outcome")
 
     _section(page, 24, "3. My own values for this use case (optional). Blank means: use the table")
-    in_use = '=IF({x}="","In use: "&{t}&{u}&" from the table.","In use: your value, not "&{t}&{u}&" from the table.")'
-    # The cell of the table can be a text while a row of the user is not finished.
-    table = lambda pos, cell, shown: 'IF(%s=0,"no value",IF(ISNUMBER(%s),%s,"no value"))' % (c(pos), cell, shown)
-    ref = _field(page, "own_e", "Energy, measured or disclosed", "Wh per 1,000 output tokens", in_use.format(
-        x=on_assessment("own_e"), t=table("pos_model", MODEL.at("e_out", c("pos_model")), figures(MODEL.at("e_out", c("pos_model")))), u=text(" Wh")),
-        number="General", height=32)
+
+    def in_use(key, pos, cell, shown, unit=""):
+        """The table gives no number while the name is unknown or a row of the user is not finished."""
+        return ('=IF(IF({p}=0,FALSE,ISNUMBER({c})),IF({x}="","In use: "&{t}&"{u} from the table.","In use: your value, not "&{t}&"{u} from the table."),'
+                'IF({x}="","Blank: the value from the table.","In use: your value."))').format(x=on_assessment(key), p=c(pos), c=cell, t=shown, u=unit)
+
+    energy = MODEL.at("e_out", c("pos_model"))
+    ref = _field(page, "own_e", "Energy, measured or disclosed", "Wh per 1,000 output tokens",
+                 in_use("own_e", "pos_model", energy, figures(energy), " Wh"), number="General", height=32)
     limit("own_e", "Own energy value", "At the servers, without the overhead of the building. "
                "Divide the energy by (output tokens + input tokens ÷ %g), times 1,000." % tables.constants()["k_in"]["value"])
     ref = _field(page, "own_tier", "Evidence tier of that value", "", (
-        '=IF(ISERROR({e}),"",IF({e}="","Only needed with an energy value of your own.",IF({t}="","Needed: it sets the bounds.","Bounds: ×/÷ "&{b}&" around your value.")))').format(
+        '=IF(ISERROR({e}),"",IF({e}="","Only needed with an energy value of your own.",IF({t}="","Needed: it sets the bounds.",'
+        'IF(ISNUMBER({b}),"Bounds: ×/÷ "&{b}&" around your value.",""))))').format(
         e=on_assessment("own_e"), t=on_assessment("own_tier"), b=c("own_band")))
     page.choose(ref, tables.TIERS, OWN_TIER, "Evidence tier", "T1 you metered it, T2 the provider disclosed it, T3 a public benchmark, T4 a model.")
     for key, label, unit, pos, table_, column, digits, title in (
@@ -241,7 +247,7 @@ def _inputs(page):
             ("own_ewif", "Off-site water, EWIF", "L per kWh", "pos_region", REGION, "ewif", 2, "Own EWIF")):
         value = table_.at(column, c(pos))
         shown = "FIXED(%s,%d)" % (value, digits) if digits else figures(value)
-        _field(page, key, label, unit, in_use.format(x=on_assessment(key), t=table(pos, value, shown), u='""'), number="General")
+        _field(page, key, label, unit, in_use(key, pos, value, shown), number="General")
         limit(key, title)
     _field(page, "own_source", "Source of my own values", "", "Name the meter, the report or the contract, with its date. For the Inventory, add a row to the table instead.", height=32)
 

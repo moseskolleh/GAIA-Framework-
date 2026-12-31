@@ -193,7 +193,9 @@ table does not hold every grid.
 - The Assessment takes your own measured or disclosed values, shows results per
   functional unit and the preview, and names the first invalid input. While an input is
   invalid it shows no grade.
-- An error value such as #N/A in a list is named beside its row and stays out of the totals.
+- **Damaged rows are named and stay out of the totals.** One kind holds an error value such as
+  #N/A, also in a model row of your own. In the other kind, cells were cut or dragged. The
+  formulas of a spreadsheet follow such cells and would then read the wrong ones.
 - Lists refuse unknown entries. Sheets are protected without a password, so that a
   formula cannot be overwritten by accident.
 
@@ -222,6 +224,7 @@ table does not hold every grid.
 - **Links**: every view and every estimate has an address. A link that a message changed or
   cut off still opens as far as it can be read, and the page names what is missing.
 - When the browser cannot store the portfolio, the page says so and asks you to export it.
+  What a second tab stores in the meantime stays in the list of both tabs.
 - A page opened as a file on the computer keeps a second copy of the portfolio in its tab.
   Chromium browsers sometimes show such a page an empty store after a reload.
 - A Content-Security-Policy forbids the page to load anything from the network and to

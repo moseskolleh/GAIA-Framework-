@@ -159,6 +159,15 @@ check("Back closes an open dialog, which belongs to the view behind it", { store
   assert.equal(await dialogs.count(), 0, "the import"); assert.equal(await tab.text("[data-key=model]"), model); assert.deepEqual(await saved(tab), [["A", 1000]]);
 });
 
+check("Back from an open dialog to a part of a page leaves the focus at that part", { size: [1366, 768], hash: "#method", store: stored([A]) }, async tab => {
+  const { press, page } = tab, at = () => page.evaluate(() => { const n = document.activeElement; return [n.textContent.slice(0, 40), Math.round(n.getBoundingClientRect().top), Math.round(scrollY)]; });
+  // Without the mouse, because the tool moves the page before it clicks.
+  const leave = async () => { await page.locator('[data-view="portfolio"]').evaluate(n => n.click()); await page.locator("#view-portfolio").waitFor(); };
+  await page.locator(".toc a").last().click(); await tab.settled(); const part = await at(); assert.ok(part[2] > 1000 && part[1] > 0 && part[1] < 300, "the last part stands at the top of the window: " + part);
+  await leave(); await back(tab, "method"); await tab.soon(async () => assert.deepEqual(await at(), part, "without a dialog"));
+  await leave(); await press("Import"); await page.locator("dialog[open]").waitFor(); await back(tab, "method"); await tab.settled(); assert.deepEqual(await at(), part, "with a dialog");
+});
+
 check("the focus goes on from the place where a dialog or a message was", { store: stored([A, B]) }, async tab => {
   const { press, focused, page, go } = tab;
   await press("model"); await page.getByRole("dialog").waitFor(); await page.keyboard.press("Escape"); assert.equal(await focused(), "model");

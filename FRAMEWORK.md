@@ -281,7 +281,7 @@ Grades are assigned on **central-estimate energy per request** against fixed, lo
 | **D** | ≤ 3.0 | ≤ 10 | ≤ 30 | ≤ 100 |
 | **E** | > 3.0 | > 10 | > 30 | > 100 |
 
-A limit belongs to the better grade. The energy is rounded to twelve significant digits before the comparison. Without this step, a request of 0.2 Wh × 1.5 would miss the limit of 0.3 Wh by the rounding error of the computer.
+A limit belongs to the better grade. So does an energy that is above the limit by at most 10⁻¹² of it. Without this allowance, a request of 0.2 Wh × 1.5 would miss the limit of 0.3 Wh by the rounding error of the computer.
 
 **What the limits rest on.** Two published figures lie behind the limits of A and B in the Standard class: 0.24 Wh for the median Gemini Apps text prompt falls in A, and 0.34 Wh for the average ChatGPT query falls in B. All other limits continue the spacing and are design choices. No measurement anchors grade E. The benchmark figures for o3 (Jegham et al.) show where long reasoning falls: a medium prompt of 21.4 Wh is grade C in the Reasoning/agentic class, and a long prompt of about 33 Wh is grade D there and grade E in the Heavy class.
 

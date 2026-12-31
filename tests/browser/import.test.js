@@ -6,10 +6,12 @@ const { assert, check, fixture, logic, make, says, stored } = require("./lib.js"
 /* The line that is read out. The preview below it is not. */
 const STATUS = "dialog [role=status]:not(.toasts)", said = tab => tab.text(STATUS);
 const spoken = tab => tab.page.locator(STATUS).filter({ hasText: /\w/ }).waitFor();
-/* Opens the sheet and gives it a file, or a text to paste. */
+/* Opens the sheet and gives it a fixture, a new file as [name, content], or a text to paste. */
 async function load(tab, file, pasted) {
   await tab.go("portfolio"); await tab.press("Import");
-  if (pasted === undefined) await tab.page.locator("#import-file").setInputFiles(typeof file === "string" ? fixture(file) : file); else await tab.page.locator("#import-text").fill(pasted);
+  if (pasted !== undefined) await tab.page.locator("#import-text").fill(pasted);
+  else if (typeof file === "string") await tab.page.locator("#import-file").setInputFiles(fixture(file));
+  else await tab.pick(file[0], file[1]);
   await spoken(tab);
 }
 /* The tick and the model button of one line of usage data. */
@@ -132,10 +134,10 @@ check("files that cannot be read say so and change nothing", { store: stored([ma
   const { page, press, go, text } = tab, read = async (body, want) => { await page.locator("#import-text").fill(body); await page.locator("dialog .callout").filter({ hasText: want }).waitFor(); };
   await go("portfolio"); await press("Import");
   await read("{\"a\":", "This is not valid JSON. GAIA reads CSV and JSON."); await read("model,tokens\n", "No rows found in this file. GAIA reads CSV and JSON.");
-  await page.locator("#import-file").setInputFiles({ name: "empty.csv", mimeType: "text/csv", buffer: Buffer.from("") }); await page.locator("dialog .callout").filter({ hasText: "The file is empty." }).waitFor();
-  await page.locator("#import-file").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 255, 254, 0, 1]) }); await page.waitForTimeout(200);
+  await tab.pick("empty.csv", ""); await page.locator("dialog .callout").filter({ hasText: "The file is empty." }).waitFor();
+  await tab.pick("photo.png", Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 255, 254, 0, 1])); await page.waitForTimeout(200);
   assert.equal(await page.locator('dialog [data-key="add"]:enabled').count(), 0, "a picture gives no use case");
-  await page.locator("#import-file").setInputFiles({ name: "big.csv", mimeType: "text/csv", buffer: Buffer.alloc(26e6, "a") }); await page.locator("dialog .callout").filter({ hasText: "This file is larger than 25 MB." }).waitFor();
+  await tab.pick("big.csv", Buffer.alloc(26e6, "a")); await page.locator("dialog .callout").filter({ hasText: "This file is larger than 25 MB." }).waitFor();
   await page.keyboard.press("Escape"); assert.deepEqual((await tab.rows()).map(u => u.name), ["Kept"]); says(await text("#portfolio-body"), /Kept/);
 });
 
@@ -161,7 +163,7 @@ check("a large usage file is read without freezing the page", {}, async tab => {
   for (let i = 0; i < 60000; i++) lines.push("2026-11-" + String(1 + i % 30).padStart(2, "0") + "," + ["gpt-5.6-terra", "gpt-5.6-luna", "claude-opus-5"][i % 3] + ",10,5000,3000");
   await tab.go("portfolio"); await tab.press("Import");
   const started = Date.now();
-  await tab.page.locator("#import-file").setInputFiles({ name: "usage.csv", mimeType: "text/csv", buffer: Buffer.from(lines.join("\n")) }); await spoken(tab);
+  await tab.pick("usage.csv", lines.join("\n")); await spoken(tab);
   assert.ok(Date.now() - started < 4000, "60,000 rows take " + (Date.now() - started) + " ms");
   assert.deepEqual((await preview(tab)).map(r => [r[0], r[2], r[3]]), ["gpt-5.6-terra", "gpt-5.6-luna", "claude-opus-5"].map(m => [m, logic.count(Math.round(200000 / 30 * 365.25 / 12)), "500 / 300"]));
   assert.ok(fs.existsSync(fixture("gateway-daily.csv")));
@@ -207,22 +209,27 @@ check("a table without dates asks for the days it covers", {}, async tab => {
 });
 
 check("files of spreadsheet programs are read in every encoding, and a workbook says what to do", {}, async tab => {
-  const text = "Use case;Model;Tokens in;Tokens out;Requests per month\nM\u00fcller Bot;GPT-5.6 Terra;500;300;1000\n", as = buffer => ({ name: "list.csv", mimeType: "text/csv", buffer });
+  const text = "Use case;Model;Tokens in;Tokens out;Requests per month\nM\u00fcller Bot;GPT-5.6 Terra;500;300;1000\n";
   for (const [what, buffer] of [["UTF-8", Buffer.from(text, "utf8")], ["UTF-16", Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")])], ["Windows-1252", Buffer.from(text, "latin1")]]) {
-    await load(tab, as(buffer)); says(await tab.text("dialog .preview"), /M\u00fcller Bot/, what);
+    await load(tab, ["list.csv", buffer]); says(await tab.text("dialog .preview"), /M\u00fcller Bot/, what);
     await tab.press("cancel"); await tab.page.locator("dialog").waitFor({ state: "detached" });
   }
-  await load(tab, { name: "list.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from([0x50, 0x4b, 3, 4, 20, 0]) });
+  await load(tab, ["list.xlsx", Buffer.from([0x50, 0x4b, 3, 4, 20, 0])]);
   assert.equal(await said(tab), "This is an Excel workbook. Save the sheet as CSV first and choose that file, or copy its rows and paste them here.");
 });
 
 check("a portfolio takes 2,000 use cases, and a longer table is no list of them", {}, async tab => {
   const { page, at, press } = tab, line = "Bot," + logic.CURRENT[0].model + ",S,500,300,10\n";
-  const list = n => ({ name: "list.csv", mimeType: "text/csv", buffer: Buffer.from("name,model,task_class,tokens_in,tokens_out,requests_per_month\n" + line.repeat(n)) });
+  const list = n => ["list.csv", "name,model,task_class,tokens_in,tokens_out,requests_per_month\n" + line.repeat(n)];
   await load(tab, list(2001));
-  assert.equal(await said(tab), "These are 2,001 rows, and a portfolio holds up to 2,000 use cases. If one row is a request or a day, choose “The use of a model in a period”."); assert.ok(await at("add").isDisabled());
+  assert.equal(await said(tab), "These are 2,001 rows. A portfolio holds up to 2,000 use cases. If one row is a request or a day, choose “The use of a model in a period”."); assert.ok(await at("add").isDisabled());
   await at("kind-usage").check(); await tab.soon(async () => says(await said(tab), /^1 line found\./));
-  await page.locator("#import-file").setInputFiles(list(2000)); await tab.soon(async () => assert.equal(await said(tab), "2,000 use cases found."));
+  await tab.pick(...list(2000)); await tab.soon(async () => assert.equal(await said(tab), "2,000 use cases found."));
   await press("add"); const names = (await tab.rows()).map(u => u.name); assert.deepEqual([names.length, new Set(names).size, names[0], names[1999]], [2000, 2000, "Bot", "Bot (2000)"]);
-  await load(tab, list(1)); assert.deepEqual([await at("add").isDisabled(), await at("replace").isEnabled(), await tab.text("dialog .sheet-foot .hint")], [true, true, "A portfolio holds up to 2,000 use cases, and yours has 2,000."]);
+  await load(tab, list(1));
+  // The reason for the grey button stands beside it in a low window too.
+  for (const [width, height] of [[1280, 900], [1280, 460], [844, 390], [390, 844]]) {
+    await page.setViewportSize({ width, height }); const why = page.locator("dialog .sheet-foot .bad");
+    assert.deepEqual([await at("add").isDisabled(), await at("replace").isEnabled(), await why.innerText(), await why.isVisible()], [true, true, "A portfolio holds up to 2,000 use cases, and yours has 2,000.", true], width + " x " + height);
+  }
 });

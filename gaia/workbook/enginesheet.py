@@ -2,7 +2,7 @@
 
 from .. import engine, tables
 from . import refs
-from .chain import CHAIN, on_assessment
+from .chain import CHAIN, FIRST_CHECKS, on_assessment
 from .layout import NUMBER, Page
 from .refs import CONSTANT, EQUIVALENT, FACILITY, MODEL, TASK, text
 
@@ -119,10 +119,15 @@ def _checks(page):
         _how(page, r, "Position in the table. The whole name has to match" if found else "The check column of the row that was found")
     _section(page, c.check_head, "Checks of the inputs")
     _heads(page, c.check_head + 1, ("Input", None, "Problem", None, "1 = problem", "Message"))
+    before = []
     for key, name, test, message in c.checks:
         r = c.rows["c_" + key]
         found = "IF(%s,1,0)" % test
-        page.row(r, [name, None, "=" + c.fill(found if key == "error" else "IF({c_error}=1,0,%s)" % found), None, None], ROW_KINDS)
+        if before:
+            found = "IF(%s>0,0,%s)" % ("+".join(before), found)
+        if key in FIRST_CHECKS:
+            before.append("{c_%s}" % key)
+        page.row(r, [name, None, "=" + c.fill(found), None, None], ROW_KINDS)
         _how(page, r, '=IF($C$%d=1,%s,"–")' % (r, c.fill(message)))
     a, b = c.rows["c_" + c.checks[0][0]], c.rows["c_" + c.checks[-1][0]]
     inputs, flags, words = ("$%s$%d:$%s$%d" % (x, a, x, b) for x in "ACF")
@@ -133,7 +138,7 @@ def _checks(page):
                 inputs, flags, words, flags),
              "Shown in the status line of Assessment"),
             ("ok", "All inputs can be used", "=IF({problems}=0,1,0)", "1 = yes"),
-            ("signature", "Inputs in one text", '=IF({c_error}=1,"",%s)' % signature,
+            ("signature", "Inputs in one text", '=IF(%s>0,"",%s)' % ("+".join(before), signature),
              "A copy of the sheet Assessment compares its own inputs with this text and says that it is a copy")):
         r = c.rows[key]
         page.row(r, [name, None, c.fill(formula), None, None], ["label_strong", "result", "result_text", "result", "note"])

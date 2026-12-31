@@ -32,7 +32,7 @@ h2 .tag { margin-left: 10px; vertical-align: 3px; }
 
 .callout { display: flex; gap: 10px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: var(--r2); background: var(--surface-2); font-size: .9rem; }
 .callout > .icon { margin-top: 2px; color: var(--ink-3); }
-.callout > div { display: grid; gap: 4px; min-width: 0; justify-items: start; }
+.callout > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; justify-items: start; overflow-wrap: anywhere; }
 .callout.warn { background: var(--warn-wash); border-color: var(--warn-line); }
 .callout.warn > .icon { color: var(--warn); }
 .callout + .callout { margin-top: var(--s2); }
@@ -115,6 +115,7 @@ details > summary { cursor: pointer; }
 .explain b { color: var(--ink); display: block; }
 .toasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 65; width: max-content; max-width: calc(100vw - 32px); }
 .toast { display: flex; align-items: center; gap: var(--s4); padding: 8px 8px 8px 18px; border-radius: var(--r2); background: var(--ink); color: var(--paper); font-size: .925rem; box-shadow: var(--shadow-high); }
+.toast > span { min-width: 0; overflow-wrap: anywhere; }
 .toast .link { color: inherit; font-weight: 650; flex: none; min-height: 32px; }
 .toast .x { color: inherit; } .toast .x:hover { background: rgba(128, 128, 128, .35); color: inherit; }
 .toast :focus-visible { outline-color: currentColor; }

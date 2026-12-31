@@ -127,19 +127,20 @@ def units_per(unit, tokens_out=None, requests=None, users=None, requests_per_out
 
 
 # ----------------------------------------------------------- §5 interpretation
-def grade(energy_wh, bands):
-    """§5.2 The letter for a central energy per request within its task class.
+# 0.2 Wh times 1.5 is 0.30000000000000004 for a computer. With this allowance it
+# is on the limit of 0.3, as it is on paper.
+ALLOWANCE = 1 + 1e-12
 
-    0.2 Wh times 1.5 is 0.30000000000000004 for a computer. Twelve digits decide,
-    so that it is on the limit of 0.3 as it is on paper."""
-    energy_wh = float("%.12g" % energy_wh)
-    if energy_wh <= bands["a"]:
+
+def grade(energy_wh, bands):
+    """§5.2 The letter for a central energy per request within its task class."""
+    if energy_wh <= bands["a"] * ALLOWANCE:
         return "A"
-    if energy_wh <= bands["b"]:
+    if energy_wh <= bands["b"] * ALLOWANCE:
         return "B"
-    if energy_wh <= bands["c"]:
+    if energy_wh <= bands["c"] * ALLOWANCE:
         return "C"
-    if energy_wh <= bands["d"]:
+    if energy_wh <= bands["d"] * ALLOWANCE:
         return "D"
     return "E"
 
