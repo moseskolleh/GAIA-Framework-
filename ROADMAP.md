@@ -2,7 +2,7 @@
 
 ## From estimator to instrument: the implementation plan for 2.3 → 4.0
 
-**Companion to FRAMEWORK.md, DECISIONS.md and COMPARISON.md §4 · Drafted September 2026 against v2.2.0 · Updated December 2026 for v2.4.0**
+**Companion to FRAMEWORK.md, DECISIONS.md and COMPARISON.md §4 · Drafted September 2026 against v2.2.0 · Updated January 2027 for v2.4.0**
 
 This is the build plan. COMPARISON.md §4 lists the gaps; this document turns
 them, and some ambitions of its own, into ordered steps. Each step says why it

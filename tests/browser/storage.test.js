@@ -206,6 +206,13 @@ check("a row that is open while a new version of the page comes out is not calle
   assert.deepEqual(tab.asked, ["beforeunload"], "and saved without another question");
 });
 
+const OWN_22 = { name: "A", model: logic.D.custom_model, task: "S", region: "Global average", facility: "Unknown (API default)", tIn: 500, tOut: 300, q: 10000 };
+check("a row of 2.2 with an own model is not called unsaved after a reload", { store: { "gaia.portfolio.v2": JSON.stringify([OWN_22]) } }, async tab => {
+  await tab.go("portfolio"); await tab.page.locator('[data-key^="edit-"]').click(); await tab.page.waitForTimeout(300);
+  for (let i = 0; i < 2; i++) { await tab.reload(); assert.equal(await tab.notice(), "You are editing “A” from your portfolio. Stop editing and start a new estimate"); }
+  assert.deepEqual(tab.asked, []);
+});
+
 check("a row that another tab has changed is not replaced without a question, also after a reload", { store: stored([make({ name: "A" })]) }, async one => {
   const two = await one.another(), requests = async () => (await one.rows()).map(u => u.requests);
   await one.go("portfolio"); await one.press("edit-row1"); await one.type("requests", "77"); await one.page.waitForTimeout(300);

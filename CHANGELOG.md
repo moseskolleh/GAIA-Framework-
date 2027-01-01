@@ -9,7 +9,7 @@ never silently.
 
 ---
 
-## 2.4.0 — 2026-12-31
+## 2.4.0 — 2027-01-01
 
 37 context windows, 8 parameter counts and the architecture of Granite 4.2 30B now have
 the values of the official model cards. Version 2.3.0 had listed them as open. No
@@ -30,8 +30,7 @@ equation, constant or grade band changed. The central energy figure changed in 2
   among the limitations. A row whose energy figure rests on such a number has a note as well.
 - **The notice "larger than the context window" follows the new lengths.** It appears later
   for 33 models and earlier for four: Command A+, MiniMax-M2.7, Phi-4-reasoning-vision-15B
-  and Qwen3-Omni-30B-A3B. For Command A+ it can come too early. The maker gives 128K for the
-  input and 64K for the output, and the tools compare the sum of both with 128K.
+  and Qwen3-Omni-30B-A3B.
 - **The model suggested as "one class smaller" changes for 13 open Frontier models.** Where a
   maker has no smaller model that fits, both tools suggest the middle one of the open Mid
   class. Granite 4.2 30B has moved up in that class, so the middle is another model.
@@ -55,11 +54,14 @@ equation, constant or grade band changed. The central energy figure changed in 2
 **Context windows in `models.csv`.** The column has a written rule now. It holds the longest
 length that the provider states, also when the user has to switch on an extension for it, such
 as YaRN. Where the provider states none, or where the setting of the published model is newer,
-it holds that setting. For 14 of the 37 models the old value was the native length, which
-stands on the same card: the ten Qwen models with 1M, the three Granite models and Ring-2.6-1T.
-These 14, the three Nemotron 3 models and Arcee Trinity Large are published with a shorter
-setting than the table now has. A server that runs one of them as published takes only the
-shorter length, and the tools do not say so.
+it holds that setting. Command A+ is such a case. Its card gives 128K for the input and 64K for
+the output, and two days later Cohere corrected the setting to 200,000 tokens.
+
+For 14 of the 37 models the old value was the native length, which stands on the same card:
+the ten Qwen models with 1M, the three Granite models and Ring-2.6-1T. These 14, the three
+Nemotron 3 models and Arcee Trinity Large are published with a shorter setting than the table
+now has. A server that runs one of them as published takes only the shorter length, and the
+tools do not say so.
 
 | 2.3.0 | 2.4.0 | Models |
 |---:|---:|---|
@@ -72,7 +74,7 @@ shorter length, and the tools do not say so.
 | 256K | 1M | Qwen3.8-2.4T-A95B, Qwen3.8-27B, Qwen3.6-27B, Qwen3.6-35B-A3B, Qwen3.5-397B-A17B, Qwen3.5-122B-A10B, Qwen3.5-35B-A3B, Qwen3.5-27B, Qwen3.5-9B, Qwen3.5-4B, Kimi K3, MiMo-V2.5-Pro, MiMo-V2.5 |
 | 64K | 16K | Phi-4-reasoning-vision-15B |
 | 128K | 64K | Qwen3-Omni-30B-A3B |
-| 256K | 128K | Command A+ |
+| 256K | 200K | Command A+ |
 | 1M | 200K | MiniMax-M2.7 |
 
 **Total parameters in `models.csv`**, in billions. No result uses them.
@@ -87,10 +89,11 @@ shorter length, and the tools do not say so.
 
 **Where the values come from.** `evidence/model-cards-2026-12-30.csv` holds the quote and the
 address of each. The last of three automated readings, on 31 December 2026, was made without
-knowing the values, and it found all 46. CONTRIBUTING.md asks that a person reads a number in
-its source (P1), and these were entered before anybody had done so. DECISIONS.md says why, and
-question 18 of ROADMAP.md counts those that still wait. A line of the evidence file gets the
-new state `confirmed` when a person has read the value at its address.
+knowing the values, and it found 45 of the 46. For Command A+ it gave the 128K of the card.
+CONTRIBUTING.md asks that a person reads a number in its source (P1), and these were entered
+before anybody had done so. DECISIONS.md says why, and question 18 of ROADMAP.md counts those
+that still wait. A line of the evidence file gets the new state `confirmed` when a person has
+read the value at its address.
 
 **Still open** are six architectures, five release dates and two parameter counts (ROADMAP.md,
 questions 18 and 19). Three of these lines are new. NVIDIA states 3.5 billion active parameters
@@ -108,6 +111,8 @@ Mistral AI names 256K on its model card and has published the weights.
 
 - A use case of the portfolio that was open in a tab during an update is called unsaved only
   when you have changed it. The page had compared the version number as well.
+- The same holds after a reload for a row of version 2.2 with the model "Custom / my own model".
+  The last digit of its lower bound had changed when the page read it again.
 
 ### Workbook
 

@@ -392,12 +392,13 @@ function cleanUseCase(raw) {
   } else if (u.model === OWN && raw.own_model && D.classes.indexOf(raw.own_model.cls) >= 0) {
     u.own_model = classEstimate(raw.own_model.cls);
   } else if (u.model === OWN && raw.own_model) {
-    // The band of the tier is the smallest one there is (§4.5).
+    // The band of the tier is the smallest one there is (§4.5). A bound that is off in its last digits alone stays.
     const o = raw.own_model, tier = D.tiers.indexOf(o.tier) >= 0 ? o.tier : "T4", e = num(o.e_out), band = tierBand(tier);
+    const lo = num(o.lo) || e, hi = num(o.hi) || e, near = 1 + 1e-9;
     u.own_model = {
       label: str(o.label, 120), e_out: e, tier, source: str(o.source, 300),
-      lo: e === null ? null : Math.min(num(o.lo) || e, e / band),
-      hi: e === null ? null : Math.max(num(o.hi) || e, e * band),
+      lo: e === null ? null : lo <= e / band * near ? lo : e / band,
+      hi: e === null ? null : hi * near >= e * band ? hi : e * band,
     };
     if (o.meter) u.own_model.meter = cleanMeter(o.meter);
   }

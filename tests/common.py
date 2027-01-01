@@ -113,7 +113,7 @@ def csv_rows(name, folder=DATA):
 
     Read without gaia/tables.py on purpose: a test that used the loader of the
     builders could not see a mistake in it."""
-    with open(os.path.join(folder, name + ".csv"), newline="", encoding="utf-8") as f:
+    with open(os.path.join(folder, name + ".csv"), newline="", encoding="utf-8-sig") as f:
         return [r for r in csv.DictReader(f) if any((v or "").strip() for v in r.values())]
 
 
@@ -177,7 +177,7 @@ class Copy:
 
 def edit_file(path, change):
     """Apply change(head, rows) to a CSV file. Both are lists of plain cells."""
-    with open(path, newline="", encoding="utf-8") as f:
+    with open(path, newline="", encoding="utf-8-sig") as f:
         head, *rows = csv.reader(f)
     before = repr((head, rows))
     rows = change(head, rows) or rows

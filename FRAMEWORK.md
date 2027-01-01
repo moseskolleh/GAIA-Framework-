@@ -2,7 +2,7 @@
 
 ## Green AI Assessment — a science-based framework for measuring, judging, and reducing the environmental footprint of AI use
 
-**Version:** 2.4.0 · **Status:** Specification · **Date:** December 2026 · **Licence:** MIT
+**Version:** 2.4.0 · **Status:** Specification · **Date:** January 2027 · **Licence:** MIT
 
 For the same valid inputs, version 2.4 gives the same central energy, carbon and water results as 2.2 and 2.3 for every model except two, whose parameter counts were corrected: Granite 4.2 30B and Qwen3 32B. No equation, constant or grade band changed. [CHANGELOG.md](CHANGELOG.md) lists the values, bounds and texts that were corrected.
 

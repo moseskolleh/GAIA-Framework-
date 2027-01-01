@@ -2,7 +2,7 @@
 
 ## Capability comparison, macro-framework alignment (UN SDGs, GRI, ESRS, IFRS), and the improvement roadmap that falls out of it
 
-**Companion to FRAMEWORK.md §7 · Version 2.4.0 · December 2026**
+**Companion to FRAMEWORK.md §7 · Version 2.4.0 · January 2027**
 
 This document does three things. It compares GAIA with nine technical instruments, capability by capability. It maps GAIA's outputs onto the reporting frameworks organizations use: the UN Sustainable Development Goals, GRI, ESRS/CSRD, IFRS S2, CDP, SBTi, the EU AI Act and the UN Global Compact. It states where other instruments are stronger and links each gap to a step of [ROADMAP.md](ROADMAP.md).
 

@@ -2,7 +2,7 @@
 
 **Green AI Assessment: a framework for measuring, judging, and reducing the environmental footprint of AI use.**
 
-Version 2.4.0 · December 2026
+Version 2.4.0 · January 2027
 
 GAIA is a decision-oriented assessment framework for organizations that *use* AI systems through APIs, hosted deployments or self-hosted models. It answers three questions: (1) how large is the footprint of our AI use in energy, carbon and water, with bounds and sources; (2) is it reasonable for the task, compared with fixed bands per task class; and (3) what should we change, and what evidence supports each measure. GAIA does not replace measurement standards. It builds on SCI (ISO/IEC 21031:2024), ISO 14040/44, ITU-T L.1410 and the GHG Protocol, and adds the steps an organization needs to decide and to report.
 

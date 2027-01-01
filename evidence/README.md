@@ -13,9 +13,12 @@ page. The file has one line for each difference that was left after that.
 
 A third reading followed on 31 December 2026, before the numbers entered the table. It
 covered the 37 context windows, the 8 parameter counts and the architecture of Granite
-4.2 30B. The readers got the names of the 42 models and not the values. They found the
-same 46 values. For four context windows the first reading had another answer: the native
-128K for the three Granite 4.2 models, and 196K from a guide for MiniMax-M2.7.
+4.2 30B. The readers got the names of the 42 models and not the values. They found 45 of
+the 46 values. For Command A+ all three readings gave the 128K of the card. A check on
+1 January 2027 showed that Cohere had corrected the setting of the model to 200,000 tokens
+two days after the card, so the table holds 200K. For four more context windows the first
+reading had another answer: the native 128K for the three Granite 4.2 models, and 196K from
+a guide for MiniMax-M2.7.
 
 The third reading also found two more differences, in the active parameters of Nemotron 3
 Nano and in the architecture of LFM2.5-2.6B. The second reading had judged the table to be
@@ -53,7 +56,8 @@ architecture (question 19). For the active parameters of Nemotron 3 Nano and of 
 Small 4 the makers state several counts (question 18).
 
 Edit the files of this folder and of `data/` as text, because a spreadsheet program can
-change dates and separators.
+change dates and separators. Put a text that holds a comma or a double quote in double
+quotes, and write each double quote inside it twice.
 
 ## Confirm a number that is in the table
 
@@ -68,17 +72,17 @@ change dates and separators.
 4. Go on with "After the edit".
 
 **How to compare.** A configuration file calls the context window `max_position_embeddings`
-and counts single tokens. 16384 is 16K, 65536 is 64K, 131072 is 128K, 204800 is 200K, 262144
-is 256K and 1048576 is 1M. A card that says 1,010,000 tokens also stands as 1M. Parameters
-are rounded, so 35259818545 is 35.3 billion. In a dense model all parameters are active, so
-the 30B on the card of Granite 4.2 30B is its active count as well. Gemma 4 E4B and E2B are
-the exceptions. Their active count is the one that the card calls effective, without the
-embeddings.
+and counts single tokens. 16384 is 16K, 65536 is 64K, 131072 is 128K, 200000 and 204800 are
+200K, 262144 is 256K and 1048576 is 1M. A card that says 1,010,000 tokens also stands as 1M.
+Parameters are rounded, so 35259818545 is 35.3 billion. In a dense model all parameters are
+active, so the 30B on the card of Granite 4.2 30B is its active count as well. Gemma 4 E4B
+and E2B are the exceptions. Their active count is the one that the card calls effective,
+without the embeddings.
 
 ## Close an open line
 
-1. Open the address and find the quote. The remark names the other values that the maker
-   states.
+1. Open the address and find the quote. The remark names other values of the maker where
+   the readings found some.
 2. If the table is to stay as it is, set `state` to `kept`. If not, go to "Change a value".
 3. Go on with "After the edit". ROADMAP.md speaks of Nemotron 3 Nano, Mistral Small 4 and
    LFM2.5-2.6B, so a sentence there can need new words when one of these lines is closed.
@@ -100,12 +104,15 @@ embeddings.
 
 ## After the edit
 
-1. Run `python3 tests/stated.py`, `make build` and `make test`, and commit every file that
+1. Until version 2.4.0 is merged, read its section of `CHANGELOG.md` and its entry in
+   `DECISIONS.md`, and correct what is no longer true. They say how many values and open lines
+   there are and that numbers still wait, and no test compares them with this file.
+2. Run `python3 tests/stated.py`, `make build` and `make test`, and commit every file that
    changed. The first command writes the new counts into the documents and the page.
    CONTRIBUTING.md, "Set up", says what to install.
-2. When a message says that a sentence is no longer true, word it anew, and then change the
+3. When a message says that a sentence is no longer true, word it anew, and then change the
    sentence or its claim in `tests/stated.py` as well.
-3. A count that reaches zero goes out of its sentence, in the documents and at the top of
+4. A count that reaches zero goes out of its sentence, in the documents and at the top of
    `tests/stated.py`. Then run the commands again.
    - The context windows and the parameter counts stand in `README.md`, `FRAMEWORK.md` §10,
      question 18 of `ROADMAP.md` and `web/template.html`. When both are zero, take these four

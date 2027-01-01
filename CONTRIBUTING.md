@@ -161,16 +161,18 @@ alone. Add an entry to `DECISIONS.md` that argues the change against P1 to P7.
 - A change of a method, or anything else that gives another result for the same input
   and the same data, raises the first number and needs an entry in `DECISIONS.md`.
 
-Put your line under a heading `## Unreleased` at the top of `CHANGELOG.md`. A
-maintainer turns that heading into a version. When a number in `data/` has changed, this
+Put your line under a heading `## Unreleased`, above the newest version in `CHANGELOG.md`.
+A maintainer turns that heading into a version. When a number in `data/` has changed, this
 happens before the merge, because a merge publishes the page at once, and links and reports
 name their data by the version. The number and the date then change in `VERSION`,
 `README.md`, `FRAMEWORK.md`, `COMPARISON.md`, `ROADMAP.md`, `CHANGELOG.md` and `sitemap.xml`
 together, and `make test` fails until they agree. `README.md` and `ROADMAP.md` also give
 numbers to the planned releases. When a version takes one of these numbers, the planned
 releases move up. The paragraph below the version line of `FRAMEWORK.md` compares the results
-with those of earlier versions, so it needs new words as well. Search the documents for the
-old number at the end, because the tests do not read every sentence that names it.
+with those of earlier versions, so it needs new words as well. At the end search the
+documents for the old number, and for the old numbers of the planned releases when they have
+moved. Search for the short form too, such as 2.5 for 2.5.0. The tests do not read every
+sentence that names a version.
 
 ## Things to keep
 

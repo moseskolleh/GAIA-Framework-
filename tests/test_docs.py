@@ -102,6 +102,8 @@ def versions(checks):
     said = read_text("VERSION")
     hit = re.fullmatch(r"(\d+)\.(\d+)\.(\d+) (\d{4}-\d{2}-\d{2})\n", said)
     checks("VERSION holds a number and a date", bool(hit), repr(said))
+    if not hit:
+        return
     version, date = said.split()
     day = datetime.date.fromisoformat(date)
     month = day.strftime("%B %Y")
@@ -125,18 +127,20 @@ def versions(checks):
             ("FRAMEWORK.md", "same valid inputs, version # gives", False), ("ROADMAP.md", "every step after #", False),
             ("ROADMAP.md", "After # the next ones", False), ("ROADMAP.md", r"# \(today\)", False),
             ("ROADMAP.md", "Together they are release #", True), ("README.md", "release # is planned", True),
+            ("ROADMAP.md", r"Phase \d as #", True),
             ("ROADMAP.md", r"^\| \*\*\d\*\* \|[^|]*\| # \|[^|]*\| Open", True)):
         for found in re.findall(words.replace("#", r"(\d+(?:\.\d+)+)"), read_text(name), re.M):
             later = tuple(map(int, found.split("."))) > tuple(map(int, version.split(".")))
             checks("%s: %r fits version %s" % (name, words.replace("#", found), version), later if planned else found in (version, short))
 
     # Contributors collect their lines under "Unreleased". The release names it.
-    log = read_text("CHANGELOG.md")
+    log = re.sub(r"[ \t]+$", "", read_text("CHANGELOG.md"), flags=re.M)
+    checks("CHANGELOG.md begins with its title and its introduction", bool(re.match(r"# .+\n\n[^#\n]", log)), log[:60])
     checks("CHANGELOG.md: Unreleased stands above every version", "Unreleased" not in re.findall(r"^## (.+)$", log, re.M)[1:])
     log = re.sub(r"^## Unreleased$", "", log, flags=re.M)
     entries = re.findall(r"^## (\S+)(?: — (\S+))?", log, re.M)
     checks("the top entry of CHANGELOG.md is this release", entries[:1] == [(version, date)], str(entries[:1]))
-    order = [tuple(map(int, v.split("."))) for v, _ in entries]
+    order = [tuple(map(int, re.findall(r"\d+", v))) for v, _ in entries]
     checks("the entries of CHANGELOG.md run from new to old", order == sorted(set(order), reverse=True), str(entries))
     checks("the dates of CHANGELOG.md run from new to old", [d for _, d in entries] == sorted(
         (d for _, d in entries), reverse=True), str(entries))
@@ -417,10 +421,13 @@ def counts(checks):
 def told(value, quote):
     """The quote holds the number of the table: 256K also as 262,144 or 256,000, and 35.3 billion as 35259818545.
 
-    270M and 1.6T are 0.27 and 1600 billion. A quote without a digit, such as "one million tokens", is not compared."""
-    hit, said = re.fullmatch(r"(\d+(?:\.\d+)?)([KM]?)", value), re.findall(r"\d[\d,]*(?:\.\d+)?", quote)
+    270M and 1.6T are 0.27 and 1600 billion. From 100 billion up the table has whole numbers, so 685 is 684531386000 as
+    well. A quote without a digit, such as "two million tokens", is not compared."""
+    hit = re.fullmatch(r"(\d+(?:\.\d+)?)([KM]?)", value)
+    said = re.findall(r"\d[\d,]*(?:\.\d+)?", re.sub(r"\bone (?=(?:m|b|tr)illion)", "1 ", quote, flags=re.I))
+    near = 0.5 if re.fullmatch(r"\d{3,}", value) else 0.005 if re.fullmatch(r"0\.\d\d", value) else 0.05
     sizes = {"K": (1, 1e3, 2 ** 10), "M": (1, 1e6, 2 ** 20), "": (1, 1e9, 1e3, 1e-3)}
-    return bool(hit) and (not said or any(abs(float(n.replace(",", "")) / size - float(hit[1])) < 0.05
+    return bool(hit) and (not said or any(abs(float(n.replace(",", "")) / size - float(hit[1])) < near
                                           for n in said for size in sizes[hit[2]]))
 
 

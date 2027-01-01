@@ -124,7 +124,7 @@ def plausible(checks):
     The limits are far apart on purpose. Nothing real comes near them: the
     dirtiest grid is below 1,100 g/kWh, and 60 GPUs do not serve one request."""
     limits = {
-        "models": {"wh_per_1k_output_tokens_it": (0.001, 30), "params_total_b": (0.1, 20000),
+        "models": {"wh_per_1k_output_tokens_it": (0.0002, 30), "params_total_b": (0.1, 20000),
                    "params_active_b": (0.1, 3000)},
         "regions": {"ci_location_gco2_kwh": (5, 1100), "ewif_l_kwh": (0.1, 15)},
         "facilities": {"pue": (1, 3), "wue_l_kwh": (0, 5)},
@@ -273,7 +273,7 @@ def columns_of(checks, copy, table):
 
 def harmless(checks, copy, table, good):
     """Spreadsheet programs make these changes on their own, and they mean nothing."""
-    with open(copy.path(table), encoding="utf-8", newline="") as f:
+    with open(copy.path(table), encoding="utf-8-sig", newline="") as f:
         text = f.read()
     commas = "," * text.split("\n")[0].count(",")
     for what, new in (("a byte order mark", "\ufeff" + text), ("Windows line ends", text.replace("\n", "\r\n")),

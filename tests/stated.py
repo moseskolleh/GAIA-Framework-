@@ -175,10 +175,18 @@ def evidence():
     for name in sorted(f for f in os.listdir(folder) if f.endswith(".csv")):
         with open(os.path.join(folder, name), encoding="utf-8-sig", newline="") as f:
             table = csv.DictReader(f)
-            if table.fieldnames != COLUMNS:
-                raise SystemExit("evidence/%s: the first line has to be %s. A spreadsheet program can change it when it "
-                                 "saves the file." % (name, ",".join(COLUMNS)))
-            out.append((name, list(table)))
+            try:
+                head, lines = table.fieldnames, list(table)
+            except UnicodeDecodeError as error:
+                raise SystemExit("evidence/%s is not saved as UTF-8: %s" % (name, error))
+        if head != COLUMNS:
+            raise SystemExit("evidence/%s: the first line has to be %s. A spreadsheet program can change it when it "
+                             "saves the file." % (name, ",".join(COLUMNS)))
+        for line in lines:
+            if None in line or line["address"] is None:
+                raise SystemExit("evidence/%s, %s, %s: a line has %d cells. Put a text that holds a comma in double quotes."
+                                 % (name, line["model"], line["field"], len(COLUMNS)))
+        out.append((name, lines))
     return out
 
 
@@ -293,10 +301,11 @@ def values():
         high / low, low, ", ".join(n for n in grid if grid[n] == low), high, ", ".join(n for n in grid if grid[n] == high))
     effect = {m["id"]: m["effect"] for m in tables.mitigation()}
     moe = [m for m in now if m["openness"] == "open" and m["cls"] == "Frontier" and m["params_active"]]
+    totals = [m["params_total"] for m in moe if m["params_total"]]
     trillions = lambda b: "%gB" % b if b < 1000 else "%gT" % (b / 1000)                     # noqa: E731
     sparse = "activate %g-%s of %s-%s parameters" % (
         min(m["params_active"] for m in moe), trillions(max(m["params_active"] for m in moe)),
-        trillions(min(m["params_total"] for m in moe)), trillions(max(m["params_total"] for m in moe)))
+        trillions(min(totals)), trillions(max(totals)))
 
     # A sentence that counts nothing has to go. The list holds only the counts that a sentence still asks for.
     none_left = [name for name in ("read_windows", "read_counts", "open_dates", "open_qwen")
@@ -320,8 +329,9 @@ def values():
          v3["derived"] and terra["anchored"], ""),
         ("FRAMEWORK.md §10 and ROADMAP.md §0, step 1.2 and success measures: no region lies in Africa and one in Latin "
          "America", (inside(AFRICA), inside(LATIN)) == ([], ["Brazil"]), str(inside(AFRICA) + inside(LATIN))),
-        ("ROADMAP.md, open question 18: of the counts that the readings changed, those of Granite 4.2 30B and Qwen3 32B set "
-         "an energy figure", setting("applied") | setting("confirmed") == {granite["model"], qwen["model"]}, ""),
+        ("FRAMEWORK.md, the paragraph below the version line, and ROADMAP.md, open question 18: of the counts that the "
+         "readings changed, those of Granite 4.2 30B and Qwen3 32B set an energy figure",
+         setting("applied") | setting("confirmed") == {granite["model"], qwen["model"]}, ""),
         ("data/models.csv: the basis says \"Not confirmed yet\" in the rows whose energy figure rests on a count that no "
          "person has confirmed, and in no other row",
          noted == setting("applied"), "Wrong in the row of " + ", ".join(sorted(noted ^ setting("applied")))),
