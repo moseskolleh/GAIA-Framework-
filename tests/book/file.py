@@ -15,7 +15,7 @@ import zipfile
 from common import ROOT, close, read_text
 
 from gaia import tables
-from gaia.workbook import chain, compare, inventory, mitigation, package, refs, report, usage
+from gaia.workbook import about, chain, compare, documents, inventory, mitigation, package, refs, report, usage
 from gaia.workbook.recalc import CellError, Recalc, corner
 import gaia.workbook                                # noqa: F401  sets up openpyxl
 from openpyxl import Workbook, load_workbook
@@ -74,6 +74,61 @@ def structure(checks):
                     if s in SHEETS[:7]:
                         checks("%s %s: no em dash" % (s, c.coordinate), "—" not in t, t[:120])
     contrast(checks)
+
+
+def words(text):
+    return re.sub(r"\s+", " ", re.sub(r"[*`]", "", text)).strip()
+
+
+def entries(text):
+    """The rows that the sheet Changelog has to show. This reads the text by blocks, gaia/workbook/documents.py by lines."""
+    out, place, part = [], None, None
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"^(#.*|[ \t]*\|.*(?:\n[ \t]*\|.*)*)$", r"\n\1\n", text, flags=re.M)  # a heading or a table is a block
+    for block in re.split(r"\n\s*\n|\n(?=\s*(?:[-*]|\d+\.)\s)", text):
+        block = block.strip()
+        if block.startswith("## "):
+            version, _, date = block[3:].partition(" — ")
+            place, part = (version, date), "Summary"
+        elif place is None or block in ("", "---"):
+            continue
+        elif block.startswith("#"):
+            part = words(block.lstrip("#"))
+        elif block.startswith("|"):
+            head, _, *lines = [[words(cell) for cell in line.strip().strip("|").split("|")] for line in block.split("\n")]
+            out += [(*place, part, ". ".join("%s: %s" % x for x in zip(head, line) if x[1]) + ".") for line in lines]
+        else:
+            out.append((*place, part, words(re.sub(r"^(?:[-*]|\d+\.)\s+", "", block))))
+    return out
+
+
+def history(checks):
+    """The sheet Changelog has one row for each entry of CHANGELOG.md, in the same order, and says what "Unreleased" means.
+
+    CHANGELOG.md has that heading only between two versions, so the sheet is written from three small texts as well."""
+    def compare_rows(where, ws, text):
+        head = next(r for r in range(1, 20) if ws.cell(r, 1).value == "Version")
+        rows, want = [tuple(c.value or "" for c in row) for row in ws.iter_rows(min_row=head + 1, max_col=4)], entries(text)
+        same(checks, where + ": the number of rows", len(want), len(rows))
+        for expected, row in zip(want, rows):
+            same(checks, "%s, %s: %s" % (where, expected[0], expected[3][:60]), expected, (*row[:3], words(row[3])))
+            checks("%s, %s: no marks of Markdown in %s" % (where, row[0], row[3][:60]), not re.search(r"\*\*|`", row[3]))
+        later = "“Unreleased” means that a change came after version %s " % tables.VERSION
+        checks(where + ": it says what a change without a version is", (later in ws["A3"].value) == (want[0][0] == "Unreleased"), ws["A3"].value)
+
+    real, read = read_text("CHANGELOG.md"), documents._text
+    compare_rows("Changelog", FILE["book"]["Changelog"], real)
+    checks("Changelog: the version of this file is one of them", (tables.VERSION, tables.VERSION_DATE) in {row[:2] for row in entries(real)})
+    last = "## %s — %s\n\n- An *old* line\n  goes on.\n" % (tables.VERSION, tables.VERSION_DATE)
+    for name, first in (("without Unreleased", ""), ("with an empty one", "## Unreleased\n\n---\n\n"),
+                        ("with changes in it", "## Unreleased\n\nWords.\n\n### Data\n\n- **New.** A\n  line.\n\n| A | B |\n|---|---|\n| 1 | `2` |\n\n")):
+        text, book = "# Changelog\n\nWords above.\n\n" + first + last, Workbook()
+        documents._text = lambda _: text
+        try:
+            about.changelog(book)
+        finally:
+            documents._text = read
+        compare_rows("a small changelog " + name, book["Changelog"], text)
 
 
 def shine(color):

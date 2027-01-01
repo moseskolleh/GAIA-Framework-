@@ -91,6 +91,7 @@ def rules():
     yield "models", cells(KIMI, **energy(*ten)), [(row, "A=" + active, "implies", ten[0])]
     yield "models", cells(KIMI, tier="T3"), [(row, "physics-derived", "T4")]
     yield "models", cells(KIMI, params_active_b="", params_total_b="-5"), [(row, "parameters", "above zero")]
+    yield "models", cells(KIMI, architecture="dense", params_total_b="1"), [(row, "more parameters are active")]
     # A modelled value has to say where it comes from (§4.5).
     for basis in ("Modelled from the size", "T4-physics(A=?): to be checked", "T4-physics(A=0)", "T4-physics(A=1.2.3)"):
         yield "models", cells(KIMI, basis=basis), [(row, "basis", "T4-physics(A=...)", "Class anchor")]

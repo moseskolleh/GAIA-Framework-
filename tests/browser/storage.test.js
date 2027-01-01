@@ -187,3 +187,31 @@ check("leaving the page with unsaved changes asks first, otherwise it does not",
   await type("requests", "77"); await page.waitForTimeout(300); answers.push(true); await tab.reload(); assert.deepEqual(asked, ["beforeunload"]);
   assert.equal(await tab.value("requests"), "77", "the draft is there again, and so is the row it belongs to"); assert.ok(await tab.at("Save changes").isEnabled());
 });
+
+check("a row that is open while a new version of the page comes out is not called unsaved", { store: stored([make({ name: "A" })]) }, async tab => {
+  // What a tab of version 2.3.0 has left behind.
+  const age = async () => {
+    await tab.page.waitForTimeout(300);
+    await tab.page.evaluate(() => {
+      const draft = JSON.parse(sessionStorage.getItem("gaia.draft"));
+      sessionStorage.setItem("gaia.draft", JSON.stringify(Object.assign(draft, { base: draft.base.replace(/&v=[^&]*$/, "&v=2.3.0") })));
+    });
+  };
+  await tab.go("portfolio"); await tab.press("edit-row1"); await age(); await tab.reload();
+  assert.equal(await tab.notice(), "You are editing “A” from your portfolio. Stop editing and start a new estimate");
+  await tab.reload(); assert.deepEqual(tab.asked, [], "nothing was changed, so nothing is asked");
+  await tab.type("requests", "77"); await age(); tab.answers.push(true); await tab.reload();
+  says(await tab.notice(), /Your changes are not saved yet\./, "a real change is still announced");
+  await tab.press("Save changes"); assert.deepEqual((await tab.rows()).map(u => u.requests), [77]);
+  assert.deepEqual(tab.asked, ["beforeunload"], "and saved without another question");
+});
+
+check("a row that another tab has changed is not replaced without a question, also after a reload", { store: stored([make({ name: "A" })]) }, async one => {
+  const two = await one.another(), requests = async () => (await one.rows()).map(u => u.requests);
+  await one.go("portfolio"); await one.press("edit-row1"); await one.type("requests", "77"); await one.page.waitForTimeout(300);
+  await two.go("portfolio"); await two.press("edit-row1"); await two.type("requests", "500"); await two.press("Save changes");
+  assert.deepEqual(await requests(), [500]);
+  one.answers.push(true, false); await one.reload(); await one.press("Save changes");
+  assert.deepEqual(one.asked, ["beforeunload", "“A” has been changed since you opened it here. Replace that version with yours?"]);
+  assert.deepEqual(await requests(), [500], "the answer was no");
+});

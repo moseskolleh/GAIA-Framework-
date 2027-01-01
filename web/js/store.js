@@ -136,7 +136,9 @@ function readDraft() {
   try { d = parseJSON(sessionStorage.getItem(KEYS.draft)); } catch (e) { /* start with the default */ }
   const use = d && cleanUseCase(d.use);
   if (!use) return;
-  Object.assign(state, { use, opened: String(d.line || state.opened), editing: d.editing, base: String(d.base || ""), parked: cleanUseCase(d.parked) });
+  // A new version of the page is no change of the row, so its number goes into the link.
+  const base = String(d.base || "").replace(/&v=[^&]*$/, "&v=" + D.version);
+  Object.assign(state, { use, opened: String(d.line || state.opened), editing: d.editing, base, parked: cleanUseCase(d.parked) });
   followRow();
 }
 

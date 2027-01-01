@@ -147,6 +147,18 @@ Each entry gives the decision, the reason, and how it stands against the princip
 
 **Principles.** P7: an assessment made with 2.2 can still be compared with one made now. The changes that would break this comparison are left for 3.0: the complete interval as the published one, new hardware constants, and another rule for embodied carbon.
 
+## Decisions after 2.3.0
+
+### 46 values from the model cards stand in the table before a person has confirmed them
+
+**Decision.** 37 context windows, 8 parameter counts and one architecture in `data/models.csv` now follow the official model cards, although only software has read them there. Each one has a quote and an address in `evidence/model-cards-2026-12-30.csv` and the state `applied`. The state becomes `confirmed` when a person has read the value at the address. This is an exception for these values. The rule of CONTRIBUTING.md, that a person reads a number in its source and types it, stays as it is. New is a rule for the context window. The column holds the longest length that the provider states, also when the user has to switch on an extension for it. Where the provider states none, or where the setting of the published model is newer, it holds that setting.
+
+**Reason.** Version 2.3.0 knew of these differences and showed the old values. Granite 4.2 30B stood with 9 billion active parameters although IBM calls it dense, so the tools showed less than a third of its energy. Two ways were open. Waiting for a reader would have kept values in the table that the makers contradict. Entering the new ones needs a mark, so that nobody takes them for confirmed. The mark is the state `applied` in `evidence/`, a note in the `basis` of the two rows whose energy figure rests on such a count, and a sentence among the limitations in both tools. The last of three automated readings was made without knowing the values, and it found all 46.
+
+Some cards give a native length and a longer one. Version 2.3.0 held the native length for 14 models and the longer one for others, such as Qwen3 32B and SmolLM3-3B, and no document said which of them counts. The notice on the context window is there to find a monthly total that was entered as one request, so it should not appear for a length that the model can reach. The price is that nothing warns a user whose own server runs with the shorter setting.
+
+**Principles.** P1 asks that a number can be traced, and each of these leads to a quote from an official page. A trace does not replace a reader. FRAMEWORK.md §10 and question 18 of ROADMAP.md count the numbers that still wait for one. P2: both energy figures that moved keep the band of T4, because they are still derived from the number of active parameters.
+
 ## The one-sentence summary
 
 **v1 had the right question and the right ingredients, but connected them with invented arithmetic; v2 connects the same question to the same ingredients through published measurements, standard formulas (SCI, ISO 14040/44, GHG Protocol), stated uncertainty, and a named source or a named assumption for every number.**
