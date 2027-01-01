@@ -5,6 +5,7 @@ is read and converted in exactly one place.
 """
 
 import csv
+import datetime
 import io
 import math
 import os
@@ -46,7 +47,13 @@ DEPLOYMENTS = (
 
 def _version():
     with open(os.path.join(ROOT, "VERSION"), encoding="utf-8") as f:
-        number, date = f.read().split()
+        text = f.read()
+    try:
+        number, date = text.split()
+        if datetime.date.fromisoformat(date).isoformat() != date:       # 20270101 is a date too
+            raise ValueError
+    except ValueError:
+        raise SystemExit("VERSION has to hold a number and a date, such as 2.4.0 2027-01-01. It holds %r" % text)
     return number, date
 
 

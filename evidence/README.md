@@ -90,17 +90,22 @@ without the embeddings.
 ## Change a value
 
 1. Write the value into `data/models.csv` and into `official`, put the words that say it and
-   their page into `quote` and `address`, and set `state` to `confirmed`. If the page shows
-   the value in `before`, put that one back into the table and take the line out instead.
+   their page into `quote` and `address`, correct the `remark`, and set `state` to
+   `confirmed`. If the page shows the value in `before`, put that one back into the table and
+   take the line out instead.
 2. Look at the cells that depend on it:
    - For a parameter count, these are the other count and the `basis`. A new number of active
      parameters also changes the energy figure and its bounds (CONTRIBUTING.md, "Add a
      model"). Take out "Not confirmed yet" as in step 3 above.
    - A release date also stands in `vintage`.
-3. Add a line to `CHANGELOG.md`, or correct the section of a version that is not merged yet.
+3. Search the documents and this file for the name of the model, and correct what is no
+   longer true. A context window against the rule of FRAMEWORK.md §4.5, such as a native
+   length or the 128K on the card of Command A+, needs another rule there, in
+   CONTRIBUTING.md ("Add a model") and in `DECISIONS.md`.
+4. Add a line to `CHANGELOG.md`, or correct the section of a version that is not merged yet.
    A changed table needs a version number that no merge has published (CONTRIBUTING.md,
    "Versions").
-4. Go on with "After the edit".
+5. Go on with "After the edit".
 
 ## After the edit
 

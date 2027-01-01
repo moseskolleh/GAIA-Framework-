@@ -72,7 +72,7 @@ SENTENCES = {
         "and {always} of the current models always reason.",
         "In {repeated} of the {all} model rows the vintage repeats the release date of the model,",
         "{read_windows} context {read_windows:window/windows} and {read_counts} parameter {read_counts:count/counts} come "
-        "from automated readings of the official model cards, and no person has confirmed them.",
+        "from automated readings of the official pages, and no person has confirmed them.",
         "tests/vectors/engine-v2.json holds {vectors} cases",
     ],
     "ROADMAP.md": [
@@ -123,7 +123,7 @@ SENTENCES = {
     ],
     "web/template.html": [
         "{read_windows} context {read_windows:window/windows} and {read_counts} parameter {read_counts:count/counts} come "
-        "from automated readings of the official model cards, and no person has confirmed them.",
+        "from automated readings of the official pages, and no person has confirmed them.",
     ],
 }
 # The documents say that no region of the table lies in Africa and one in Latin America.

@@ -12,7 +12,7 @@ never silently.
 ## 2.4.0 — 2027-01-01
 
 37 context windows, 8 parameter counts and the architecture of Granite 4.2 30B now have
-the values of the official model cards. Version 2.3.0 had listed them as open. No
+the values of the official pages. Version 2.3.0 had listed these differences as open. No
 equation, constant or grade band changed. The central energy figure changed in 2 of the
 134 model rows.
 

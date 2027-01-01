@@ -133,7 +133,7 @@ Standards (ISO/IEC 21031 & TR 20226, ITU-T L.1410 & L.1801) define *what should 
 
 ### Sources added in v2.3 and v2.4
 
-None. The values that changed in 2.4 follow the official model cards, and `evidence/` holds a quote and an address for each. The questions that need a person who reads a source are listed in [ROADMAP.md](ROADMAP.md#evidence-that-needs-a-person).
+None. The values that changed in 2.4 follow the official pages of the makers, and `evidence/` holds a quote and an address for each. The questions that need a person who reads a source are listed in [ROADMAP.md](ROADMAP.md#evidence-that-needs-a-person).
 
 ### Sources added in v2.2
 

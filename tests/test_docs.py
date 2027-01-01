@@ -101,7 +101,7 @@ def anchors(text):
 def versions(checks):
     said = read_text("VERSION")
     hit = re.fullmatch(r"(\d+)\.(\d+)\.(\d+) (\d{4}-\d{2}-\d{2})\n", said)
-    checks("VERSION holds a number and a date", bool(hit), repr(said))
+    checks("VERSION holds a number, a blank, a date and a line end", bool(hit), repr(said))
     if not hit:
         return
     version, date = said.split()
@@ -135,7 +135,7 @@ def versions(checks):
 
     # Contributors collect their lines under "Unreleased". The release names it.
     log = re.sub(r"[ \t]+$", "", read_text("CHANGELOG.md"), flags=re.M)
-    checks("CHANGELOG.md begins with its title and its introduction", bool(re.match(r"# .+\n\n[^#\n]", log)), log[:60])
+    checks("CHANGELOG.md begins with its title and its introduction", bool(re.match(r"\ufeff?\s*# .+\n\s*(?![-*+] )[^#\s]", log)), log[:60])
     checks("CHANGELOG.md: Unreleased stands above every version", "Unreleased" not in re.findall(r"^## (.+)$", log, re.M)[1:])
     log = re.sub(r"^## Unreleased$", "", log, flags=re.M)
     entries = re.findall(r"^## (\S+)(?: — (\S+))?", log, re.M)
@@ -447,7 +447,8 @@ def evidence(checks):
             want = line["official"] if line["state"] in ("applied", "confirmed") else line["before"]
             checks(where + " fits the table", now == want, "%s: the table has %r, not %r" % (line["state"], now, want))
             checks(where + " is a difference", line["before"] != line["official"])
-            checks(where + " has a quote and an address", len(line["quote"]) > 8 and line["address"].startswith("https://"))
+            checks(where + " has a quote and an address", len(line["quote"]) > 8 and line["address"].startswith("https://"),
+                   "the address reads %(address)r. A text that holds a comma has to stand in double quotes" % line)
             if line["field"] in stated.WINDOWS + stated.COUNTS:
                 checks(where + " stands in its quote", told(line["official"], line["quote"]), "%(official)s: %(quote)s" % line)
 

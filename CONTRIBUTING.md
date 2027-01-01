@@ -125,7 +125,7 @@ write.
 ## Confirm a value that is waiting
 
 `evidence/model-cards-2026-12-30.csv` lists the values in which `models.csv` differed from
-the official model cards, each with a quote and an address. Two kinds of lines wait for a
+the official pages, each with a quote and an address. Two kinds of lines wait for a
 person. A line marked `open` needs a decision. A number marked `applied` stands in the table,
 but only software has read it at the address. `evidence/README.md` has the steps for both.
 One line takes a few minutes.

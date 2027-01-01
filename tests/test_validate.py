@@ -124,7 +124,7 @@ def plausible(checks):
     The limits are far apart on purpose. Nothing real comes near them: the
     dirtiest grid is below 1,100 g/kWh, and 60 GPUs do not serve one request."""
     limits = {
-        "models": {"wh_per_1k_output_tokens_it": (0.0002, 30), "params_total_b": (0.1, 20000),
+        "models": {"wh_per_1k_output_tokens_it": (0.001, 30), "params_total_b": (0.1, 20000),
                    "params_active_b": (0.1, 3000)},
         "regions": {"ci_location_gco2_kwh": (5, 1100), "ewif_l_kwh": (0.1, 15)},
         "facilities": {"pue": (1, 3), "wue_l_kwh": (0, 5)},
@@ -133,6 +133,9 @@ def plausible(checks):
     for table, columns in limits.items():
         for row in csv_rows(table):
             for column, (low, high) in columns.items():
+                # Only a model with less than a billion active parameters can need less.
+                if column == "wh_per_1k_output_tokens_it" and 0 < float(row["params_active_b"].strip() or 0) < 1:
+                    low = 0.0002
                 if row[column].strip():
                     checks("%s.csv %r: %s is plausible" % (table, list(row.values())[0], column),
                            low <= float(row[column]) <= high, row[column])
