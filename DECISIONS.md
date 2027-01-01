@@ -1,6 +1,6 @@
 # GAIA Framework — Decision Record
 
-The first part audits every GAIA 1.0 component for the 2.0 rebuild: **KEPT**, **REBUILT**, or **REMOVED**, with the rationale. The decisions of 2.2 and 2.3 follow. An entry that turned out to be wrong is marked with the correction and its version.
+The first part audits every GAIA 1.0 component for the 2.0 rebuild: **KEPT**, **REBUILT**, or **REMOVED**, with the rationale. The decisions of 2.2, 2.3 and 2.4 follow. An entry that turned out to be wrong is marked with the correction and its version.
 
 ---
 
@@ -147,7 +147,7 @@ Each entry gives the decision, the reason, and how it stands against the princip
 
 **Principles.** P7: an assessment made with 2.2 can still be compared with one made now. The changes that would break this comparison are left for 3.0: the complete interval as the published one, new hardware constants, and another rule for embodied carbon.
 
-## Decisions after 2.3.0
+## 2.4 decisions (December 2026)
 
 ### 46 values from the model cards stand in the table before a person has confirmed them
 

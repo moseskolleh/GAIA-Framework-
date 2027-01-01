@@ -2,9 +2,9 @@
 
 ## Green AI Assessment — a science-based framework for measuring, judging, and reducing the environmental footprint of AI use
 
-**Version:** 2.3.0 · **Status:** Specification · **Date:** December 2026 · **Licence:** MIT
+**Version:** 2.4.0 · **Status:** Specification · **Date:** December 2026 · **Licence:** MIT
 
-For the same valid inputs, version 2.3 gives the same central energy, carbon and water results as 2.2. No equation, constant or grade band changed. [CHANGELOG.md](CHANGELOG.md) lists the bounds, the tier label and the texts that were corrected.
+For the same valid inputs, version 2.4 gives the same central energy, carbon and water results as 2.2 and 2.3 for every model except two, whose parameter counts were corrected: Granite 4.2 30B and Qwen3 32B. No equation, constant or grade band changed. [CHANGELOG.md](CHANGELOG.md) lists the values, bounds and texts that were corrected.
 
 ---
 
@@ -451,7 +451,7 @@ Measurement & disclosure: Elsworth et al. (Google), *Measuring the environmental
 Benchmarks: Jegham et al., *How Hungry is AI?*, arXiv:2505.09598 (2025) · Luccioni et al., *AI Energy Score* v1–v2 (2025) · Luccioni, Jernite & Strubell, *Power Hungry Processing*, FAccT (2024).
 Water: Li, Yang, Islam & Ren, *Making AI Less "Thirsty"*, arXiv:2304.03271 (2023; CACM 2025) · Macknick et al., operational water factors (2012).
 Lifecycle & embodied: Luccioni, Viguier & Ligozat, *BLOOM LCA*, arXiv:2211.02001 (2022) · Faiz et al., *LLMCarbon*, ICLR (2024) · Boavizta server-impact database · NVIDIA HGX embodied-carbon disclosures.
-Standards: ISO/IEC 21031:2024 (SCI) · GSF *SCI for AI* (2025) · ISO 14040/14044 · ITU-T L.1410 · AFNOR SPEC 2314 (2024) · GHG Protocol Scope 2 Guidance · EU AI Act Art. 53(1)(a), Annex XI (the text of the Regulation was not read for version 2.3, see ROADMAP.md).
+Standards: ISO/IEC 21031:2024 (SCI) · GSF *SCI for AI* (2025) · ISO 14040/14044 · ITU-T L.1410 · AFNOR SPEC 2314 (2024) · GHG Protocol Scope 2 Guidance · EU AI Act Art. 53(1)(a), Annex XI (the text of the Regulation was not read for versions 2.3 and 2.4, see ROADMAP.md).
 Uncertainty: JCGM 100:2008, *Guide to the expression of uncertainty in measurement*.
 Accounting methodology: *Accounting for AI Inference in Corporate GHG Inventories: A Four-Tier Methodology for Scope 3 Category 1 Reporting*, arXiv:2606.10660 (2026).
 Context data: Ember *Global Electricity Review* (2025, 2024 data) · IEA *Electricity 2025* / *Energy & AI* (2025) · Uptime Institute *Global Data Center Survey* (2025) · operator sustainability reports (Google, Microsoft, Meta, AWS).

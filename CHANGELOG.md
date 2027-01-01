@@ -9,7 +9,7 @@ never silently.
 
 ---
 
-## Unreleased
+## 2.4.0 — 2026-12-31
 
 37 context windows, 8 parameter counts and the architecture of Granite 4.2 30B now have
 the values of the official model cards. Version 2.3.0 had listed them as open. No
@@ -47,7 +47,7 @@ equation, constant or grade band changed. The central energy figure changed in 2
 
 **Energy figures in `models.csv`** (Wh per 1,000 output tokens, with the bounds)
 
-| Model | 2.3.0 | Now | What changed |
+| Model | 2.3.0 | 2.4.0 | What changed |
 |---|---:|---:|---|
 | Granite 4.2 30B | 0.02 (0.0066 to 0.06) | 0.067 (0.022 to 0.21) | Architecture MoE to dense, active parameters 9 to 30 billion |
 | Qwen3 32B | 0.072 (0.024 to 0.22) | 0.074 (0.024 to 0.23) | Total and active parameters 32 to 32.8 billion |
@@ -61,7 +61,7 @@ These 14, the three Nemotron 3 models and Arcee Trinity Large are published with
 setting than the table now has. A server that runs one of them as published takes only the
 shorter length, and the tools do not say so.
 
-| 2.3.0 | Now | Models |
+| 2.3.0 | 2.4.0 | Models |
 |---:|---:|---|
 | 8K | 16K | Comma v0.1-2T 7B |
 | 32K | 128K | LFM2.5-2.6B |
@@ -77,7 +77,7 @@ shorter length, and the tools do not say so.
 
 **Total parameters in `models.csv`**, in billions. No result uses them.
 
-| Model | 2.3.0 | Now | Why |
+| Model | 2.3.0 | 2.4.0 | Why |
 |---|---:|---:|---|
 | Gemma 4 E4B | 4.5 | 8 | The total with the embeddings. The active count stays 4.5 |
 | Gemma 4 E2B | 2.3 | 5.1 | The total with the embeddings. The active count stays 2.3 |
