@@ -101,7 +101,9 @@ def anchors(text):
 def versions(checks):
     said = read_text("VERSION")
     hit = re.fullmatch(r"(\d+)\.(\d+)\.(\d+) (\d{4}-\d{2}-\d{2})\n", said)
-    checks("VERSION holds a number and a date", bool(hit), repr(said))
+    checks("VERSION holds a number, a blank, a date and a line end", bool(hit), repr(said))
+    if not hit:
+        return
     version, date = said.split()
     day = datetime.date.fromisoformat(date)
     month = day.strftime("%B %Y")
@@ -117,12 +119,28 @@ def versions(checks):
         line = next((x for x in lines[:20] if re.search(r"\bversion\b", x, re.I)), "")
         names("the header of " + name, line)
         checks("the title of %s holds no version number" % name, not re.search(r"\d\.\d", lines[0]), lines[0])
+    plan, short = read_text("ROADMAP.md"), version.rsplit(".", 1)[0]
+    checks("ROADMAP.md is up to date for %s" % version, "Updated %s for v%s**" % (month, version) in plan and "stands (v%s," % version in plan)
+    checks("COMPARISON.md compares version %s" % short, "| **GAIA %s** |" % short in read_text("COMPARISON.md"))
+    # Sentences with the version of today or a planned one in the place of "#". One that is gone is no mistake.
+    for name, words, planned in (
+            ("FRAMEWORK.md", "same valid inputs, version # gives", False), ("ROADMAP.md", "every step after #", False),
+            ("ROADMAP.md", "After # the next ones", False), ("ROADMAP.md", r"# \(today\)", False),
+            ("ROADMAP.md", "Together they are release #", True), ("README.md", "release # is planned", True),
+            ("ROADMAP.md", r"Phase \d as #", True),
+            ("ROADMAP.md", r"^\| \*\*\d\*\* \|[^|]*\| # \|[^|]*\| Open", True)):
+        for found in re.findall(words.replace("#", r"(\d+(?:\.\d+)+)"), read_text(name), re.M):
+            later = tuple(map(int, found.split("."))) > tuple(map(int, version.split(".")))
+            checks("%s: %r fits version %s" % (name, words.replace("#", found), version), later if planned else found in (version, short))
 
     # Contributors collect their lines under "Unreleased". The release names it.
-    log = re.sub(r"^## Unreleased$", "", read_text("CHANGELOG.md"), count=1, flags=re.M)
+    log = re.sub(r"[ \t]+$", "", read_text("CHANGELOG.md"), flags=re.M)
+    checks("CHANGELOG.md begins with its title and its introduction", bool(re.match(r"\ufeff?\s*# .+\n\s*(?![-*+] )[^#\s]", log)), log[:60])
+    checks("CHANGELOG.md: Unreleased stands above every version", "Unreleased" not in re.findall(r"^## (.+)$", log, re.M)[1:])
+    log = re.sub(r"^## Unreleased$", "", log, flags=re.M)
     entries = re.findall(r"^## (\S+)(?: — (\S+))?", log, re.M)
     checks("the top entry of CHANGELOG.md is this release", entries[:1] == [(version, date)], str(entries[:1]))
-    order = [tuple(map(int, v.split("."))) for v, _ in entries]
+    order = [tuple(map(int, re.findall(r"\d+", v))) for v, _ in entries]
     checks("the entries of CHANGELOG.md run from new to old", order == sorted(set(order), reverse=True), str(entries))
     checks("the dates of CHANGELOG.md run from new to old", [d for _, d in entries] == sorted(
         (d for _, d in entries), reverse=True), str(entries))
@@ -400,24 +418,39 @@ def counts(checks):
 
 
 # --------------------------------------------------------- 4. evidence/
+def told(value, quote):
+    """The quote holds the number of the table: 256K also as 262,144 or 256,000, and 35.3 billion as 35259818545.
+
+    270M and 1.6T are 0.27 and 1600 billion. From 100 billion up the table has whole numbers, so 685 is 684531386000 as
+    well. A quote without a digit, such as "two million tokens", is not compared."""
+    hit = re.fullmatch(r"(\d+(?:\.\d+)?)([KM]?)", value)
+    said = re.findall(r"\d[\d,]*(?:\.\d+)?", re.sub(r"\bone (?=(?:m|b|tr)illion)", "1 ", quote, flags=re.I))
+    near = 0.5 if re.fullmatch(r"\d{3,}", value) else 0.005 if re.fullmatch(r"0\.\d\d", value) else 0.05
+    sizes = {"K": (1, 1e3, 2 ** 10), "M": (1, 1e6, 2 ** 20), "": (1, 1e9, 1e3, 1e-3)}
+    return bool(hit) and (not said or any(abs(float(n.replace(",", "")) / size - float(hit[1])) < near
+                                          for n in said for size in sizes[hit[2]]))
+
+
 def evidence(checks):
     """A line of evidence quotes an official page. An open one waits for a person."""
     models = {r["model"]: r for r in csv_rows("models")}
     seen = set()
-    for name in sorted(f for f in os.listdir(os.path.join(ROOT, "evidence")) if f.endswith(".csv")):
-        with open(os.path.join(ROOT, "evidence", name), encoding="utf-8", newline="") as f:
-            lines = list(csv.DictReader(f))
+    for name, lines in stated.evidence():
         checks("evidence/%s has lines" % name, len(lines) > 0)
         for line in lines:
             where = "evidence/%s: %s, %s" % (name, line["model"], line["field"])
+            cell = (line["model"], line["field"])
             now = models.get(line["model"], {}).get(line["field"])
-            checks(where + " is a cell of models.csv, named once", now is not None and where not in seen)
-            seen.add(where)
-            checks(where + " has a state", line["state"] in ("applied", "open", "kept"), line["state"])
-            want = line["official"] if line["state"] == "applied" else line["before"]
+            checks(where + " is a cell of models.csv, named once in evidence/", now is not None and cell not in seen)
+            seen.add(cell)
+            checks(where + " has a state", line["state"] in ("applied", "confirmed", "open", "kept"), line["state"])
+            want = line["official"] if line["state"] in ("applied", "confirmed") else line["before"]
             checks(where + " fits the table", now == want, "%s: the table has %r, not %r" % (line["state"], now, want))
             checks(where + " is a difference", line["before"] != line["official"])
-            checks(where + " has a quote and an address", len(line["quote"]) > 8 and line["address"].startswith("https://"))
+            checks(where + " has a quote and an address", len(line["quote"]) > 8 and line["address"].startswith("https://"),
+                   "the address reads %(address)r. A text that holds a comma has to stand in double quotes" % line)
+            if line["field"] in stated.WINDOWS + stated.COUNTS:
+                checks(where + " stands in its quote", told(line["official"], line["quote"]), "%(official)s: %(quote)s" % line)
 
 
 # ------------------------------------------------- 5. links, files, sections

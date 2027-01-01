@@ -133,6 +133,9 @@ def plausible(checks):
     for table, columns in limits.items():
         for row in csv_rows(table):
             for column, (low, high) in columns.items():
+                # Only a model with less than a billion active parameters can need less.
+                if column == "wh_per_1k_output_tokens_it" and 0 < float(row["params_active_b"].strip() or 0) < 1:
+                    low = 0.0002
                 if row[column].strip():
                     checks("%s.csv %r: %s is plausible" % (table, list(row.values())[0], column),
                            low <= float(row[column]) <= high, row[column])
@@ -273,7 +276,7 @@ def columns_of(checks, copy, table):
 
 def harmless(checks, copy, table, good):
     """Spreadsheet programs make these changes on their own, and they mean nothing."""
-    with open(copy.path(table), encoding="utf-8", newline="") as f:
+    with open(copy.path(table), encoding="utf-8-sig", newline="") as f:
         text = f.read()
     commas = "," * text.split("\n")[0].count(",")
     for what, new in (("a byte order mark", "\ufeff" + text), ("Windows line ends", text.replace("\n", "\r\n")),

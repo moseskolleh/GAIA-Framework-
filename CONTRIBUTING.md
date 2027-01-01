@@ -88,7 +88,7 @@ write.
    | `openness`, `license` | open when the weights can be downloaded, otherwise closed |
    | `architecture` | dense, MoE, hybrid or undisclosed |
    | `params_total_b`, `params_active_b` | billions of parameters, empty when not published |
-   | `context_window` | as in 128K or 1.05M, or — when not published |
+   | `context_window` | the longest that the provider states, also when the user has to switch on an extension for it, such as YaRN. Where the provider states none, or where the setting of the published model is newer, that setting. As in 128K or 1.05M, or — when neither is published |
    | `released` | the date as 2026-11-03 or 2026-11, or — when not published |
    | `status` | current. A model that this one replaces becomes legacy. If both tools open with that model, write the new name into `DEFAULTS` in `gaia/tables.py` |
    | `wh_per_1k_output_tokens_it`, `wh_low`, `wh_high` | Wh per 1,000 output tokens of the whole server, without cooling |
@@ -124,10 +124,11 @@ write.
 
 ## Confirm a value that is waiting
 
-`evidence/model-cards-2026-12-30.csv` lists values in `models.csv` that differ from the
-official model cards, each with a quote and an address. Every line marked `open` needs a
-person who opens the address and reads the value there. `evidence/README.md` says how to
-close a line. One line takes a few minutes.
+`evidence/model-cards-2026-12-30.csv` lists the values in which `models.csv` differed from
+the official pages, each with a quote and an address. Two kinds of lines wait for a
+person. A line marked `open` needs a decision. A number marked `applied` stands in the table,
+but only software has read it at the address. `evidence/README.md` has the steps for both.
+One line takes a few minutes.
 
 ## Correct a number
 
@@ -160,10 +161,18 @@ alone. Add an entry to `DECISIONS.md` that argues the change against P1 to P7.
 - A change of a method, or anything else that gives another result for the same input
   and the same data, raises the first number and needs an entry in `DECISIONS.md`.
 
-Put your line under a heading `## Unreleased` at the top of `CHANGELOG.md`. A
-maintainer turns that heading into a version. The number and the date then change in
-`VERSION`, `README.md`, `FRAMEWORK.md`, `COMPARISON.md`, `CHANGELOG.md` and `sitemap.xml` together,
-and `make test` fails until they agree.
+Put your line under a heading `## Unreleased`, above the newest version in `CHANGELOG.md`.
+A maintainer turns that heading into a version. When a number in `data/` has changed, this
+happens before the merge, because a merge publishes the page at once, and links and reports
+name their data by the version. The number and the date then change in `VERSION`,
+`README.md`, `FRAMEWORK.md`, `COMPARISON.md`, `ROADMAP.md`, `CHANGELOG.md` and `sitemap.xml`
+together, and `make test` fails until they agree. `README.md` and `ROADMAP.md` also give
+numbers to the planned releases. When a version takes one of these numbers, the planned
+releases move up. The paragraph below the version line of `FRAMEWORK.md` compares the results
+with those of earlier versions, so it needs new words as well. At the end search the
+documents for the old number, and for the old numbers of the planned releases when they have
+moved. Search for the short form too, such as 2.5 for 2.5.0. The tests do not read every
+sentence that names a version.
 
 ## Things to keep
 

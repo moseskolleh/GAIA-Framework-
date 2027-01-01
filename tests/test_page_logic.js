@@ -134,6 +134,11 @@ test("Figures of your own follow §4.5", t => {
   t.near(p.e_out, 0.22486772, "100 billion active parameters", 1e-7); t.near(p.hi / p.e_out, 3, "T4 band");
   t.near(page.fromFigure(0.6, "T3").lo, 0.3, "T3 band"); t.near(page.fromFigure(0.6, "T3").hi, 1.2, "T3 band");
   const narrow = page.cleanUseCase(make(own("x", { lo: 0.49, hi: 0.51, tier: "T2" }))).own_model; t.near(narrow.lo, 0.5 / 1.5, "bounds closer than the band of the tier become the band, below"); t.near(narrow.hi, 0.75, "and above");
+  // An open row of the portfolio is called unsaved when its link has changed.
+  const again = u => page.cleanUseCase(JSON.parse(JSON.stringify(u))), old = page.fromOldRow({ model: D.custom_model, task: "S" });
+  t.same([old, again(old), again(again(old))].map(page.encodeUseCase), Array(3).fill(page.encodeUseCase(old)), "the own figure of version 2.2 reads the same again");
+  const typed = [[0.3, 0.1, 0.9], [0.6, 0.2, 1.8], [2.1, 0.7, 6.3]], keep = ([e_out, lo, hi]) => { const m = again(make(own("x", { e_out, lo, hi, tier: "T4" }))).own_model; return [m.e_out, m.lo, m.hi]; };
+  t.same(typed.map(keep), typed, "bounds typed in at the edge of the band stay as they are");
   D.classes.forEach(cls => { const c = page.classEstimate(cls), e = run({ model: page.OWN, own_model: c }); t.same([e.problems, e.config.model.anchored, e.config.model.tier], [[], true, "T4"], "class estimate " + cls); });
 });
 

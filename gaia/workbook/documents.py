@@ -10,6 +10,8 @@ import re
 
 from .. import tables
 
+UNRELEASED = "Unreleased"       # the heading of CHANGELOG.md over changes that have no version yet
+
 
 def _text(name):
     with open(os.path.join(tables.ROOT, name), encoding="utf-8") as f:
@@ -67,12 +69,12 @@ def sources():
 
 
 def history():
-    """CHANGELOG.md as [(version, date, part, change)], newest first."""
+    """CHANGELOG.md as [(version, date, part, change)], newest first. Changes after the last version come before it."""
     out, version, date, part, open_, heads = [], None, "", "", False, None
     for line in _text("CHANGELOG.md").splitlines():
-        head = re.match(r"## \[?v?(\d+\.\d+(?:\.\d+)?)\]?\s*(?:[—–-]+\s*)?(.*)$", line)
+        head = re.match(r"## \[?(?:v?(\d+\.\d+(?:\.\d+)?)|%s)\]?\s*(?:[—–-]+\s*)?(.*)$" % UNRELEASED, line)
         if head:
-            version, date, part, open_ = head.group(1), head.group(2).strip(), "Summary", False
+            version, date, part, open_ = head.group(1) or UNRELEASED, head.group(2).strip(), "Summary", False
         elif version is None or line.strip() in ("", "---"):
             open_ = False
         elif line.startswith("#"):
@@ -96,6 +98,7 @@ def history():
         heads = None                    # the line was no table row
     if not out:
         _missing("CHANGELOG.md has no entries")
-    if out[0][0] != tables.VERSION:
-        out.insert(0, [tables.VERSION, tables.VERSION_DATE, "This version", "The changes of this version are described in CHANGELOG.md."])
+    newest = sum(entry[0] == UNRELEASED for entry in out)
+    if tables.VERSION not in [entry[0] for entry in out]:
+        out.insert(newest, [tables.VERSION, tables.VERSION_DATE, "This version", "The changes of this version are described in CHANGELOG.md."])
     return [(v, d, p, plain(t)) for v, d, p, t in out]

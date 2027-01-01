@@ -9,6 +9,118 @@ never silently.
 
 ---
 
+## 2.4.0 — 2027-01-01
+
+37 context windows, 8 parameter counts and the architecture of Granite 4.2 30B now have
+the values of the official pages. Version 2.3.0 had listed these differences as open. No
+equation, constant or grade band changed. The central energy figure changed in 2 of the
+134 model rows.
+
+### What a user notices
+
+- **Granite 4.2 30B needs 3.35 times the energy that 2.3.0 showed.** IBM calls the model
+  dense, so all of its 30 billion parameters are active. The table had counted 9. With the
+  default token counts the model keeps grade A in all four task classes.
+- **Qwen3 32B needs about 3% more energy.** It has 32.8 billion parameters and not 32.
+- **Saved use cases and files of older versions open with the new values.** The page works out
+  the list in your browser and every loaded file again, and it does not say that a result has
+  changed. Only a link made with 2.3.0 says that the result can differ. A report that you
+  exported keeps its figures and names its version.
+- **Both tools say how many of these numbers no person has confirmed.** The sentence stands
+  among the limitations. A row whose energy figure rests on such a number has a note as well.
+- **The notice "larger than the context window" follows the new lengths.** It appears later
+  for 33 models and earlier for four: Command A+, MiniMax-M2.7, Phi-4-reasoning-vision-15B
+  and Qwen3-Omni-30B-A3B.
+- **The model suggested as "one class smaller" changes for 13 open Frontier models.** Where a
+  maker has no smaller model that fits, both tools suggest the middle one of the open Mid
+  class. Granite 4.2 30B has moved up in that class, so the middle is another model.
+  DeepSeek-V4-Pro, DeepSeek-V3.2, Kimi K2.6, GLM-5.2 and MiMo-V2.5-Pro now get Qwen3.8-27B
+  instead of Llama 4 Scout. DeepSeek-V3.2-Speciale, DeepSeek-R1, Kimi K3 and Kimi K2.7-Code get
+  GLM-5.3-Flash. For MiniMax-M3, Hunyuan Hy3, Intern-S1-Pro and Command A+ the tools now say
+  that the middle model saves nothing. For DeepSeek-V4-Flash, MiMo-V2.5 and Arcee Trinity
+  Large it saved nothing before and saves nothing now. Only its name is another one.
+- **An import finds DeepSeek-V3.2 by its official size**, as in the name "deepseek-v3.2:671b",
+  and no longer by 685b.
+
+### Data corrections
+
+**Energy figures in `models.csv`** (Wh per 1,000 output tokens, with the bounds)
+
+| Model | 2.3.0 | 2.4.0 | What changed |
+|---|---:|---:|---|
+| Granite 4.2 30B | 0.02 (0.0066 to 0.06) | 0.067 (0.022 to 0.21) | Architecture MoE to dense, active parameters 9 to 30 billion |
+| Qwen3 32B | 0.072 (0.024 to 0.22) | 0.074 (0.024 to 0.23) | Total and active parameters 32 to 32.8 billion |
+
+**Context windows in `models.csv`.** The column has a written rule now. It holds the longest
+length that the provider states, also when the user has to switch on an extension for it, such
+as YaRN. Where the provider states none, or where the setting of the published model is newer,
+it holds that setting. Command A+ is such a case. Its card gives 128K for the input and 64K for
+the output, and two days later Cohere corrected the setting to 200,000 tokens.
+
+For 14 of the 37 models the old value was the native length, which stands on the same card:
+the ten Qwen models with 1M, the three Granite models and Ring-2.6-1T. These 14, the three
+Nemotron 3 models and Arcee Trinity Large are published with a shorter setting than the table
+now has. A server that runs one of them as published takes only the shorter length, and the
+tools do not say so.
+
+| 2.3.0 | 2.4.0 | Models |
+|---:|---:|---|
+| 8K | 16K | Comma v0.1-2T 7B |
+| 32K | 128K | LFM2.5-2.6B |
+| 128K | 256K | Gemma 4 31B, Gemma 4 26B-A4B, Gemma 4 12B, Ring-2.6-1T, Ling-3.0-flash, Step-3.7-Flash |
+| 128K | 512K | Granite 4.2 30B, Granite 4.2 8B, Granite 4.2 3B, Arcee Trinity Large |
+| 128K | 1M | DeepSeek-V4-Pro, DeepSeek-V4-Flash, Nemotron 3 Ultra, Nemotron 3 Super, Nemotron 3 Nano |
+| 200K | 1M | GLM-5.3, GLM-5.3-Flash, GLM-5.2 |
+| 256K | 1M | Qwen3.8-2.4T-A95B, Qwen3.8-27B, Qwen3.6-27B, Qwen3.6-35B-A3B, Qwen3.5-397B-A17B, Qwen3.5-122B-A10B, Qwen3.5-35B-A3B, Qwen3.5-27B, Qwen3.5-9B, Qwen3.5-4B, Kimi K3, MiMo-V2.5-Pro, MiMo-V2.5 |
+| 64K | 16K | Phi-4-reasoning-vision-15B |
+| 128K | 64K | Qwen3-Omni-30B-A3B |
+| 256K | 200K | Command A+ |
+| 1M | 200K | MiniMax-M2.7 |
+
+**Total parameters in `models.csv`**, in billions. No result uses them.
+
+| Model | 2.3.0 | 2.4.0 | Why |
+|---|---:|---:|---|
+| Gemma 4 E4B | 4.5 | 8 | The total with the embeddings. The active count stays 4.5 |
+| Gemma 4 E2B | 2.3 | 5.1 | The total with the embeddings. The active count stays 2.3 |
+| DeepSeek-V3.2, DeepSeek-V3.2-Speciale | 685 | 671 | 685 also counted a module for multi-token prediction that the published files hold |
+| Qwen3-Omni-30B-A3B | 30 | 35.3 | All parts of the published model. 30 is the part that writes the text |
+| Arcee Trinity Large | 420 | 398 | The count on the model card |
+
+**Where the values come from.** `evidence/model-cards-2026-12-30.csv` holds the quote and the
+address of each. The last of three automated readings, on 31 December 2026, was made without
+knowing the values, and it found 45 of the 46. For Command A+ it gave the 128K of the card.
+CONTRIBUTING.md asks that a person reads a number in its source (P1), and these were entered
+before anybody had done so. DECISIONS.md says why, and question 18 of ROADMAP.md counts those
+that still wait. A line of the evidence file gets the new state `confirmed` when a person has
+read the value at its address.
+
+**Still open** are six architectures, five release dates and two parameter counts (ROADMAP.md,
+questions 18 and 19). Three of these lines are new. NVIDIA states 3.5 billion active parameters
+for Nemotron 3 Nano on the model card and 3.2 billion in its report, and the table has 3. With
+3.5 its energy figure would rise from 0.0067 to 0.0079. Mistral AI states 6.5 billion for
+Mistral Small 4 on the model card and 6 billion in the announcement, and the table has 6. With
+6.5 its energy figure would rise from 0.013 to 0.015. Liquid AI calls LFM2.5-2.6B hybrid on the
+model card, and the table calls it dense.
+
+**Not compared with the new rule** are the context windows of the models that the table calls
+closed. At least one breaks it. Mistral Medium 3.5 stands with 128K and closed weights, and
+Mistral AI names 256K on its model card and has published the weights.
+
+### Web page
+
+- A use case of the portfolio that was open in a tab during an update is called unsaved only
+  when you have changed it. The page had compared the version number as well.
+- The same holds after a reload for a row of version 2.2 with the model "Custom / my own model".
+  The last digit of its lower bound had changed when the page read it again.
+
+### Workbook
+
+- The sheet Changelog also lists the changes that have no version yet. Until now it left out
+  everything above the first version number.
+
+---
+
 ## 2.3.0 — 2026-12-30
 
 For the same valid inputs, the central energy, carbon and water results of every

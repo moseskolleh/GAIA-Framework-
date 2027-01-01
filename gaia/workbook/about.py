@@ -277,14 +277,14 @@ def glossary(book):
 
 
 def changelog(book):
-    widths = [10, 13, 34, 112]
+    widths, rows = [12, 13, 34, 112], documents.history()
+    later = " “%s” means that a change came after version %s and is part of this file." % (documents.UNRELEASED, tables.VERSION)
     page = Page(book, refs.CHANGELOG, widths, "about")
-    page.heading("Changelog", "Taken from CHANGELOG.md when this file was built. A correction of a published number is listed there, never made in silence.",
-                 last="D", height=18, back=False)
+    page.heading("Changelog", "Taken from CHANGELOG.md when this file was built. A correction of a published number is listed there, never made in silence."
+                 + later * (rows[0][0] == documents.UNRELEASED), last="D", height=18, back=False)
     page.link("C2", "Back to Start Here", refs.START)
     head = 5
     page.row(head, ["Version", "Date", "Part", "Change"], "head")
-    rows = documents.history()
     for r, (version, date, part, words) in enumerate(rows, head + 1):
         page.row(r, [version, date, part, words], ["data_name", "data", "data", "data"])
         page.height(r, 17)

@@ -29,7 +29,7 @@ def placeholder(cls, wh):
 TERRA = one_of("a placeholder of the class Mid", placeholder("Mid", 0.3))
 SOL = one_of("a placeholder of the class Frontier at 1.2", placeholder("Frontier", 1.2))
 KIMI = one_of("a mixture of experts calculated from its parameters",
-              lambda r: r["architecture"] == "MoE" and "eta=1.4e12" in r["basis"])
+              lambda r: r["architecture"] == "MoE" and r["params_total_b"] and "eta=1.4e12" in r["basis"])
 
 
 def rules():
@@ -91,6 +91,8 @@ def rules():
     yield "models", cells(KIMI, **energy(*ten)), [(row, "A=" + active, "implies", ten[0])]
     yield "models", cells(KIMI, tier="T3"), [(row, "physics-derived", "T4")]
     yield "models", cells(KIMI, params_active_b="", params_total_b="-5"), [(row, "parameters", "above zero")]
+    yield "models", cells(KIMI, architecture="dense", params_total_b="%g" % (float(active) / 2)), [
+        (row, "more parameters are active")]
     # A modelled value has to say where it comes from (§4.5).
     for basis in ("Modelled from the size", "T4-physics(A=?): to be checked", "T4-physics(A=0)", "T4-physics(A=1.2.3)"):
         yield "models", cells(KIMI, basis=basis), [(row, "basis", "T4-physics(A=...)", "Class anchor")]

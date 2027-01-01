@@ -141,6 +141,8 @@ def _models(out, t):
             out.append("%s: the numbers of parameters must be above zero" % where)
         if m["arch"] == "MoE" and active and total and not active < total:
             out.append("%s: a mixture of experts needs fewer active than total parameters" % where)
+        elif active and total and active > total:
+            out.append("%s: more parameters are active than the model has" % where)
         if m["tier"] in tables.TIERS and m["cls"] in tables.CLASSES:
             _evidence(out, where, m, c, custom)
 

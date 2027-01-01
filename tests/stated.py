@@ -25,6 +25,8 @@ SENTENCES = {
         "{derived} values are derived from active parameters and record this as",
         "The other {anchored} T4 values are placeholders, set by capability class,",
         "For {dry} of the {regions} regions the off-site water factor has no recorded source,",
+        "{read_windows} context {read_windows:window/windows} and {read_counts} parameter {read_counts:count/counts} were "
+        "read by software only, and no person has confirmed them yet",
         "tests/vectors/engine-v2.json holds {vectors} cases",
     ],
     "COMPARISON.md": [
@@ -69,6 +71,8 @@ SENTENCES = {
         "The off-site water factor has no recorded source for {dry} of {regions} regions.",
         "and {always} of the current models always reason.",
         "In {repeated} of the {all} model rows the vintage repeats the release date of the model,",
+        "{read_windows} context {read_windows:window/windows} and {read_counts} parameter {read_counts:count/counts} come "
+        "from automated readings of the official pages, and no person has confirmed them.",
         "tests/vectors/engine-v2.json holds {vectors} cases",
     ],
     "ROADMAP.md": [
@@ -100,12 +104,26 @@ SENTENCES = {
         "In {repeated} of {all} rows it repeats the release date of the model,",
         "All {t3} rows with a benchmark are legacy.",
         "{sources} different entries cover {all} rows, and none is a URL.",
-        "{open_windows} context windows and {open_counts} parameter counts are still open.",
+        "{read_windows} context {read_windows:window/windows} and {read_counts} parameter {read_counts:count/counts} in "
+        "models.csv come from automated readings of the official pages, and no person has confirmed them. Of the counts "
+        "that these readings changed, two set an energy figure: Granite 4.2 30B at {granite:g} and Qwen3 32B at {qwen:g} "
+        "Wh per 1,000 output tokens.",
+        "in its report, and the table has {nano:g}.",
+        "in the announcement, and the table has {small:g}.",
+        "{open_dates:Word} release {open_dates:date/dates} in evidence/ {open_dates:is/are} open for this reason. "
+        "{open_qwen:Word} Qwen {open_qwen:model/models} {open_qwen:stands/stand} as dense,",
+        "Olmo Hybrid 7B is built the same way and stands as hybrid. LFM2.5-2.6B stands as dense, and its maker calls it hybrid.",
+        "EuroLLM-22B stands with 22 billion, and its card says 22.6. Llama 3.2 1B stands with 1, and its card says 1.23, "
+        "which would raise its energy figure from {llama:g} to {llama_card:.2g} Wh per 1,000 output tokens.",
         "The same hardware therefore gets {india:.1f} times more embodied carbon in India than in Sweden.",
         "Current rows that are not T4 | 2 of 118 (2%) | {not_t4} of {now} ({not_t4_share:.0%}) |",
         "Current open-weight rows with a benchmark or accepted receipts (T3) | 0 of 76 | {open_t3} of {open_now} |",
         "Median high ÷ low interval, current rows | ×9.2 | ×{median:.1f} |",
         "Countries and zones, plus cloud-region codes resolved | 20 (none in Africa) / 0 | {regions} (none in Africa) / 0 |",
+    ],
+    "web/template.html": [
+        "{read_windows} context {read_windows:window/windows} and {read_counts} parameter {read_counts:count/counts} come "
+        "from automated readings of the official pages, and no person has confirmed them.",
     ],
 }
 # The documents say that no region of the table lies in Africa and one in Latin America.
@@ -121,7 +139,8 @@ THEN = "After you have worded a sentence anew, change it or its claim in tests/s
 
 
 class Number:
-    """A value that a sentence can ask for as a word, as "3.0" or in any format of Python."""
+    """A value that a sentence can ask for as a word, as "3.0" or in any format of Python. With "date/dates" it gets the
+    first word for one and the second for any other number."""
 
     def __init__(self, value):
         self.value = value
@@ -133,6 +152,8 @@ class Number:
         if how == "one":
             text = "%g" % self.value
             return text if "." in text else text + ".0"
+        if "/" in how:
+            return how.split("/")[self.value != 1]
         return format(self.value, how)
 
 
@@ -144,13 +165,35 @@ class Rows(dict):
                          "Word that sentence anew, there and here." % name)
 
 
-def open_lines(*fields):
-    """The models in evidence/ for which a line on one of these columns waits for a person."""
-    folder, found = os.path.join(ROOT, "evidence"), []
+WINDOWS, COUNTS = ("context_window",), ("params_total_b", "params_active_b")
+COLUMNS = "model field before official state quote address remark".split()
+
+
+def evidence():
+    """The files of evidence/ as [(name, lines)]."""
+    folder, out = os.path.join(ROOT, "evidence"), []
     for name in sorted(f for f in os.listdir(folder) if f.endswith(".csv")):
-        with open(os.path.join(folder, name), encoding="utf-8", newline="") as f:
-            found += [line["model"] for line in csv.DictReader(f) if line["state"] == "open" and line["field"] in fields]
-    return found
+        with open(os.path.join(folder, name), encoding="utf-8-sig", newline="") as f:
+            table = csv.DictReader(f)
+            try:
+                head, lines = table.fieldnames, list(table)
+            except UnicodeDecodeError as error:
+                raise SystemExit("evidence/%s is not saved as UTF-8: %s" % (name, error))
+        if head != COLUMNS:
+            raise SystemExit("evidence/%s: the first line has to be %s. A spreadsheet program can change it when it "
+                             "saves the file." % (name, ",".join(COLUMNS)))
+        for line in lines:
+            if None in line or line["address"] is None:
+                raise SystemExit("evidence/%s, %s, %s: a line has %d cells. Put a text that holds a comma in double quotes."
+                                 % (name, line["model"], line["field"], len(COLUMNS)))
+        out.append((name, lines))
+    return out
+
+
+def quoted(state, *fields):
+    """The lines of evidence/ in one state that speak of one of these columns, as [(model, official value)]."""
+    return [(line["model"], line["official"]) for _, lines in evidence() for line in lines
+            if line["state"] == state and line["field"] in fields]
 
 
 def values():
@@ -183,12 +226,19 @@ def values():
         joules = 1000 * 2 * m["params_active"] * 1e9 / (k["eta_hw"] * k["utilisation_u"])
         return joules / 3600 * k["serving_stack_s"]
 
+    def setting(state):
+        """The models whose energy figure the formula works out from a count of evidence/ in this state."""
+        return {name for name, count in quoted(state, *COUNTS) if name in model and model[name]["derived"]
+                and count == "%g" % (model[name]["params_active"] or 0)}
+
     def count(which, among=rows):
         return sum(bool(which(m)) for m in among)
 
     anchors = {name: value for name, value in k.items() if name.startswith("anchor_")}
     r1, v3, o3, deep = (model[name] for name in ("DeepSeek-R1", "DeepSeek-V3.2", "o3", "o3-deep-research"))
     l70, l8, terra = model["Llama 3.3 70B"], model["Llama 3.1 8B"], model["GPT-5.6 Terra"]
+    granite, qwen, nano = model["Granite 4.2 30B"], model["Qwen3 32B"], model["Nemotron 3 Nano"]
+    small = model["Mistral Small 4"]
     wide = [m["e_out"] for m in now if m["openness"] == "open" and m["cls"] == "Frontier"]
     first, up = run(terra), run(dict(terra, e_out=k["anchor_frontier"]))
     low_share, high_share = terra["lo"] / terra["e_out"], terra["hi"] / terra["e_out"]
@@ -215,8 +265,11 @@ def values():
         "l70": l70["e_out"], "l70_formula": formula(l70), "l8": l8["e_out"], "l8_formula": formula(l8),
         "grade_a": letters.count("A"), "grade_b": letters.count("B"),
         "reach": count(lambda m: len(reached(m)) > 1, now),
-        "open_windows": len(open_lines("context_window")),
-        "open_counts": len(open_lines("params_total_b", "params_active_b")),
+        "read_windows": len(quoted("applied", *WINDOWS)), "read_counts": len(quoted("applied", *COUNTS)),
+        "open_dates": len(quoted("open", "released")),
+        "open_qwen": sum(name.startswith("Qwen") for state in ("open", "kept") for name, _ in quoted(state, "architecture")),
+        "granite": granite["e_out"], "qwen": qwen["e_out"], "nano": nano["params_active"], "small": small["params_active"],
+        "llama": model["Llama 3.2 1B"]["e_out"], "llama_card": formula({"params_active": 1.23}),
         "grids": len(region) - 1, "wet": sum(bool(r["ewif_source"]) for r in region.values()),
         "dry": sum(not r["ewif_source"] for r in region.values()),
         "median": statistics.median(m["hi"] / m["lo"] for m in now),
@@ -248,11 +301,16 @@ def values():
         high / low, low, ", ".join(n for n in grid if grid[n] == low), high, ", ".join(n for n in grid if grid[n] == high))
     effect = {m["id"]: m["effect"] for m in tables.mitigation()}
     moe = [m for m in now if m["openness"] == "open" and m["cls"] == "Frontier" and m["params_active"]]
+    totals = [m["params_total"] for m in moe if m["params_total"]]
     trillions = lambda b: "%gB" % b if b < 1000 else "%gT" % (b / 1000)                     # noqa: E731
     sparse = "activate %g-%s of %s-%s parameters" % (
         min(m["params_active"] for m in moe), trillions(max(m["params_active"] for m in moe)),
-        trillions(min(m["params_total"] for m in moe)), trillions(max(m["params_total"] for m in moe)))
+        trillions(min(totals)), trillions(max(totals)))
 
+    # A sentence that counts nothing has to go. The list holds only the counts that a sentence still asks for.
+    none_left = [name for name in ("read_windows", "read_counts", "open_dates", "open_qwen")
+                 if "{" + name in str(SENTENCES) and not said[name]]
+    noted = {m["model"] for m in rows if re.search("Not confirmed yet|only software|question 18", m["basis"])}
     claims = [
         ("FRAMEWORK.md §5.2: every current model gets an A or a B", given in (["A"], ["A", "B"]),
          "the engine gives %s" % ", ".join(given)),
@@ -271,10 +329,24 @@ def values():
          v3["derived"] and terra["anchored"], ""),
         ("FRAMEWORK.md §10 and ROADMAP.md §0, step 1.2 and success measures: no region lies in Africa and one in Latin "
          "America", (inside(AFRICA), inside(LATIN)) == ([], ["Brazil"]), str(inside(AFRICA) + inside(LATIN))),
-        ("ROADMAP.md, open question 18: the parameters of Granite 4.2 30B and Qwen3 32B wait for a person, and the row "
-         "of Granite counts 9 of 30 billion", "Granite 4.2 30B" in open_lines("params_active_b")
-         and "Qwen3 32B" in open_lines("params_total_b")
-         and (model["Granite 4.2 30B"]["params_total"], model["Granite 4.2 30B"]["params_active"]) == (30, 9), ""),
+        ("FRAMEWORK.md, the paragraph below the version line, and ROADMAP.md, open question 18: of the counts that the "
+         "readings changed, those of Granite 4.2 30B and Qwen3 32B set an energy figure",
+         setting("applied") | setting("confirmed") == {granite["model"], qwen["model"]}, ""),
+        ("data/models.csv: the basis says \"Not confirmed yet\" in the rows whose energy figure rests on a count that no "
+         "person has confirmed, and in no other row",
+         noted == setting("applied"), "Wrong in the row of " + ", ".join(sorted(noted ^ setting("applied")))),
+        ("ROADMAP.md, open question 18, and evidence/README.md: the counts of Nemotron 3 Nano and Mistral Small 4 are the "
+         "only open numbers", {name for name, _ in quoted("open", *WINDOWS, *COUNTS)} == {nano["model"], small["model"]}, ""),
+        ("ROADMAP.md, open question 19: LFM2.5-2.6B stands as dense and Olmo Hybrid 7B as hybrid",
+         ("LFM2.5-2.6B", "hybrid") in quoted("open", "architecture") + quoted("kept", "architecture")
+         and (model["LFM2.5-2.6B"]["arch"], model["Olmo Hybrid 7B"]["arch"]) == ("dense", "hybrid"), ""),
+        ("ROADMAP.md, open question 19: EuroLLM-22B stands with 22 billion parameters and Llama 3.2 1B with 1 billion",
+         (model["EuroLLM-22B"]["params_active"], model["Llama 3.2 1B"]["params_active"]) == (22, 1), ""),
+        ("ROADMAP.md, open question 18, and evidence/README.md: Mistral Medium 3.5 stands as closed with 128K",
+         (model["Mistral Medium 3.5"]["openness"], model["Mistral Medium 3.5"]["ctx"]) == ("closed", "128K"), ""),
+        ("README.md, FRAMEWORK.md §10, ROADMAP.md, open questions 18 and 19, and the limitations in web/template.html: "
+         "there is still something to count", not none_left,
+         "Zero today: %s. The end of evidence/README.md has the steps" % ", ".join(none_left)),
         ("FRAMEWORK.md §4.4: the water factor has a source for Global average and United States",
          {r["region"] for r in region.values() if r["ewif_source"]} == {"Global average", "United States"}, ""),
     ]
