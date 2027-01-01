@@ -9,6 +9,73 @@ never silently.
 
 ---
 
+## Unreleased
+
+The row of Mistral Medium 3.5 now follows the official pages. The table had called the model
+closed, but Mistral AI has published its weights. No other row, no equation, no constant and
+no grade band changed.
+
+### What a user notices
+
+- **Mistral Medium 3.5 has open weights.** You can run it on your own hardware and meter it
+  there. The tools had said that only the provider can meter it. Its licence, a Modified MIT
+  License, excludes companies with a monthly revenue above 20 million US dollars.
+- **Its energy figure is about 3% lower.** It comes from the 128 billion parameters of the
+  model and no longer from the placeholder of its class. With the default token counts the
+  model keeps grade A in all four task classes.
+- **Mistral Large 3 loses its smaller model.** Both tools suggest the newest model of the same
+  maker that is one class smaller and has the same kind of weights. That was Mistral Small 4,
+  which needs 86% less energy. Now it is Mistral Medium 3.5, which needs about 3.2 times the
+  energy of Mistral Large 3, so the tools say that it saves nothing. You can still choose
+  Mistral Small 4 on the Compare page.
+- **Mistral Medium 3.5 gets another smaller model**, Devstral Small 2 instead of Claude Haiku
+  4.5. The change to a sparse model shows a percentage now, because both figures come from the
+  same formula.
+- **Sixteen other open Frontier models get another smaller model.** Their makers have none that
+  fits, so both tools suggest the middle one of the open Mid class, and Mistral Medium 3.5 is
+  new in that class. For DeepSeek-V4-Pro, DeepSeek-V3.2, Kimi K2.6, GLM-5.2 and MiMo-V2.5-Pro
+  it is Qwen3.6-27B instead of Qwen3.8-27B, and the saving stays the same. For
+  DeepSeek-V3.2-Speciale, DeepSeek-R1, Kimi K3 and Kimi K2.7-Code it is Qwen3.8-27B instead of
+  GLM-5.3-Flash, and the saving is smaller. For the other seven the suggested model saved
+  nothing before and saves nothing now.
+- **The notice "larger than the context window" appears later for Mistral Medium 3.5**, above
+  256K tokens instead of 128K.
+- **Saved use cases and files of older versions open with the new values.** The page does not
+  say that a result has changed. Only a link made with 2.3.0 or 2.4.0 says that the result can
+  differ.
+- **An import finds the model by its size as well**, as in the name "mistral-medium-3.5:128b".
+
+### Data corrections
+
+**Mistral Medium 3.5 in `models.csv`.** The tier stays T4.
+
+| Column | 2.4.0 | Now |
+|---|---:|---:|
+| Weights | closed | open |
+| Licence | proprietary | Modified MIT |
+| Architecture | undisclosed | dense |
+| Total and active parameters | not published | 128 billion |
+| Context window | 128K | 256K |
+| Wh per 1,000 output tokens, with the bounds | 0.3 (0.1 to 0.9) | 0.29 (0.096 to 0.87) |
+
+**Where the values come from.** `evidence/model-cards-2026-12-30.csv` has five new lines, each
+with a quote and an address. The energy figure and its bounds follow from the parameters
+(FRAMEWORK.md §4.5). Software read the pages of Mistral AI on 1 January 2027. Two of these
+readings did not know the values, and both found all five. No person has confirmed them, so the
+lines have the state `applied`. DECISIONS.md says why they are in the table, and question 18 of
+ROADMAP.md counts the numbers that still wait.
+
+**The other models that the table calls closed.** Software searched the pages of their makers on
+Hugging Face on the same day and found no published weights under their names. Meta has published
+Muse Spark Open, a version of its own with additional safety training, and it stands in no row.
+The context windows of the closed models are still not compared with the rule of FRAMEWORK.md
+§4.5.
+
+**The row stays `current`**, although Mistral AI has deprecated the model in its API since 31
+October 2026. No written rule says when a row becomes legacy (ROADMAP.md, question 11).
+
+---
+
 ## 2.4.0 — 2027-01-01
 
 37 context windows, 8 parameter counts and the architecture of Granite 4.2 30B now have

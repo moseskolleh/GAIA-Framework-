@@ -33,7 +33,7 @@ This document does three things. It compares GAIA with nine technical instrument
 | **Multi-criteria** beyond E/C/W (materials, ADPe) | — (step 4.5) | — | — | ✔ (ADPe, primary energy) | — | ✔ (LCA multi-criteria) | ✔ (named) | ✔ (named) | — | — |
 | **Hourly / marginal** grid carbon | — (step 4.4) | ◐ (granular I allowed) | — | — | ◐ (plugins) | — | — | — | ◐ (market instruments debate) | — |
 | **Training-phase** footprint | ◐ (a formula for manual use in §4.7; no tool computes it) | ✔ (SCI-for-AI splits) | — | ◐ | ✔ (measure it) | ✔ | ✔ | ✔ | ◐ | ✔ (its core) |
-| **Open-weight model coverage** (rows an organization can self-host and meter) | ✔ (84 of 134 rows; 81 values derived from active parameters) | — | ✔ (its benchmark scope) | ✔ | ✔ (any local model) | — | — | — | — | ◐ |
+| **Open-weight model coverage** (rows an organization can self-host and meter) | ✔ (85 of 134 rows; 82 values derived from active parameters) | — | ✔ (its benchmark scope) | ✔ | ✔ (any local model) | — | — | — | — | ◐ |
 | **Sparse / MoE-aware** energy modelling (active ≠ total parameters) | ✔ (derived per row, machine-checked) | — | ◐ (implicit in measurement) | ✔ | ✔ (measured, so implicit) | — | — | — | — | ◐ |
 | **Scenario comparison** (options side by side on one workload) | ✔ (web + workbook sheet) | — | ◐ (leaderboard ranking) | — | — | — | — | — | — | — |
 | **Portfolio / multi-use-case** aggregation | ✔ (inventory with totals, bounds and grades) | — | — | — | — | ◐ | — | ◐ | ✔ (inventory) | — |

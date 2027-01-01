@@ -159,6 +159,18 @@ Some cards give a native length and a longer one. Version 2.3.0 held the native 
 
 **Principles.** P1 asks that a number can be traced, and each of these leads to a quote from an official page. A trace does not replace a reader. FRAMEWORK.md §10 and question 18 of ROADMAP.md count the numbers that still wait for one. P2: both energy figures that moved keep the band of T4, because they are still derived from the number of active parameters.
 
+## Decisions after 2.4.0
+
+### The row of Mistral Medium 3.5 is corrected before a person has confirmed it
+
+**Decision.** The openness, the licence, the architecture, the parameter count and the context window of Mistral Medium 3.5 follow the official pages of Mistral AI, although only software has read them there. The exception that version 2.4 made for 46 values holds for these five as well. They carry the same marks: the state `applied` in `evidence/` for all five, a note in the `basis` of the row for the parameter count, and the sentence among the limitations in both tools for the parameter count and the context window.
+
+**Reason.** The table called the model closed, so the tools said that only the provider can meter it. Mistral AI published the weights in April 2026. The readings for version 2.3.0 covered only the models that the table called open and therefore missed this row. Two readings that did not know the values found all five.
+
+The correction has a side effect. For Mistral Large 3 both tools now name Mistral Medium 3.5 as the model one class smaller and say that it saves nothing. They take the newest model of the same maker and do not look for one that uses less energy. This rule stays as it is, because another one would change the advice for other models as well. That is a decision of its own.
+
+**Principles.** P1: each value leads to a quote from an official page, and no person has read it there yet. P2: the energy figure keeps the band of T4. It is derived from the active parameters now and was a placeholder before.
+
 ## The one-sentence summary
 
 **v1 had the right question and the right ingredients, but connected them with invented arithmetic; v2 connects the same question to the same ingredients through published measurements, standard formulas (SCI, ISO 14040/44, GHG Protocol), stated uncertainty, and a named source or a named assumption for every number.**
