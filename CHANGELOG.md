@@ -9,7 +9,7 @@ never silently.
 
 ---
 
-## Unreleased
+## 2.5.0 — 2027-01-01
 
 The row of Mistral Medium 3.5 now follows the official pages. The table had called the model
 closed, but Mistral AI has published its weights. No other row, no equation, no constant and
@@ -49,7 +49,7 @@ no grade band changed.
 
 **Mistral Medium 3.5 in `models.csv`.** The tier stays T4.
 
-| Column | 2.4.0 | Now |
+| Column | 2.4.0 | 2.5.0 |
 |---|---:|---:|
 | Weights | closed | open |
 | Licence | proprietary | Modified MIT |

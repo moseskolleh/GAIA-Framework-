@@ -2,7 +2,7 @@
 
 ## Capability comparison, macro-framework alignment (UN SDGs, GRI, ESRS, IFRS), and the improvement roadmap that falls out of it
 
-**Companion to FRAMEWORK.md §7 · Version 2.4.0 · January 2027**
+**Companion to FRAMEWORK.md §7 · Version 2.5.0 · January 2027**
 
 This document does three things. It compares GAIA with nine technical instruments, capability by capability. It maps GAIA's outputs onto the reporting frameworks organizations use: the UN Sustainable Development Goals, GRI, ESRS/CSRD, IFRS S2, CDP, SBTi, the EU AI Act and the UN Global Compact. It states where other instruments are stronger and links each gap to a step of [ROADMAP.md](ROADMAP.md).
 
@@ -12,7 +12,7 @@ This document does three things. It compares GAIA with nine technical instrument
 
 ✔ = provided · ◐ = partial · — = not in scope
 
-| Capability | **GAIA 2.4** | SCI / SCI-for-AI (ISO/IEC 21031) | AI Energy Score | EcoLogits | CodeCarbon / Green Algorithms | AFNOR SPEC 2314 | ISO/IEC TR 20226:2025 | ITU-T L.1801 (2026) | GHG Protocol | LLMCarbon |
+| Capability | **GAIA 2.5** | SCI / SCI-for-AI (ISO/IEC 21031) | AI Energy Score | EcoLogits | CodeCarbon / Green Algorithms | AFNOR SPEC 2314 | ISO/IEC TR 20226:2025 | ITU-T L.1801 (2026) | GHG Protocol | LLMCarbon |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Quantifies **energy** per unit of AI work | ✔ | ✔ (as E) | ✔ (GPU-only bench) | ✔ | ✔ (measured) | ◐ (method refs) | ◐ (metrics overview) | ◐ (guidelines) | — | ✔ (modelled) |
 | Quantifies **carbon** | ✔ dual (location + market) | ✔ (location-based only, by design) | — | ✔ | ✔ | ◐ | ◐ | ◐ | ✔ dual | ✔ |
@@ -40,7 +40,7 @@ This document does three things. It compares GAIA with nine technical instrument
 
 **Reading of the matrix.** GAIA combines uncertainty tiers that work without provider cooperation, water beside dual carbon, grades per task class, a frugality check and a tool that needs no code. None of the nine others offers that set. The matrix equally shows what GAIA is not. It is **not** a standard (ISO/ITU are), **not** an assurance scheme (GHG Protocol's ecosystem is), **not** multi-criteria yet (EcoLogits and AFNOR are), and **not** sub-annual in carbon accounting. Those four cells are gaps 1, 2, 4 and 5 of [§4](#4-gap-analysis--where-others-are-stronger-and-what-gaia-adopts-next).
 
-The cells of the nine other columns date from versions 2.1 and 2.2 and were not checked again for 2.3 or 2.4. The matrix leaves out four instruments that GAIA uses or names: ML.ENERGY, Boavizta, ISO 14040/44 with ITU-T L.1410, and the EU AI Act. `data/frameworks.csv` describes how GAIA relates to each of them. "Step" refers to ROADMAP.md.
+The cells of the nine other columns date from versions 2.1 and 2.2 and have not been checked again since. The matrix leaves out four instruments that GAIA uses or names: ML.ENERGY, Boavizta, ISO 14040/44 with ITU-T L.1410, and the EU AI Act. `data/frameworks.csv` describes how GAIA relates to each of them. "Step" refers to ROADMAP.md.
 
 ---
 
@@ -121,7 +121,7 @@ Items 1, 3, 5, 6, 8, 9 and 10 are additive (minor versions); items 2, 4, 7 and 1
 - Gap 10: the build checks the age of the grid factors. The factors are still those of 2024.
 - Gap 11: the hardware constants stand in `data/constants.csv` with their sources. Their values are unchanged.
 
-Version 2.4 corrected values of model rows and closed none of the gaps. Version 2.2 was a database and interface release. It closed none of items 1 to 8 and recorded gaps 9 to 11.
+Versions 2.4 and 2.5 corrected values of model rows and closed none of the gaps. Version 2.2 was a database and interface release. It closed none of items 1 to 8 and recorded gaps 9 to 11.
 
 ---
 
@@ -131,9 +131,9 @@ Standards (ISO/IEC 21031 & TR 20226, ITU-T L.1410 & L.1801) define *what should 
 
 ---
 
-### Sources added in v2.3 and v2.4
+### Sources added in v2.3 to v2.5
 
-None. The values that changed in 2.4 follow the official pages of the makers, and `evidence/` holds a quote and an address for each. The questions that need a person who reads a source are listed in [ROADMAP.md](ROADMAP.md#evidence-that-needs-a-person).
+None. The values that changed in 2.4 and 2.5 follow the official pages of the makers, and `evidence/` holds a quote and an address for each. The questions that need a person who reads a source are listed in [ROADMAP.md](ROADMAP.md#evidence-that-needs-a-person).
 
 ### Sources added in v2.2
 

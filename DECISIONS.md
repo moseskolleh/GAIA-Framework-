@@ -1,6 +1,6 @@
 # GAIA Framework — Decision Record
 
-The first part audits every GAIA 1.0 component for the 2.0 rebuild: **KEPT**, **REBUILT**, or **REMOVED**, with the rationale. The decisions of 2.2, 2.3 and 2.4 follow. An entry that turned out to be wrong is marked with the correction and its version.
+The first part audits every GAIA 1.0 component for the 2.0 rebuild: **KEPT**, **REBUILT**, or **REMOVED**, with the rationale. The decisions of 2.2 to 2.5 follow. An entry that turned out to be wrong is marked with the correction and its version.
 
 ---
 
@@ -159,7 +159,7 @@ Some cards give a native length and a longer one. Version 2.3.0 held the native 
 
 **Principles.** P1 asks that a number can be traced, and each of these leads to a quote from an official page. A trace does not replace a reader. FRAMEWORK.md §10 and question 18 of ROADMAP.md count the numbers that still wait for one. P2: both energy figures that moved keep the band of T4, because they are still derived from the number of active parameters.
 
-## Decisions after 2.4.0
+## 2.5 decisions (January 2027)
 
 ### The row of Mistral Medium 3.5 is corrected before a person has confirmed it
 

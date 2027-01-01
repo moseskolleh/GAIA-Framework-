@@ -2,7 +2,7 @@
 
 ## From estimator to instrument: the implementation plan for 2.3 → 4.0
 
-**Companion to FRAMEWORK.md, DECISIONS.md and COMPARISON.md §4 · Drafted September 2026 against v2.2.0 · Updated January 2027 for v2.4.0**
+**Companion to FRAMEWORK.md, DECISIONS.md and COMPARISON.md §4 · Drafted September 2026 against v2.2.0 · Updated January 2027 for v2.5.0**
 
 This is the build plan. COMPARISON.md §4 lists the gaps; this document turns
 them, and some ambitions of its own, into ordered steps. Each step says why it
@@ -17,7 +17,7 @@ missing.
 
 ---
 
-## 0. Where GAIA stands (v2.4.0, measured on this repository)
+## 0. Where GAIA stands (v2.5.0, measured on this repository)
 
 | Measure | Today |
 |---|---|
@@ -34,7 +34,7 @@ missing.
 **How to read this.** The engineering is ahead of the evidence. The method
 enforces its own rules: the build refuses bad data and three engines
 check each other. But almost every number the method consumes is modelled, and
-2.3.0 and 2.4.0 did not change that. The plan therefore
+2.3.0, 2.4.0 and 2.5.0 did not change that. The plan therefore
 spends its effort on three things, in this order:
 
 1. **Get real evidence in:** measurements, provider disclosures, and your
@@ -115,22 +115,23 @@ its own error, says how to reduce it, and gets more accurate as it is used.
 | Phase | Theme | Ships as | Kind | Status |
 |---|---|---|---|---|
 | **0** | Foundations: one source for every number | 2.3.0 | Engineering only, no central result changes | Shipped |
-| **1** | Fresh and wider evidence | 2.5.0 | Data (minor) | Open, except the age check of 1.1 |
-| **2** | Real usage in, conforming reports out | 2.3.0 (first part) · 2.6.0 (rest) | Additive features (minor) | Partly shipped |
+| **1** | Fresh and wider evidence | 2.6.0 | Data (minor) | Open, except the age check of 1.1 |
+| **2** | Real usage in, conforming reports out | 2.3.0 (first part) · 2.7.0 (rest) | Additive features (minor) | Partly shipped |
 | **3** | Honest numbers: probabilistic GAIA and physics model v2 | **3.0.0** | **Methodology (major)** | Preview of 3.1 to 3.4 in 2.3.0 |
 | **4** | Workloads as they really run | 3.1 (additive) · **4.0** (methodology) | Mixed | Open |
-| **5** | The metering commons | continuous track, from 2.5 | Data and tooling | Open |
-| **6** | Trust: verifiable, conformant, citable | continuous track, from 2.6 | Governance and tooling | Open |
-| **7** | Reach: everywhere decisions are made | continuous track, from 2.6 | Product | Open |
+| **5** | The metering commons | continuous track, from 2.6 | Data and tooling | Open |
+| **6** | Trust: verifiable, conformant, citable | continuous track, from 2.7 | Governance and tooling | Open |
+| **7** | Reach: everywhere decisions are made | continuous track, from 2.7 | Product | Open |
 
 Version 2.3.0 took the number that was planned for Phase 1. It shipped the
-foundations, the first part of Phase 2 and the preview of Phase 3. Version 2.4.0
-took the next one. It holds values from the official pages of the makers, and new
-data raises the second number. The next releases have therefore moved up by two.
+foundations, the first part of Phase 2 and the preview of Phase 3. Versions 2.4.0
+and 2.5.0 took the next two. They hold values from the official pages of the makers,
+and new data raises the second number. The next releases have therefore moved up by
+three.
 
-**Suggested calendar.** Shipped: 2.3.0 and 2.4.0. Q1 2027: Phase 1 as 2.5.0, and
+**Suggested calendar.** Shipped: 2.3.0 to 2.5.0. Q1 2027: Phase 1 as 2.6.0, and
 step 5.1 starts early because Phase 3 calibration needs its data. Q2 2027: the
-rest of Phase 2 as 2.6.0. H2 2027: Phase 3 (release 3.0), then Phase 4. Tracks
+rest of Phase 2 as 2.7.0. H2 2027: Phase 3 (release 3.0), then Phase 4. Tracks
 5–7 run alongside throughout.
 
 ```
@@ -140,7 +141,7 @@ rest of Phase 2 as 2.6.0. H2 2027: Phase 3 (release 3.0), then Phase 4. Tracks
       └──► 6 Trust ──────────► 7 Reach
 ```
 
-**Status of every step after 2.4.0**
+**Status of every step after 2.5.0**
 
 | Status | Steps |
 |---|---|
@@ -295,7 +296,7 @@ asking anyone how.
 
 ---
 
-## Phase 1: Fresh and wider evidence (2.5.0)
+## Phase 1: Fresh and wider evidence (2.6.0)
 
 *Goal: close gaps 3, 9 and 10 from COMPARISON.md, and cover the regions where
 AI is actually hosted.*
@@ -393,7 +394,7 @@ T3 instead of T4. The CHANGELOG reports the new tier mix.
 **Build.** Add `data/hardware.csv` with columns `accelerator, precision,
 peak_flops, tdp_w, flops_per_joule, source, vintage`. It covers H100 BF16 and
 FP8, H200, B200 FP8 and FP4, MI300X, L40S, the TPU generations with public
-specifications, and a consumer GPU and Apple silicon for local serving. In 2.5
+specifications, and a consumer GPU and Apple silicon for local serving. In 2.6
 it is reference data only. Step 3.5 uses it to re-anchor the physics model,
 and step 5.2 uses it for the physics gate.
 
@@ -423,7 +424,7 @@ automatically generated worklist.
 
 ---
 
-## Phase 2: Real usage in, conforming reports out (2.3.0 and 2.6.0)
+## Phase 2: Real usage in, conforming reports out (2.3.0 and 2.7.0)
 
 *Goal: go from "estimate a hypothetical workload" to "assess what we actually
 used, and produce the report", in under 15 minutes.*
@@ -859,7 +860,7 @@ end, with training shown as a separate, optional line.
 
 ---
 
-## Phase 5: The metering commons (continuous, from 2.5)
+## Phase 5: The metering commons (continuous, from 2.6)
 
 *Goal: turn the 77 current open-weight rows from modelled to measured, and put
 market pressure on the closed rows.*
@@ -954,7 +955,7 @@ from end to end.
 
 ---
 
-## Phase 6: Trust, meaning verifiable, conformant and citable (continuous, from 2.6)
+## Phase 6: Trust, meaning verifiable, conformant and citable (continuous, from 2.7)
 
 **Status.** Every step of this phase is open. The JSON report of 2.3.0 carries
 no hash.
@@ -1009,7 +1010,7 @@ outside review.
 
 ---
 
-## Phase 7: Reach, meaning everywhere decisions are made (continuous, from 2.6)
+## Phase 7: Reach, meaning everywhere decisions are made (continuous, from 2.7)
 
 **Status.** Every step of this phase is open.
 
@@ -1063,8 +1064,8 @@ it.
 ## The first ten moves (start here)
 
 These are ordered so that each move makes the next one cheaper, and so that
-something visible ships every few weeks. After 2.4.0 the next ones are 5, 6 and
-7. Together they are release 2.5.0.
+something visible ships every few weeks. After 2.5.0 the next ones are 5, 6 and
+7. Together they are release 2.6.0.
 
 1. **0.1** Put the constants in `data/constants.csv`. *Done.*
 2. **0.2 and 0.3** Add the `VERSION` file, make the engine a module, and
@@ -1148,7 +1149,7 @@ These are deliberate, and each one has a reason.
 
 ## Success measures
 
-| Measure | 2.2.0 | 2.4.0 (today) | Target at 3.0 | Target end of 2027 |
+| Measure | 2.2.0 | 2.5.0 (today) | Target at 3.0 | Target end of 2027 |
 |---|---|---|---|---|
 | Current rows that are **not** T4 | 2 of 118 (2%) | 2 of 118 (2%) | ≥ 30% | ≥ 50% |
 | Current open-weight rows with a benchmark or accepted receipts (T3) | 0 of 76 | 0 of 77 | ≥ 50% | ≥ 80% |
