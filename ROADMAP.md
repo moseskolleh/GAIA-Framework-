@@ -2,7 +2,7 @@
 
 ## From estimator to instrument: the implementation plan for 2.3 → 4.0
 
-**Companion to FRAMEWORK.md, DECISIONS.md and COMPARISON.md §4 · Drafted September 2026 against v2.2.0 · Updated January 2027 for v2.4.0**
+**Companion to FRAMEWORK.md, DECISIONS.md and COMPARISON.md §4 · Drafted September 2026 against v2.2.0 · Updated January 2027 for v2.5.0**
 
 This is the build plan. COMPARISON.md §4 lists the gaps; this document turns
 them, and some ambitions of its own, into ordered steps. Each step says why it
@@ -17,13 +17,13 @@ missing.
 
 ---
 
-## 0. Where GAIA stands (v2.4.0, measured on this repository)
+## 0. Where GAIA stands (v2.5.0, measured on this repository)
 
 | Measure | Today |
 |---|---|
 | Current model rows that are **modelled (T4)** | **116 of 118 (98%)**. Two are T2 and none is T3 or T1. Every T3 row is a superseded model. |
-| Current rows that are **class-anchor placeholders** | 40. These are closed models that nothing published distinguishes. |
-| Current **open-weight rows** that could be metered | 76. None has been metered. |
+| Current rows that are **class-anchor placeholders** | 39. These are closed models that nothing published distinguishes. |
+| Current **open-weight rows** that could be metered | 77. None has been metered. |
 | **Median uncertainty interval** of current rows (high ÷ low) | **×9.1**, meaning about ÷3 to ×3 around the central value |
 | **Grid-factor vintage** | 2024 data for all 20 regions. There are **no African regions** and one Latin American one. The source of the off-site water factor is recorded for 2 of the 20. |
 | **Constants written as literals** | None in the calculations. The 15 constants stand in `data/constants.csv`. A test searches the code for typed copies of the four whose value cannot mean anything else. |
@@ -34,7 +34,7 @@ missing.
 **How to read this.** The engineering is ahead of the evidence. The method
 enforces its own rules: the build refuses bad data and three engines
 check each other. But almost every number the method consumes is modelled, and
-2.3.0 and 2.4.0 did not change that. The plan therefore
+2.3.0, 2.4.0 and 2.5.0 did not change that. The plan therefore
 spends its effort on three things, in this order:
 
 1. **Get real evidence in:** measurements, provider disclosures, and your
@@ -69,7 +69,7 @@ its own error, says how to reduce it, and gets more accurate as it is used.
    (Phase 5).** A small harness lets anyone who serves an open-weight model
    produce a measurement receipt. A physics check rejects impossible receipts,
    repeat measurements earn a "replicated" badge, and accepted receipts enter
-   the database as T3. The 76 current open-weight rows can then move from ×/÷3
+   the database as T3. The 77 current open-weight rows can then move from ×/÷3
    to ×/÷2 for everybody. For the person who metered the deployment the figure
    is T1, ×/÷1.15.
 4. **Workloads as they actually run (Phase 4).** Agents re-send a growing
@@ -115,22 +115,23 @@ its own error, says how to reduce it, and gets more accurate as it is used.
 | Phase | Theme | Ships as | Kind | Status |
 |---|---|---|---|---|
 | **0** | Foundations: one source for every number | 2.3.0 | Engineering only, no central result changes | Shipped |
-| **1** | Fresh and wider evidence | 2.5.0 | Data (minor) | Open, except the age check of 1.1 |
-| **2** | Real usage in, conforming reports out | 2.3.0 (first part) · 2.6.0 (rest) | Additive features (minor) | Partly shipped |
+| **1** | Fresh and wider evidence | 2.6.0 | Data (minor) | Open, except the age check of 1.1 |
+| **2** | Real usage in, conforming reports out | 2.3.0 (first part) · 2.7.0 (rest) | Additive features (minor) | Partly shipped |
 | **3** | Honest numbers: probabilistic GAIA and physics model v2 | **3.0.0** | **Methodology (major)** | Preview of 3.1 to 3.4 in 2.3.0 |
 | **4** | Workloads as they really run | 3.1 (additive) · **4.0** (methodology) | Mixed | Open |
-| **5** | The metering commons | continuous track, from 2.5 | Data and tooling | Open |
-| **6** | Trust: verifiable, conformant, citable | continuous track, from 2.6 | Governance and tooling | Open |
-| **7** | Reach: everywhere decisions are made | continuous track, from 2.6 | Product | Open |
+| **5** | The metering commons | continuous track, from 2.6 | Data and tooling | Open |
+| **6** | Trust: verifiable, conformant, citable | continuous track, from 2.7 | Governance and tooling | Open |
+| **7** | Reach: everywhere decisions are made | continuous track, from 2.7 | Product | Open |
 
 Version 2.3.0 took the number that was planned for Phase 1. It shipped the
-foundations, the first part of Phase 2 and the preview of Phase 3. Version 2.4.0
-took the next one. It holds values from the official pages of the makers, and new
-data raises the second number. The next releases have therefore moved up by two.
+foundations, the first part of Phase 2 and the preview of Phase 3. Versions 2.4.0
+and 2.5.0 took the next two. They hold values from the official pages of the makers,
+and new data raises the second number. The next releases have therefore moved up by
+three.
 
-**Suggested calendar.** Shipped: 2.3.0 and 2.4.0. Q1 2027: Phase 1 as 2.5.0, and
+**Suggested calendar.** Shipped: 2.3.0 to 2.5.0. Q1 2027: Phase 1 as 2.6.0, and
 step 5.1 starts early because Phase 3 calibration needs its data. Q2 2027: the
-rest of Phase 2 as 2.6.0. H2 2027: Phase 3 (release 3.0), then Phase 4. Tracks
+rest of Phase 2 as 2.7.0. H2 2027: Phase 3 (release 3.0), then Phase 4. Tracks
 5–7 run alongside throughout.
 
 ```
@@ -140,7 +141,7 @@ rest of Phase 2 as 2.6.0. H2 2027: Phase 3 (release 3.0), then Phase 4. Tracks
       └──► 6 Trust ──────────► 7 Reach
 ```
 
-**Status of every step after 2.4.0**
+**Status of every step after 2.5.0**
 
 | Status | Steps |
 |---|---|
@@ -295,7 +296,7 @@ asking anyone how.
 
 ---
 
-## Phase 1: Fresh and wider evidence (2.5.0)
+## Phase 1: Fresh and wider evidence (2.6.0)
 
 *Goal: close gaps 3, 9 and 10 from COMPARISON.md, and cover the regions where
 AI is actually hosted.*
@@ -393,7 +394,7 @@ T3 instead of T4. The CHANGELOG reports the new tier mix.
 **Build.** Add `data/hardware.csv` with columns `accelerator, precision,
 peak_flops, tdp_w, flops_per_joule, source, vintage`. It covers H100 BF16 and
 FP8, H200, B200 FP8 and FP4, MI300X, L40S, the TPU generations with public
-specifications, and a consumer GPU and Apple silicon for local serving. In 2.5
+specifications, and a consumer GPU and Apple silicon for local serving. In 2.6
 it is reference data only. Step 3.5 uses it to re-anchor the physics model,
 and step 5.2 uses it for the physics gate.
 
@@ -423,7 +424,7 @@ automatically generated worklist.
 
 ---
 
-## Phase 2: Real usage in, conforming reports out (2.3.0 and 2.6.0)
+## Phase 2: Real usage in, conforming reports out (2.3.0 and 2.7.0)
 
 *Goal: go from "estimate a hypothetical workload" to "assess what we actually
 used, and produce the report", in under 15 minutes.*
@@ -859,9 +860,9 @@ end, with training shown as a separate, optional line.
 
 ---
 
-## Phase 5: The metering commons (continuous, from 2.5)
+## Phase 5: The metering commons (continuous, from 2.6)
 
-*Goal: turn the 76 current open-weight rows from modelled to measured, and put
+*Goal: turn the 77 current open-weight rows from modelled to measured, and put
 market pressure on the closed rows.*
 
 **Status.** Every step of this phase is open. The issue form for a measurement
@@ -954,7 +955,7 @@ from end to end.
 
 ---
 
-## Phase 6: Trust, meaning verifiable, conformant and citable (continuous, from 2.6)
+## Phase 6: Trust, meaning verifiable, conformant and citable (continuous, from 2.7)
 
 **Status.** Every step of this phase is open. The JSON report of 2.3.0 carries
 no hash.
@@ -1009,7 +1010,7 @@ outside review.
 
 ---
 
-## Phase 7: Reach, meaning everywhere decisions are made (continuous, from 2.6)
+## Phase 7: Reach, meaning everywhere decisions are made (continuous, from 2.7)
 
 **Status.** Every step of this phase is open.
 
@@ -1063,8 +1064,8 @@ it.
 ## The first ten moves (start here)
 
 These are ordered so that each move makes the next one cheaper, and so that
-something visible ships every few weeks. After 2.4.0 the next ones are 5, 6 and
-7. Together they are release 2.5.0.
+something visible ships every few weeks. After 2.5.0 the next ones are 5, 6 and
+7. Together they are release 2.6.0.
 
 1. **0.1** Put the constants in `data/constants.csv`. *Done.*
 2. **0.2 and 0.3** Add the `VERSION` file, make the engine a module, and
@@ -1097,24 +1098,24 @@ the source. The refresh of the grid factors (step 1.1) needs a reader as well.
 
 | | Question | Where it matters | What would settle it |
 |---|---|---|---|
-| 1 | Which rule puts a model in Frontier, Mid, Small or Tiny? | The class alone sets 38 of the 40 current placeholders. GPT-5.6 Terra is Mid and gives 0.126 Wh and grade A on the default request; as Frontier it would give 0.504 Wh and grade B. Open models of 2.7 to 3 billion parameters stand in Small (SmolLM3-3B, Jamba2 3B, LFM2.5-2.6B) and in Tiny (Llama 3.2 3B, Ministral 3 3B, Granite 4.2 3B). Llama 4 Maverick with 400 billion is Mid, Command A+ with 218 billion is Frontier. | A written rule that anybody can check, applied to all rows |
-| 2 | How were the class anchors derived? | 1.20, 0.80, 0.30, 0.12 and 0.05 Wh per 1,000 output tokens set 42 of the 43 placeholders; GPT-5 has 1.0. FRAMEWORK.md §4.5 names two published figures per prompt, 0.24 and 0.34 Wh, and no calculation from them. | The calculation with its token counts, or new anchors with a source |
-| 3 | Does the physics formula hold for sparse models? | DeepSeek-R1 is stored at 3.0 from a benchmark, DeepSeek-V3.2 at 0.083 from the formula. Both activate 37 billion parameters. The values are 36 times apart and the bounds do not overlap. Of the 76 current derived rows, 39 are sparse. The two dense rows with a benchmark agree with the formula. | Reading the serving setup and boundary in arXiv:2505.09598, or metering a sparse model |
+| 1 | Which rule puts a model in Frontier, Mid, Small or Tiny? | The class alone sets 37 of the 39 current placeholders. GPT-5.6 Terra is Mid and gives 0.126 Wh and grade A on the default request; as Frontier it would give 0.504 Wh and grade B. Open models of 2.7 to 3 billion parameters stand in Small (SmolLM3-3B, Jamba2 3B, LFM2.5-2.6B) and in Tiny (Llama 3.2 3B, Ministral 3 3B, Granite 4.2 3B). Llama 4 Maverick with 400 billion is Mid, Command A+ with 218 billion is Frontier. | A written rule that anybody can check, applied to all rows |
+| 2 | How were the class anchors derived? | 1.20, 0.80, 0.30, 0.12 and 0.05 Wh per 1,000 output tokens set 41 of the 42 placeholders; GPT-5 has 1.0. FRAMEWORK.md §4.5 names two published figures per prompt, 0.24 and 0.34 Wh, and no calculation from them. | The calculation with its token counts, or new anchors with a source |
+| 3 | Does the physics formula hold for sparse models? | DeepSeek-R1 is stored at 3.0 from a benchmark, DeepSeek-V3.2 at 0.083 from the formula. Both activate 37 billion parameters. The values are 36 times apart and the bounds do not overlap. Of the 77 current derived rows, 39 are sparse. The two dense rows with a benchmark agree with the formula. | Reading the serving setup and boundary in arXiv:2505.09598, or metering a sparse model |
 | 4 | What do the two T2 rows stand for? | OpenAI did not state the boundary of its 0.34 Wh. Both rows describe a mix of models and stand in the class Frontier. The Gemini row quotes 0.03 g CO2e for 0.24 Wh, which is 125 g/kWh, and does not say whether that is location-based. | A statement by the provider, and a decision on a class for fleet averages |
 | 5 | How many tokens stand behind the benchmark rows? | No T3 row records them. The quoted energy divided by the stored rate gives 4,667 output tokens for GPT-4o mini, 4,280 for o3 and 2,000 for Claude 3.7 Sonnet. GPT-4o mini is stored below GPT-4o although its quoted figure is higher, and 1.4 Wh per medium query fits its band only above about 1,560 output tokens. | The token counts of the prompts in arXiv:2505.09598 |
 | 6 | Should o3-deep-research inherit the figure of o3? | It is a placeholder at 1.2, while o3 has a benchmark at 5.0. On the Reasoning profile that is 6.05 against 25.2 Wh. | A rule for variants of a model with a benchmark |
 | 7 | What is the source of the off-site water factor? | It is recorded for Global average and United States and missing for the other 18 regions. On the default request this factor sets 71% of the water. | The table in Macknick et al. (2012) and the generation mix of each region, or another source per region |
 | 8 | Which reports and years stand behind the facility profiles? | No profile has a date. The cited text gives a WUE of about 0.20 where the table has 0.25, and names no water figure for the two profiles at 1.80. The default profile has a PUE of 1.20, called a weighted assumption, and the weights are not given. | The reports with year and page, and the weights |
-| 9 | Is the serving-stack factor S 1.7 or 1.6? | (58 + 25 + 10) ÷ 58 is 1.60. 1 ÷ 0.58 is 1.72 and contains the facility overhead that PUE adds again. S enters all 81 derived rows and two benchmark rows. The difference is about 6%. | Reading the breakdown in arXiv:2508.15734 |
+| 9 | Is the serving-stack factor S 1.7 or 1.6? | (58 + 25 + 10) ÷ 58 is 1.60. 1 ÷ 0.58 is 1.72 and contains the facility overhead that PUE adds again. S enters all 82 derived rows and two benchmark rows. The difference is about 6%. | Reading the breakdown in arXiv:2508.15734 |
 | 10 | What date does the column `vintage` give? | In 123 of 134 rows it repeats the release date of the model, so it does not date the figure. | The date of the source for each row |
-| 11 | When does a row become legacy? | Llama 3.2 1B and 3B (September 2024) are current, and Llama 3.3 70B (December 2024) is legacy. All 8 rows with a benchmark are legacy. | A written rule, applied to all rows |
+| 11 | When does a row become legacy? | Llama 3.2 1B and 3B (September 2024) are current, and Llama 3.3 70B (December 2024) is legacy. All 8 rows with a benchmark are legacy. Mistral AI has retired Devstral 2 and Devstral Small 2 in its API and has deprecated Mistral Large 3 and Mistral Medium 3.5 there since 31 October 2026 ([its list](https://docs.mistral.ai/models), read on 1 January 2027). All four are current. | A written rule, applied to all rows |
 | 12 | Where exactly is the source of a row? | 55 different entries cover 134 rows, and none is a URL. GPT-5 and Llama 3.1 405B cite FRAMEWORK.md. | A URL and the date of reading for each row |
 | 13 | How much do levers 2 and 7 save? | Lever 2 says that a reasoning budget recovers most of a gap of about 30 times and gives no figure for it. Lever 7 (batching) has no effect size at all. | A measurement with and without the budget, and one at several batch sizes |
 | 14 | What supports k = 10? | Neither the central value nor the range of 5 to 20 has a citation. For 20,000 input and 500 output tokens, k = 5 gives 80% more energy and k = 20 gives 40% less. | A measured split between input and output (step 3.6) |
 | 15 | Should embodied carbon depend on the grid? | It is a share of location-based carbon. The same hardware therefore gets 23.6 times more embodied carbon in India than in Sweden. | A method that starts from the hardware, and a decision, because it changes results |
 | 16 | Why do two rows have bounds wider than their tier? | Gemini (Apps median prompt) and GPT-4.1 nano do not say why. ChatGPT (fleet average), GPT-4o and GPT-4o mini, which are wider as well, do. | The reason in the row, or the bounds of the tier |
 | 17 | Which article of the EU AI Act asks for energy documentation? | The tables name Art. 53(1)(a) with Annex XI. Until 2.2 they also named Art. 40, 51 and 95. The text of the Regulation was not read for this release. | Reading the Regulation in the Official Journal |
-| 18 | Do the numbers from the official pages hold? | 37 context windows and 8 parameter counts in `models.csv` come from automated readings of the official pages, and no person has confirmed them. Of the counts that these readings changed, two set an energy figure: Granite 4.2 30B at 0.067 and Qwen3 32B at 0.074 Wh per 1,000 output tokens. Two more counts are open. NVIDIA states 3.5 billion active parameters for Nemotron 3 Nano on the model card and 3.2 billion, or 3.6 with the embeddings, in its report, and the table has 3. Mistral AI states 6.5 billion for Mistral Small 4 on the model card and 6 billion in the announcement, and the table has 6. The pages of the models that the table calls closed were not read. One of these rows is known to be wrong: Mistral Medium 3.5 stands as closed with 128K, and its card names 256K and published weights. | A person who opens the addresses in `evidence/model-cards-2026-12-30.csv` and finds the same values there, a choice between the counts of NVIDIA and between those of Mistral AI, and a reading of the closed rows |
+| 18 | Do the numbers from the official pages hold? | 38 context windows and 9 parameter counts in `models.csv` come from automated readings of the official pages, and no person has confirmed them. Of the counts that these readings changed, three set an energy figure: Granite 4.2 30B at 0.067, Qwen3 32B at 0.074 and Mistral Medium 3.5 at 0.29 Wh per 1,000 output tokens. Two more counts are open. NVIDIA states 3.5 billion active parameters for Nemotron 3 Nano on the model card and 3.2 billion, or 3.6 with the embeddings, in its report, and the table has 3. Mistral AI states 6.5 billion for Mistral Small 4 on the model card and 6 billion in the announcement, and the table has 6. The readings left out the models that the table calls closed. Mistral Medium 3.5 was one of them, although its weights are published. For the others software found no published weights under their names, and their context windows are still not compared with the rule of FRAMEWORK.md §4.5. | A person who opens the addresses in `evidence/model-cards-2026-12-30.csv` and finds the same values there, a choice between the counts of NVIDIA and between those of Mistral AI, and a reading of the closed rows |
 | 19 | What exactly do `released`, `architecture` and the parameter counts record? | Some rows have the day of the announcement, others the day on which the weights came out. Five release dates in `evidence/` are open for this reason. Five Qwen models stand as dense, although three of four layers are linear attention. Olmo Hybrid 7B is built the same way and stands as hybrid. LFM2.5-2.6B stands as dense, and its maker calls it hybrid. Some parameter counts are the number in the name of the model, others the count on its card. EuroLLM-22B stands with 22 billion, and its card says 22.6. Llama 3.2 1B stands with 1, and its card says 1.23, which would raise its energy figure from 0.0022 to 0.0028 Wh per 1,000 output tokens. | A written rule, applied to all rows |
 | 20 | Which rule sets the bounds of a grid factor? | `regions.csv` holds a low and a high value for each grid, and no document says how they were found. The preview of the interval uses them. | A written rule, for example the lowest and the highest value of the last years in the same source, applied to all rows |
 
@@ -1148,10 +1149,10 @@ These are deliberate, and each one has a reason.
 
 ## Success measures
 
-| Measure | 2.2.0 | 2.4.0 (today) | Target at 3.0 | Target end of 2027 |
+| Measure | 2.2.0 | 2.5.0 (today) | Target at 3.0 | Target end of 2027 |
 |---|---|---|---|---|
 | Current rows that are **not** T4 | 2 of 118 (2%) | 2 of 118 (2%) | ≥ 30% | ≥ 50% |
-| Current open-weight rows with a benchmark or accepted receipts (T3) | 0 of 76 | 0 of 76 | ≥ 50% | ≥ 80% |
+| Current open-weight rows with a benchmark or accepted receipts (T3) | 0 of 76 | 0 of 77 | ≥ 50% | ≥ 80% |
 | Median high ÷ low interval, current rows | ×9.2 | ×9.1 | ≤ ×6, **reached through evidence, not by narrowing assumptions** | ≤ ×4 |
 | Age of the oldest grid factor at release | 2024 data | 2024 data | ≤ 18 months | ≤ 18 months |
 | Countries and zones, plus cloud-region codes resolved | 20 (none in Africa) / 0 | 20 (none in Africa) / 0 | ≥ 60 / all four major clouds | ≥ 80 / + API providers |

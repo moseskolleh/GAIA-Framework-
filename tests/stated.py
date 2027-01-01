@@ -106,8 +106,8 @@ SENTENCES = {
         "{sources} different entries cover {all} rows, and none is a URL.",
         "{read_windows} context {read_windows:window/windows} and {read_counts} parameter {read_counts:count/counts} in "
         "models.csv come from automated readings of the official pages, and no person has confirmed them. Of the counts "
-        "that these readings changed, two set an energy figure: Granite 4.2 30B at {granite:g} and Qwen3 32B at {qwen:g} "
-        "Wh per 1,000 output tokens.",
+        "that these readings changed, three set an energy figure: Granite 4.2 30B at {granite:g}, Qwen3 32B at {qwen:g} "
+        "and Mistral Medium 3.5 at {medium:g} Wh per 1,000 output tokens.",
         "in its report, and the table has {nano:g}.",
         "in the announcement, and the table has {small:g}.",
         "{open_dates:Word} release {open_dates:date/dates} in evidence/ {open_dates:is/are} open for this reason. "
@@ -238,7 +238,7 @@ def values():
     r1, v3, o3, deep = (model[name] for name in ("DeepSeek-R1", "DeepSeek-V3.2", "o3", "o3-deep-research"))
     l70, l8, terra = model["Llama 3.3 70B"], model["Llama 3.1 8B"], model["GPT-5.6 Terra"]
     granite, qwen, nano = model["Granite 4.2 30B"], model["Qwen3 32B"], model["Nemotron 3 Nano"]
-    small = model["Mistral Small 4"]
+    small, medium = model["Mistral Small 4"], model["Mistral Medium 3.5"]
     wide = [m["e_out"] for m in now if m["openness"] == "open" and m["cls"] == "Frontier"]
     first, up = run(terra), run(dict(terra, e_out=k["anchor_frontier"]))
     low_share, high_share = terra["lo"] / terra["e_out"], terra["hi"] / terra["e_out"]
@@ -268,7 +268,8 @@ def values():
         "read_windows": len(quoted("applied", *WINDOWS)), "read_counts": len(quoted("applied", *COUNTS)),
         "open_dates": len(quoted("open", "released")),
         "open_qwen": sum(name.startswith("Qwen") for state in ("open", "kept") for name, _ in quoted(state, "architecture")),
-        "granite": granite["e_out"], "qwen": qwen["e_out"], "nano": nano["params_active"], "small": small["params_active"],
+        "granite": granite["e_out"], "qwen": qwen["e_out"], "medium": medium["e_out"],
+        "nano": nano["params_active"], "small": small["params_active"],
         "llama": model["Llama 3.2 1B"]["e_out"], "llama_card": formula({"params_active": 1.23}),
         "grids": len(region) - 1, "wet": sum(bool(r["ewif_source"]) for r in region.values()),
         "dry": sum(not r["ewif_source"] for r in region.values()),
@@ -330,8 +331,8 @@ def values():
         ("FRAMEWORK.md §10 and ROADMAP.md §0, step 1.2 and success measures: no region lies in Africa and one in Latin "
          "America", (inside(AFRICA), inside(LATIN)) == ([], ["Brazil"]), str(inside(AFRICA) + inside(LATIN))),
         ("FRAMEWORK.md, the paragraph below the version line, and ROADMAP.md, open question 18: of the counts that the "
-         "readings changed, those of Granite 4.2 30B and Qwen3 32B set an energy figure",
-         setting("applied") | setting("confirmed") == {granite["model"], qwen["model"]}, ""),
+         "readings changed, those of Granite 4.2 30B, Qwen3 32B and Mistral Medium 3.5 set an energy figure",
+         setting("applied") | setting("confirmed") == {granite["model"], qwen["model"], medium["model"]}, ""),
         ("data/models.csv: the basis says \"Not confirmed yet\" in the rows whose energy figure rests on a count that no "
          "person has confirmed, and in no other row",
          noted == setting("applied"), "Wrong in the row of " + ", ".join(sorted(noted ^ setting("applied")))),
@@ -342,8 +343,8 @@ def values():
          and (model["LFM2.5-2.6B"]["arch"], model["Olmo Hybrid 7B"]["arch"]) == ("dense", "hybrid"), ""),
         ("ROADMAP.md, open question 19: EuroLLM-22B stands with 22 billion parameters and Llama 3.2 1B with 1 billion",
          (model["EuroLLM-22B"]["params_active"], model["Llama 3.2 1B"]["params_active"]) == (22, 1), ""),
-        ("ROADMAP.md, open question 18, and evidence/README.md: Mistral Medium 3.5 stands as closed with 128K",
-         (model["Mistral Medium 3.5"]["openness"], model["Mistral Medium 3.5"]["ctx"]) == ("closed", "128K"), ""),
+        ("ROADMAP.md, open question 11: Devstral 2, Devstral Small 2, Mistral Large 3 and Mistral Medium 3.5 are current",
+         all(model[name]["status"] == "current" for name in ("Devstral 2", "Devstral Small 2", "Mistral Large 3", medium["model"])), ""),
         ("README.md, FRAMEWORK.md §10, ROADMAP.md, open questions 18 and 19, and the limitations in web/template.html: "
          "there is still something to count", not none_left,
          "Zero today: %s. The end of evidence/README.md has the steps" % ", ".join(none_left)),

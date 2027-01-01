@@ -2,7 +2,7 @@
 
 **Green AI Assessment: a framework for measuring, judging, and reducing the environmental footprint of AI use.**
 
-Version 2.4.0 · January 2027
+Version 2.5.0 · January 2027
 
 GAIA is a decision-oriented assessment framework for organizations that *use* AI systems through APIs, hosted deployments or self-hosted models. It answers three questions: (1) how large is the footprint of our AI use in energy, carbon and water, with bounds and sources; (2) is it reasonable for the task, compared with fixed bands per task class; and (3) what should we change, and what evidence supports each measure. GAIA does not replace measurement standards. It builds on SCI (ISO/IEC 21031:2024), ISO 14040/44, ITU-T L.1410 and the GHG Protocol, and adds the steps an organization needs to decide and to report.
 
@@ -55,7 +55,7 @@ The framework's name is its method: **G**round → **A**ssess → **I**nterpret 
 
 ## The model database
 
-134 models from 32 providers, 84 of them open-weight. 118 are current. Each row has its energy
+134 models from 32 providers, 85 of them open-weight. 118 are current. Each row has its energy
 per 1,000 output tokens with bounds, a data-quality tier, a vintage and a source.
 Only energy is stored per model: carbon and water belong to the grid and
 the facility (P3). Little of it is measured: 116 of the 118 current models are
@@ -69,15 +69,15 @@ modelled (T4), and 2 rest on a figure of their provider.
   A closed API model cannot be metered by its user. An independent benchmark can
   bring it to T3, and only its provider can bring it to T2.
 
-81 values are derived from active parameters and record this as
+82 values are derived from active parameters and record this as
 `T4-physics(A=<active params>)`. The build derives them again and stops when a stored
-value differs. The other 43 T4 values are placeholders, set by capability class, for
+value differs. The other 42 T4 values are placeholders, set by capability class, for
 closed models that publish no parameters. Two rows sharing one means that nothing
 published distinguishes them, not that the models are equally efficient.
 
 ## Rules for the numbers
 
-- **Sources (P1).** Models, regions and constants have a source and a vintage. Facility profiles, measures and equivalents have a source but no date. For 18 of the 20 regions the off-site water factor has no recorded source, and the tools say so. 37 context windows and 8 parameter counts were read by software only, and no person has confirmed them yet (ROADMAP.md, question 18).
+- **Sources (P1).** Models, regions and constants have a source and a vintage. Facility profiles, measures and equivalents have a source but no date. For 18 of the 20 regions the off-site water factor has no recorded source, and the tools say so. 38 context windows and 9 parameter counts were read by software only, and no person has confirmed them yet (ROADMAP.md, question 18).
 - **Data-quality tiers with uncertainty bands.** Every energy estimate is labelled T1 (measured) / T2 (provider-disclosed) / T3 (benchmarked) / T4 (modelled), with bounds of at least ×/÷ 1.15 / 1.5 / 2 / 3.
 - **Low/central/high reporting.** Every result has bounds. They come from the energy figure of the model. The other factors add uncertainty, which both tools show as a preview.
 - **Separation of what varies independently (P3).** The model determines energy per token; the facility determines overhead (PUE) and on-site water (WUE); the regional grid determines carbon (CI) and off-site water (EWIF); the hardware supply chain determines embodied emissions. No region's carbon is ever baked into a model's row — that was the central methodological error of GAIA 1.0.
@@ -173,7 +173,7 @@ results and a tolerance, so that another tool can check itself against GAIA's eq
 - **Update cadence.** Model database and grid factors are reviewed at least twice yearly. The grid factors are still of 2024.
 - **Corrections.** An error in any published number is fixed in the data table with a changelog entry, never silently.
 
-**Roadmap:** release 2.5.0 is planned to bring newer grid factors, more regions and the first
+**Roadmap:** release 2.6.0 is planned to bring newer grid factors, more regions and the first
 benchmarks for current models. The full, ordered plan is in [ROADMAP.md](ROADMAP.md).
 
 ---
