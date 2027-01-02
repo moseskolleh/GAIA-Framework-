@@ -9,6 +9,16 @@ never silently.
 
 ---
 
+## Unreleased
+
+- **An outdated sentence is gone from the row of Mistral Large 3.** Its `basis` in `models.csv`
+  said: "Mistral's frontier model is open-weight and Apache-2.0, so a self-hosted deployment can
+  be metered to T1." Since October 2026 Mistral AI has published Mistral Large 4 and the preview
+  of Mistral 5, and neither is under Apache-2.0. The row still says that you can meter your own
+  deployment of Mistral Large 3. No number changed.
+
+---
+
 ## 2.5.0 — 2027-01-01
 
 The row of Mistral Medium 3.5 now follows the official pages. The table had called the model
